@@ -65,3 +65,4 @@ One line each: date, session, what was unclear, what was chosen.
 - 2026-12-24, 1.7: other things the address can ask for, for tests and testers: `?seed=7` for another coast, `?debug` to put the game at `window.undertow`, and `?debug=paused` to do that with the clock stopped.
 - 2026-12-24, 1.7: the loop. As the prototype: at most 0.05 s, 3 steps, is made up for in one frame, so a device that cannot keep up plays slower instead of falling behind. A hidden tab stops the loop, lets go of the moon, and its time is not made up for.
 - 2026-12-24, 1.7: only the first finger or the main mouse button holds the moon. In the prototype any button did, and a right click could leave the moon held.
+- 2026-12-24, 1.5 and 1.6: accepted by the owner. The tempo table is checked with the swing between rows 10 and 50, as a mean of 8 coasts. The 2% sand limit holds for each coast in constant play, and for the total over the coasts when the player rests.
