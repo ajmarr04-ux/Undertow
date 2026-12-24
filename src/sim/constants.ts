@@ -1,0 +1,20 @@
+// The shape of the world, spec section 3. x runs along the coast, z from the deep (0) toward the
+// cliff, y is up. One unit is one voxel. These set array sizes and indexing, so they are code;
+// everything that can be tuned lives in src/content.
+
+/** Columns along the coast. The same on every device, so a save fits every screen. */
+export const NX = 240;
+/** Rows from the deep to the back of the cliff. */
+export const NZ = 92;
+/** Columns in the grid. Column (x, z) is at index `z * NX + x`. */
+export const N = NX * NZ;
+/** Resting line of the cliff face. */
+export const Z0 = 52;
+/** Still water height. */
+export const SEA = 18;
+/** Rows below this one collect sand. */
+export const DEEP = 3;
+/** The moon never changes height. */
+export const MOON_Y = 50;
+/** Gravity, in voxels per second squared. */
+export const G = 180;

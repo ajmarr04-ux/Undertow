@@ -1,0 +1,19 @@
+{
+  "deepFloor": -4,
+  "floor": {
+    "base": 2,
+    "rise": 7,
+    "bumps": { "amount": 1.6, "sizeX": 9, "sizeZ": 9, "shiftX": 0, "shiftZ": 0 }
+  },
+  "cliffLine": { "amount": 12, "sizeX": 12, "sizeZ": 1, "shiftX": 0.3, "shiftZ": 8.5 },
+  "rock": {
+    "base": 33,
+    "hills": { "amount": 9, "sizeX": 19, "sizeZ": 17, "shiftX": 0, "shiftZ": 3 },
+    "crags": { "amount": 2, "sizeX": 5, "sizeZ": 5, "shiftX": 0, "shiftZ": 0 }
+  },
+  "ore": {
+    "vein": { "sizeX": 15, "sizeZ": 8, "shiftX": 40, "shiftZ": 0 },
+    "threshold": 0.5,
+    "richness": 0.5
+  }
+}

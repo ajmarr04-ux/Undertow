@@ -1,0 +1,94 @@
+import { N } from './constants';
+import type { Content } from './content';
+import { buildLand } from './land';
+import { createRandom, seedRandom } from './random';
+
+/**
+ * One value per column, at index `z * NX + x`, so neighbours along the coast sit side by side in
+ * memory. The arrays are made once and reused for good. Never replace one: write into it.
+ */
+export interface World {
+  /** Height of the bed that nothing can erode. */
+  readonly floor: Float32Array;
+  /** Top of the solid rock. Equal to `floor` where there is none. */
+  readonly rock: Float32Array;
+  /** Depth of loose sand on the rock. */
+  readonly sand: Float32Array;
+  /** Gold share of that sand. */
+  readonly gold: Float32Array;
+  /** Hanging cap over an undercut notch. Both are 0 where there is no cap. */
+  readonly capBottom: Float32Array;
+  readonly capTop: Float32Array;
+  /** Fall speed of the cap. 0 while it hangs. */
+  readonly capSpeed: Float32Array;
+  /** Rock health: 1 is whole, 0 is broken through. */
+  readonly health: Float32Array;
+  /** Rock type, as a layer number. 0 is the first layer. */
+  readonly rockType: Uint8Array;
+  readonly ore: Float32Array;
+  /** The bed the water feels. It follows `rock + sand`, but smoothly. */
+  readonly bed: Float32Array;
+  /** Water depth above `bed`. */
+  readonly water: Float32Array;
+  /** Water speed across the edge shared with column x - 1. */
+  readonly flowX: Float32Array;
+  /** Water speed across the edge shared with row z - 1. */
+  readonly flowZ: Float32Array;
+  /** How hard the water has hit here lately. It wears rock. */
+  readonly energy: Float32Array;
+  readonly foam: Float32Array;
+}
+
+/** Everything the simulation knows. `hashState` covers every field, including ones added later. */
+export interface GameState {
+  /** Unsigned 32-bit. Decides the coast and the random numbers. */
+  seed: number;
+  /** Steps of 1/60 s since the world was built. */
+  tick: number;
+  /** Rows the land has slid toward the deep. */
+  offset: number;
+  /** State of the random generator. See random.ts. */
+  readonly rng: Int32Array;
+  readonly world: World;
+}
+
+/** Makes the state and all its arrays. Call it once, then use `buildWorld` to start again. */
+export function createState(content: Content, seed: number, offset = 0): GameState {
+  const column = (): Float32Array => new Float32Array(N);
+  const state: GameState = {
+    seed: 0,
+    tick: 0,
+    offset: 0,
+    rng: createRandom(),
+    world: {
+      floor: column(),
+      rock: column(),
+      sand: column(),
+      gold: column(),
+      capBottom: column(),
+      capTop: column(),
+      capSpeed: column(),
+      health: column(),
+      rockType: new Uint8Array(N),
+      ore: column(),
+      bed: column(),
+      water: column(),
+      flowX: column(),
+      flowZ: column(),
+      energy: column(),
+      foam: column(),
+    },
+  };
+  buildWorld(state, content, seed, offset);
+  return state;
+}
+
+/** Starts a fresh coast in the arrays `state` already has. Nothing of the old one is left. */
+export function buildWorld(state: GameState, content: Content, seed: number, offset = 0): void {
+  state.seed = seed >>> 0;
+  state.tick = 0;
+  state.offset = offset;
+  seedRandom(state.rng, state.seed);
+  for (const array of Object.values(state.world) as (Float32Array | Uint8Array)[]) array.fill(0);
+  buildLand(state.world, content.land, state.seed, offset);
+}
