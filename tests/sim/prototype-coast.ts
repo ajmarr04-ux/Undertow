@@ -28,6 +28,7 @@ export const asPrototype: Content = {
     })),
   },
   cliff: { ...content.cliff, undercut: { ...content.cliff.undercut, behind: 99 } },
+  sleep: { ...content.sleep, enabled: false },
 };
 
 const NAMES = {

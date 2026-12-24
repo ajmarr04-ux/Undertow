@@ -2,7 +2,7 @@ import { CLIFF_TOP, DEEP, NX, NZ, Z0 } from './constants';
 import type { Content } from './content';
 import { layerAtDepth, layRock } from './land';
 import { mixSeed } from './noise';
-import { addSand } from './sand';
+import { addSand, load } from './sand';
 import type { GameState, World } from './state';
 
 // Copies, for speed. See water.ts.
@@ -52,7 +52,8 @@ function slideRow(state: GameState, content: Content): void {
       ore[i] = ore[j]!;
       const above = rock[i]! - floor[i]!;
       if (z < clearRows && above > 0) {
-        addSand(world, i, Math.min(clearMax, above * clearYield), ore[i]!);
+        load[0] = Math.min(clearMax, above * clearYield);
+        addSand(world, i, ore, i);
         rock[i] = floor[i]!;
         capBottom[i] = 0;
         capTop[i] = 0;

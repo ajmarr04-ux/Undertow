@@ -1,4 +1,4 @@
-import { N } from './constants';
+import { N, TILES } from './constants';
 import type { Content } from './content';
 import { buildLand, layerAtDepth } from './land';
 import { resetMoon, type Moon } from './moon';
@@ -56,6 +56,8 @@ export interface GameState {
   gold: number;
   /** What the rhythm multiplies by. Resonance sets it in every step. */
   multiplier: number;
+  /** For how many steps each tile has been calm, up to `sleep.after`. See sleep.ts. */
+  readonly calm: Uint8Array;
   /** State of the random generator. See random.ts. */
   readonly rng: Int32Array;
   readonly moon: Moon;
@@ -74,6 +76,7 @@ export function createState(content: Content, seed: number, offset = 0): GameSta
     sand: 0,
     gold: 0,
     multiplier: 1,
+    calm: new Uint8Array(TILES),
     rng: createRandom(),
     moon: { x: 0, z: 0, speedX: 0, speedZ: 0, targetX: 0, targetZ: 0, idle: 0 },
     resonance: createResonance(),
@@ -109,6 +112,7 @@ export function buildWorld(state: GameState, content: Content, seed: number, off
   state.sand = 0;
   state.gold = 0;
   state.multiplier = 1;
+  state.calm.fill(0);
   seedRandom(state.rng, state.seed);
   resetMoon(state.moon, content.moon);
   resetResonance(state.resonance, content.resonance);

@@ -28,3 +28,9 @@ export const LOOSE_END = Z0 + 30;
 /** Rock higher than this is cliff. */
 export const CLIFF_TOP = SEA + 3;
 export const ROWS_PER_METRE = 2;
+/** The bay is split into tiles of this many columns and rows, which sleep when they are calm. */
+export const TILE_X = 20;
+export const TILE_Z = 23;
+export const TILES_X = NX / TILE_X;
+export const TILES_Z = NZ / TILE_Z;
+export const TILES = TILES_X * TILES_Z;

@@ -209,6 +209,18 @@ export interface WaterContent {
   };
 }
 
+/** When a tile of the bay stops being worked out. */
+export interface SleepContent {
+  /** Off, every tile is worked out in every step. */
+  readonly enabled: boolean;
+  /** A tile with water faster than this is not calm. */
+  readonly speed: number;
+  /** Nor is one where slopes and the moon push still water by more than this, in speed per second. */
+  readonly gain: number;
+  /** Steps in a row that a tile and its neighbours must be calm. At most 255. */
+  readonly after: number;
+}
+
 /** How the bed the water feels keeps up with the ground. */
 export interface BedContent {
   /** Share of the difference it covers each step. */
@@ -275,4 +287,5 @@ export interface Content {
   readonly cliff: CliffContent;
   readonly sand: SandContent;
   readonly resonance: ResonanceContent;
+  readonly sleep: SleepContent;
 }

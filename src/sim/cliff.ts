@@ -1,10 +1,11 @@
-import { CLIFF_TOP, DEEP, DT, LOOSE_END, N, NX, NZ, SEA, WATER_END } from './constants';
+import { CLIFF_TOP, DEEP, DT, LOOSE_END, N, NX, NZ, SEA, TILE_Z, WATER_END } from './constants';
 import type { CliffContent, Content, Draw } from './content';
 import { averageFace } from './coast';
-import { sampleNoise } from './land';
+import { sampleNoiseInto } from './land';
 import { latticeHash, mixSeed } from './noise';
 import { nextRandom } from './random';
-import { addSand } from './sand';
+import { addSand, load } from './sand';
+import { ALL_AWAKE, type Awake } from './sleep';
 import type { GameState, World } from './state';
 
 // Undercutting and falling slabs, ported from the prototype. The sums and the order of random
@@ -15,8 +16,12 @@ const WIDTH = NX;
 const LEVEL = SEA;
 const CLIFF = CLIFF_TOP;
 const LOOSE = LOOSE_END * WIDTH;
+const TILE_ROWS = TILE_Z;
 /** The reach of a cap that no whole rock has been found for. */
 const FAR = 99;
+
+/** The last value of noise. */
+const sampled = new Float64Array(2);
 
 /** Room to work in. Nothing in it outlives a step, so it is not part of the state. */
 export interface SlabScratch {
@@ -38,20 +43,14 @@ export function createSlabScratch(): SlabScratch {
 
 const draw = (rng: Int32Array, { min, span }: Draw): number => min + nextRandom(rng) * span;
 
-/** How hard the water in column `j` hits the rock beside it. */
-function hitFrom({ bed, water, energy }: World, u: CliffContent['undercut'], j: number): number {
-  const e = energy[j]!;
-  if (water[j]! < u.minDepth || e < u.minEnergy) return 0;
-  const top = bed[j]! + water[j]!;
-  if (top < LEVEL - u.lowest) return 0;
-  return (e / u.energyUnit) ** 2 * (1 + Math.max(0, top - LEVEL) / u.runUp);
-}
-
 /** Wears rock at the tide line, and planes the drowned shelf. */
-export function stepErosion(state: GameState, content: Content): void {
+export function stepErosion(state: GameState, content: Content, awake: Awake = ALL_AWAKE): void {
+  const { count, from, to, perRow } = awake.runs;
   const { world, rng, offset } = state;
-  const { floor, rock, sand, capBottom, capTop, health, rockType, ore, water, energy } = world;
+  const { floor, rock, sand, capBottom, capTop, health, rockType, ore, bed, water, energy } = world;
   const { grain, undercut, shelf } = content.cliff;
+  const { minDepth, minEnergy, energyUnit, runUp } = undercut;
+  const lowest = LEVEL - undercut.lowest;
   const layers = content.layers.list;
   const mixed = mixSeed(state.seed);
   const strength = undercut.rate * DT * Math.sqrt(state.multiplier);
@@ -59,40 +58,51 @@ export function stepErosion(state: GameState, content: Content): void {
   const end = Math.min(NZ - 1, WATER_END, reach);
 
   for (let z = DEEP + 1; z < end; z++) {
-    for (let x = 0; x < WIDTH; x++) {
-      const i = z * WIDTH + x;
-      const top = rock[i]!;
-      if (capTop[i] === 0 && top > CLIFF) {
-        const hit =
-          hitFrom(world, undercut, i - WIDTH) +
-          (x > 0 ? hitFrom(world, undercut, i - 1) : 0) +
-          (x < WIDTH - 1 ? hitFrom(world, undercut, i + 1) : 0) +
-          hitFrom(world, undercut, i + WIDTH);
-        if (hit === 0) continue;
-        const landZ = z + offset;
-        const hardness =
-          (grain.base + grain.noise.amount * sampleNoise(mixed, grain.noise, x, landZ)) *
-          layers[rockType[i]!]!.hardness;
-        const force = strength * Math.min(hit, undercut.maxHit);
-        health[i]! -= (force * draw(rng, undercut.luck)) / hardness;
-        if (health[i]! > 0) continue;
-        const { capAbove, notchBelow } = undercut;
-        capTop[i] = top;
-        capBottom[i] =
-          LEVEL + capAbove.base + Math.round(capAbove.vary * latticeHash(mixed, x, landZ));
-        const notch =
-          LEVEL - notchBelow.base - Math.round(notchBelow.vary * latticeHash(mixed, landZ, x));
-        rock[i] = Math.max(floor[i]!, notch);
-        addSand(world, i, undercut.yield, ore[i]!);
-      } else if (
-        top > floor[i]! &&
-        water[i]! > shelf.minDepth &&
-        sand[i]! < shelf.maxSand &&
-        energy[i]! > shelf.minEnergy
-      ) {
-        const cut = Math.min(top - floor[i]!, shelf.rate * DT * energy[i]!);
-        rock[i] = top - cut;
-        addSand(world, i, cut * shelf.yield, ore[i]!);
+    const tz = Math.floor(z / TILE_ROWS);
+    for (let r = tz * perRow; r < tz * perRow + count[tz]!; r++) {
+      for (let x = from[r]!; x < to[r]!; x++) {
+        const i = z * WIDTH + x;
+        const top = rock[i]!;
+        if (capTop[i] === 0 && top > CLIFF) {
+          // How hard the water beside it hits.
+          let hit = 0;
+          for (let side = 0; side < 4; side++) {
+            if ((side === 1 && x === 0) || (side === 2 && x === WIDTH - 1)) continue;
+            const j = side === 0 ? i - WIDTH : side === 1 ? i - 1 : side === 2 ? i + 1 : i + WIDTH;
+            const e = energy[j]!;
+            if (e < minEnergy || water[j]! < minDepth) continue;
+            const surface = bed[j]! + water[j]!;
+            if (surface < lowest) continue;
+            hit += (e / energyUnit) ** 2 * (1 + Math.max(0, surface - LEVEL) / runUp);
+          }
+          if (hit === 0) continue;
+          const landZ = z + offset;
+          sampleNoiseInto(sampled, mixed, grain.noise, x, landZ);
+          const hardness =
+            (grain.base + grain.noise.amount * sampled[0]!) * layers[rockType[i]!]!.hardness;
+          const force = strength * Math.min(hit, undercut.maxHit);
+          health[i]! -= (force * draw(rng, undercut.luck)) / hardness;
+          if (health[i]! > 0) continue;
+          const { capAbove, notchBelow } = undercut;
+          capTop[i] = top;
+          capBottom[i] =
+            LEVEL + capAbove.base + Math.round(capAbove.vary * latticeHash(mixed, x, landZ));
+          const notch =
+            LEVEL - notchBelow.base - Math.round(notchBelow.vary * latticeHash(mixed, landZ, x));
+          rock[i] = Math.max(floor[i]!, notch);
+          load[0] = undercut.yield;
+          addSand(world, i, ore, i);
+        } else if (
+          top > floor[i]! &&
+          water[i]! > shelf.minDepth &&
+          sand[i]! < shelf.maxSand &&
+          energy[i]! > shelf.minEnergy
+        ) {
+          const cut = Math.min(top - floor[i]!, shelf.rate * DT * energy[i]!);
+          rock[i] = top - cut;
+          load[0] = cut * shelf.yield;
+          addSand(world, i, ore, i);
+        }
       }
     }
   }
@@ -205,7 +215,8 @@ function fallCaps(world: World, slab: CliffContent['slab'], maxSpeed: number): v
     capBottom[i] = 0;
     capSpeed[i] = 0;
     health[i] = 0;
-    addSand(world, i, height * slab.yield, ore[i]!);
+    load[0] = height * slab.yield;
+    addSand(world, i, ore, i);
     if (i >= 2 * WIDTH) {
       const { at, front, further } = slab.splash;
       flowZ[i] = Math.max(-maxSpeed, flowZ[i]! - at);

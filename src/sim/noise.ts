@@ -19,12 +19,27 @@ export function latticeHash(mixed: number, x: number, y: number): number {
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 const lerp = (from: number, to: number, t: number): number => from + (to - from) * t;
 
+const point = new Float64Array(2);
+
 /** Smooth noise from 0 to 1, with one lattice point per unit. */
 export function noise(mixed: number, x: number, y: number): number {
+  point[0] = x;
+  point[1] = y;
+  noiseAt(mixed, point);
+  return point[0]!;
+}
+
+/**
+ * `noise` for the inside of a step: it reads x and y from `at`, and leaves the value in `at[0]`. A
+ * decimal number passed to or returned from a function can cost an allocation, one in an array not.
+ */
+export function noiseAt(mixed: number, at: Float64Array): void {
+  const x = at[0]!;
+  const y = at[1]!;
   const x0 = Math.floor(x);
   const y0 = Math.floor(y);
   const fx = smooth(x - x0);
   const near = lerp(latticeHash(mixed, x0, y0), latticeHash(mixed, x0 + 1, y0), fx);
   const far = lerp(latticeHash(mixed, x0, y0 + 1), latticeHash(mixed, x0 + 1, y0 + 1), fx);
-  return lerp(near, far, smooth(y - y0));
+  at[0] = lerp(near, far, smooth(y - y0));
 }

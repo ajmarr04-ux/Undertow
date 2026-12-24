@@ -1,6 +1,7 @@
-import { DT, G, N, NX, NZ, SEA, WATER_END } from './constants';
+import { DT, G, N, NX, NZ, SEA, TILE_Z, TILES, WATER_END } from './constants';
 import type { MoonContent, WaterContent } from './content';
 import type { Moon } from './moon';
+import { ALL_AWAKE, type Awake } from './sleep';
 import type { World } from './state';
 
 // Shallow water on a staggered grid, ported from the prototype. Depth sits in the middle of a
@@ -13,6 +14,7 @@ const WIDTH = NX;
 const ROWS = WATER_END;
 const GRAVITY = G;
 const LEVEL = SEA;
+const TILE_ROWS = TILE_Z;
 /** Columns that can hold water. */
 const WET = ROWS * WIDTH;
 
@@ -24,6 +26,9 @@ const WET = ROWS * WIDTH;
 export interface WaterScratch {
   readonly outX: Float32Array;
   readonly outZ: Float32Array;
+  /** The moon's push against the speed across each edge. It is the same in all solver steps. */
+  readonly pushX: Float64Array;
+  readonly pushZ: Float64Array;
   /** The moon's pull along each axis, from 0 to 1. */
   readonly pullX: Float32Array;
   readonly pullZ: Float32Array;
@@ -33,9 +38,33 @@ export function createWaterScratch(): WaterScratch {
   return {
     outX: new Float32Array(N),
     outZ: new Float32Array(N),
+    pushX: new Float64Array(N),
+    pushZ: new Float64Array(N),
     pullX: new Float32Array(NX),
     pullZ: new Float32Array(NZ),
   };
+}
+
+/** Works out the moon's push on every edge, once for the whole step. */
+function pushEdges(
+  moon: Moon,
+  pull: MoonContent['pull'],
+  strength: number,
+  { pushX, pushZ, pullX, pullZ }: WaterScratch,
+): void {
+  const { radius } = pull;
+  const height = pull.height * strength;
+  for (let x = 0; x < WIDTH; x++) pullX[x] = Math.exp(-(((x - 0.5 - moon.x) / radius) ** 2));
+  for (let z = 0; z < ROWS; z++) pullZ[z] = Math.exp(-(((z - 0.5 - moon.z) / radius) ** 2));
+  for (let z = 0; z < ROWS; z++) {
+    const pastZ = (z - 0.5 - moon.z) / radius;
+    for (let x = 0; x < WIDTH; x++) {
+      const i = z * WIDTH + x;
+      const lift = GRAVITY * (height * pullX[x]! * pullZ[z]!) * 2;
+      pushX[i] = (lift * ((x - 0.5 - moon.x) / radius)) / radius;
+      pushZ[i] = (lift * pastZ) / radius;
+    }
+  }
 }
 
 /**
@@ -43,86 +72,103 @@ export function createWaterScratch(): WaterScratch {
  * the index of the column behind it, and `stride` is the way back to the column in front.
  */
 function crossEdges(
-  world: World,
-  moon: Moon,
-  content: WaterContent,
-  pull: MoonContent['pull'],
-  strength: number,
-  scratch: WaterScratch,
+  { bed, water, foam, flowX, flowZ }: World,
+  { friction, spill, foam: froth, dry, maxSpeed }: WaterContent,
+  { outX, outZ, pushX, pushZ }: WaterScratch,
+  { runs, seams }: Awake,
   alongX: boolean,
   h: number,
 ): void {
-  const { bed, water, foam } = world;
-  const { pullX, pullZ } = scratch;
-  const speeds = alongX ? world.flowX : world.flowZ;
-  const out = alongX ? scratch.outX : scratch.outZ;
+  const speeds = alongX ? flowX : flowZ;
+  const out = alongX ? outX : outZ;
+  const push = alongX ? pushX : pushZ;
   const stride = alongX ? 1 : WIDTH;
-  const { radius } = pull;
-  const height = pull.height * strength;
-  const { dry, maxSpeed } = content;
-  const { base, shallow, depth } = content.friction;
-  const { slope, rate, maxShare, minDepth } = content.spill;
-  const splash = content.foam.spill;
+  const { base, shallow, depth } = friction;
+  const { slope, rate, maxShare, minDepth } = spill;
+  const splash = froth.spill;
 
   for (let z = alongX ? 0 : 1; z < ROWS; z++) {
-    for (let x = alongX ? 1 : 0; x < WIDTH; x++) {
-      const b = z * WIDTH + x;
-      const a = b - stride;
-      const depthA = water[a]!;
-      const depthB = water[b]!;
-      if (depthA < dry && depthB < dry) {
-        speeds[b] = 0;
-        out[b] = 0;
-        continue;
-      }
-      const bedA = bed[a]!;
-      const bedB = bed[b]!;
-      const topA = bedA + depthA;
-      const topB = bedB + depthB;
-      const past = (alongX ? x - 0.5 - moon.x : z - 0.5 - moon.z) / radius;
-      const push = (GRAVITY * (height * pullX[x]! * pullZ[z]!) * 2 * past) / radius;
-      let v = speeds[b]! + h * (-GRAVITY * (topB - topA) - push);
-      v *= 1 - h * (base + shallow / (depth + Math.min(depthA, depthB)));
-      // Water crosses only from a wet column, and only over a bed lower than its own surface.
-      const blocked = v > 0 ? topA <= bedB || depthA < dry : topB <= bedA || depthB < dry;
-      v = blocked ? 0 : Math.max(-maxSpeed, Math.min(maxSpeed, v));
-      speeds[b] = v;
-      let crossing = v * (v > 0 ? depthA : depthB) * h;
+    const tz = Math.floor(z / TILE_ROWS);
+    const { count, from, to, perRow } = !alongX && z % TILE_ROWS === 0 ? seams : runs;
+    for (let r = tz * perRow; r < tz * perRow + count[tz]!; r++) {
+      const end = z * WIDTH + to[r]!;
+      // The first edge of a run is the wall, or a tile that sleeps. No water crosses that.
+      for (let b = z * WIDTH + from[r]! + (alongX ? 1 : 0); b < end; b++) {
+        const a = b - stride;
+        const depthA = water[a]!;
+        const depthB = water[b]!;
+        if (depthA < dry && depthB < dry) {
+          speeds[b] = 0;
+          out[b] = 0;
+          continue;
+        }
+        const bedA = bed[a]!;
+        const bedB = bed[b]!;
+        const topA = bedA + depthA;
+        const topB = bedB + depthB;
+        let v = speeds[b]! + h * (-GRAVITY * (topB - topA) - push[b]!);
+        v *= 1 - h * (base + shallow / (depth + (depthA < depthB ? depthA : depthB)));
+        // Water crosses only from a wet column, and only over a bed lower than its own surface.
+        if (v > 0 ? topA <= bedB || depthA < dry : topB <= bedA || depthB < dry) v = 0;
+        else if (v > maxSpeed) v = maxSpeed;
+        else if (v < -maxSpeed) v = -maxSpeed;
+        speeds[b] = v;
+        let crossing = v * (v > 0 ? depthA : depthB) * h;
 
-      // Where the surface is too steep, water also falls from the higher column to the lower one.
-      const drop = bedA + depthA - bedB - depthB;
-      const over = Math.abs(drop) - slope;
-      if (over > 0 && (v !== 0 || (depthA > minDepth && depthB > minDepth))) {
-        const most = (drop > 0 ? depthA : depthB) * maxShare;
-        // `out` holds 32-bit numbers, so rounding first keeps the prototype's exact sums.
-        crossing = Math.fround(crossing) + Math.sign(drop) * Math.min(over * rate, most);
-        if (!alongX && over > splash.over) foam[b] = Math.min(1, foam[b]! + over * splash.gain);
+        // Where the surface is too steep, water also falls from the higher column to the lower one.
+        const drop = topA - bedB - depthB;
+        const over = (drop < 0 ? -drop : drop) - slope;
+        if (over > 0 && (v !== 0 || (depthA > minDepth && depthB > minDepth))) {
+          const spilled = Math.min(over * rate, (drop > 0 ? depthA : depthB) * maxShare);
+          // `out` holds 32-bit numbers, so rounding first keeps the prototype's exact sums.
+          crossing = Math.fround(crossing) + (drop > 0 ? spilled : -spilled);
+          if (!alongX && over > splash.over) foam[b] = Math.min(1, foam[b]! + over * splash.gain);
+        }
+        out[b] = crossing;
       }
-      out[b] = crossing;
     }
   }
 }
 
 /** Shares out what a column has when more would leave than that. */
-function limitOutflow(water: Float32Array, { outX, outZ }: WaterScratch): void {
-  for (let i = 0; i < WET; i++) {
-    const left = outX[i]!;
-    const front = outZ[i]!;
-    const right = outX[i + 1]!;
-    const back = outZ[i + WIDTH]!;
-    const out = Math.max(0, -left) + Math.max(0, -front) + Math.max(0, right) + Math.max(0, back);
-    if (out <= water[i]!) continue;
-    const share = water[i]! / out;
-    if (left < 0) outX[i] = left * share;
-    if (front < 0) outZ[i] = front * share;
-    if (right > 0) outX[i + 1] = right * share;
-    if (back > 0) outZ[i + WIDTH] = back * share;
+function limitOutflow(water: Float32Array, { outX, outZ }: WaterScratch, { runs }: Awake): void {
+  const { count, from, to, perRow } = runs;
+  for (let z = 0; z < ROWS; z++) {
+    const tz = Math.floor(z / TILE_ROWS);
+    for (let r = tz * perRow; r < tz * perRow + count[tz]!; r++) {
+      const end = z * WIDTH + to[r]!;
+      for (let i = z * WIDTH + from[r]!; i < end; i++) {
+        const left = outX[i]!;
+        const front = outZ[i]!;
+        const right = outX[i + 1]!;
+        const back = outZ[i + WIDTH]!;
+        const out =
+          (left < 0 ? -left : 0) +
+          (front < 0 ? -front : 0) +
+          (right > 0 ? right : 0) +
+          (back > 0 ? back : 0);
+        if (out <= water[i]!) continue;
+        const share = water[i]! / out;
+        if (left < 0) outX[i] = left * share;
+        if (front < 0) outZ[i] = front * share;
+        if (right > 0) outX[i + 1] = right * share;
+        if (back > 0) outZ[i + WIDTH] = back * share;
+      }
+    }
   }
 }
 
-function moveWater(water: Float32Array, { outX, outZ }: WaterScratch): void {
-  for (let i = 0; i < WET; i++) {
-    water[i] = Math.max(0, water[i]! + outX[i]! + outZ[i]! - outX[i + 1]! - outZ[i + WIDTH]!);
+function moveWater(water: Float32Array, { outX, outZ }: WaterScratch, { runs }: Awake): void {
+  const { count, from, to, perRow } = runs;
+  for (let z = 0; z < ROWS; z++) {
+    const tz = Math.floor(z / TILE_ROWS);
+    for (let r = tz * perRow; r < tz * perRow + count[tz]!; r++) {
+      const end = z * WIDTH + to[r]!;
+      for (let i = z * WIDTH + from[r]!; i < end; i++) {
+        const left = water[i]! + outX[i]! + outZ[i]! - outX[i + 1]! - outZ[i + WIDTH]!;
+        water[i] = left > 0 ? left : 0;
+      }
+    }
   }
 }
 
@@ -145,33 +191,47 @@ function holdLevel({ bed, water }: World, { minDepth, rate }: WaterContent['leve
 /** Evens out a speed with its four neighbours, where the water moves across all five edges. */
 function smoothSpeed(speeds: Float32Array, i: number, amount: number): void {
   const v = speeds[i]!;
+  if (v === 0) return;
   const left = speeds[i - 1]!;
   const right = speeds[i + 1]!;
   const front = speeds[i - WIDTH]!;
   const back = speeds[i + WIDTH]!;
-  if (v && left && right && front && back) {
-    speeds[i] = v + amount * (left + right + back + front - 4 * v);
-  }
+  if (left === 0 || right === 0 || front === 0 || back === 0) return;
+  speeds[i] = v + amount * (left + right + back + front - 4 * v);
 }
 
 /** Smooths the flow, then works out energy and foam from it. */
-function settleFlow(world: World, content: WaterContent): void {
+function settleFlow(world: World, content: WaterContent, { runs }: Awake): void {
+  const { count, from: starts, to: ends, perRow } = runs;
   const { water, flowX, flowZ, energy, foam } = world;
-  const { smoothing, energy: wear } = content;
-  const { keep, fade, speed: froth } = content.foam;
+  const { smoothing } = content;
+  const { keep: keepEnergy, carry } = content.energy;
+  const { keep: keepFoam, fade } = content.foam;
+  const { from, span, max, minDepth } = content.foam.speed;
   for (let z = 0; z < ROWS; z++) {
-    for (let x = 0; x < WIDTH; x++) {
-      const i = z * WIDTH + x;
-      if (z > 0 && x > 0 && x < WIDTH - 1) {
-        smoothSpeed(flowZ, i, smoothing);
-        smoothSpeed(flowX, i, smoothing);
+    const first = z * WIDTH;
+    const last = first + WIDTH - 1;
+    const tz = Math.floor(z / TILE_ROWS);
+    for (let r = tz * perRow; r < tz * perRow + count[tz]!; r++) {
+      const end = first + ends[r]!;
+      for (let i = first + starts[r]!; i < end; i++) {
+        if (z > 0 && i > first && i < last) {
+          smoothSpeed(flowZ, i, smoothing);
+          smoothSpeed(flowX, i, smoothing);
+        }
+        const x = flowX[i]!;
+        const y = flowZ[i]!;
+        const speed = Math.sqrt(x * x + y * y);
+        let most = energy[i]! * keepEnergy;
+        const passedOn = z > 0 ? energy[i - WIDTH]! * carry : 0;
+        if (passedOn > most) most = passedOn;
+        energy[i] = speed > most ? speed : most;
+        let froth = foam[i]! * keepFoam - fade;
+        if (speed > from && water[i]! > minDepth) {
+          froth = Math.max(froth, Math.min(max, (speed - from) / span));
+        }
+        foam[i] = froth > 0 ? froth : 0;
       }
-      const speed = Math.sqrt(flowX[i]! * flowX[i]! + flowZ[i]! * flowZ[i]!);
-      const passedOn = z > 0 ? energy[i - WIDTH]! * wear.carry : 0;
-      energy[i] = Math.max(speed, energy[i]! * wear.keep, passedOn);
-      const fresh =
-        water[i]! > froth.minDepth ? Math.min(froth.max, (speed - froth.from) / froth.span) : 0;
-      foam[i] = Math.max(0, foam[i]! * keep - fade, fresh);
     }
   }
 }
@@ -184,17 +244,21 @@ export function stepWater(
   pull: MoonContent['pull'],
   strength: number,
   scratch: WaterScratch,
+  awake: Awake = ALL_AWAKE,
 ): void {
-  const { pullX, pullZ } = scratch;
-  for (let x = 0; x < WIDTH; x++) pullX[x] = Math.exp(-(((x - 0.5 - moon.x) / pull.radius) ** 2));
-  for (let z = 0; z < NZ; z++) pullZ[z] = Math.exp(-(((z - 0.5 - moon.z) / pull.radius) ** 2));
+  // Nothing crosses the edges of a tile that sleeps.
+  if (awake.count < TILES) {
+    scratch.outX.fill(0);
+    scratch.outZ.fill(0);
+  }
+  pushEdges(moon, pull, strength, scratch);
   const h = DT / content.substeps;
   for (let k = 0; k < content.substeps; k++) {
-    crossEdges(world, moon, content, pull, strength, scratch, true, h);
-    crossEdges(world, moon, content, pull, strength, scratch, false, h);
-    limitOutflow(world.water, scratch);
-    moveWater(world.water, scratch);
+    crossEdges(world, content, scratch, awake, true, h);
+    crossEdges(world, content, scratch, awake, false, h);
+    limitOutflow(world.water, scratch, awake);
+    moveWater(world.water, scratch, awake);
   }
   holdLevel(world, content.level);
-  settleFlow(world, content);
+  settleFlow(world, content, awake);
 }

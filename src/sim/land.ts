@@ -1,10 +1,23 @@
 import { DEEP, N, NX, NZ, ROWS_PER_METRE, SEA, Z0 } from './constants';
 import type { Content, LayersContent, NoiseField } from './content';
-import { mixSeed, noise } from './noise';
+import { mixSeed, noise, noiseAt } from './noise';
 import type { World } from './state';
 
 export const sampleNoise = (mixed: number, field: NoiseField, x: number, z: number): number =>
   noise(mixed, x / field.sizeX + field.shiftX, z / field.sizeZ + field.shiftZ);
+
+/** `sampleNoise` for the inside of a step: it leaves the value in `out[0]`. See `noiseAt`. */
+export function sampleNoiseInto(
+  out: Float64Array,
+  mixed: number,
+  field: NoiseField,
+  x: number,
+  z: number,
+): void {
+  out[0] = x / field.sizeX + field.shiftX;
+  out[1] = z / field.sizeZ + field.shiftZ;
+  noiseAt(mixed, out);
+}
 
 /** The layer `rows` behind the starting coastline, leaving out how its edges wander. */
 export function layerAtDepth({ list }: LayersContent, rows: number): number {
@@ -14,25 +27,31 @@ export function layerAtDepth({ list }: LayersContent, rows: number): number {
   return k;
 }
 
-/** Sets the rock type of column `i`. Returns how far through its layer it is, from 0 to 1. */
+/** The last value of noise, for the two functions below, which run inside a step. */
+const sampled = new Float64Array(2);
+/** How far through its layer the last column was, from 0 to 1. */
+const through = new Float64Array(1);
+
+/** Sets the rock type of column `i`, and `through`. */
 function layLayer(
   world: World,
-  layers: LayersContent,
+  { list, wander }: LayersContent,
   mixed: number,
   i: number,
   x: number,
   landZ: number,
-): number {
-  const { list, wander } = layers;
+): void {
   const depth = landZ - Z0;
   let start = 0;
   let straight = 0;
   for (let k = 0; ; k++) {
     straight += list[k]!.metres * ROWS_PER_METRE;
-    const end = straight + wander.amount * (sampleNoise(mixed, wander, x, k) - 0.5);
+    sampleNoiseInto(sampled, mixed, wander, x, k);
+    const end = straight + wander.amount * (sampled[0]! - 0.5);
     if (depth < end || k === list.length - 1) {
       world.rockType[i] = k;
-      return Math.max(0, Math.min(1, (depth - start) / (end - start)));
+      through[0] = Math.max(0, Math.min(1, (depth - start) / (end - start)));
+      return;
     }
     start = end;
   }
@@ -48,18 +67,17 @@ export function layRock(
   landZ: number,
 ): void {
   const { base, hills, crags } = land.rock;
-  world.rock[i] = Math.round(
-    base +
-      hills.amount * sampleNoise(mixed, hills, x, landZ) +
-      crags.amount * sampleNoise(mixed, crags, x, landZ),
-  );
+  sampleNoiseInto(sampled, mixed, hills, x, landZ);
+  const hill = hills.amount * sampled[0]!;
+  sampleNoiseInto(sampled, mixed, crags, x, landZ);
+  world.rock[i] = Math.round(base + hill + crags.amount * sampled[0]!);
   world.health[i] = 1;
+  layLayer(world, layers, mixed, i, x, landZ);
   const { front, back } = layers.ore;
-  const richness = front + (back - front) * layLayer(world, layers, mixed, i, x, landZ);
+  const richness = front + (back - front) * through[0]!;
+  sampleNoiseInto(sampled, mixed, land.ore.vein, x, landZ);
   world.ore[i] =
-    Math.max(0, sampleNoise(mixed, land.ore.vein, x, landZ) - land.ore.threshold) *
-    land.ore.richness *
-    richness;
+    Math.max(0, sampled[0]! - land.ore.threshold) * land.ore.richness * richness;
 }
 
 /** Writes the sea bed, the cliff and still water into a world whose arrays are all 0. */

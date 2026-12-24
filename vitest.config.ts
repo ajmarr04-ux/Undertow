@@ -2,7 +2,11 @@ import { availableParallelism } from 'node:os';
 import { defineConfig } from 'vitest/config';
 
 /** Tests that start a thread for each core themselves. They run one at a time, after the others. */
-const WHOLE_MACHINE = ['tests/sim/even-coast.test.ts', 'tests/sim/tempo.test.ts'];
+const WHOLE_MACHINE = [
+  'tests/sim/even-coast.test.ts',
+  'tests/sim/sleep-sand.test.ts',
+  'tests/sim/tempo.test.ts',
+];
 
 export default defineConfig({
   test: {

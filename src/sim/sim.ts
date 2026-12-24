@@ -6,6 +6,7 @@ import type { Content } from './content';
 import { stepMoon, type MoonInput } from './moon';
 import { multiplierOf, stepResonance, type Beat } from './resonance';
 import { stepSand } from './sand';
+import { countCalm, createAwake, wakeTiles, type Awake } from './sleep';
 import type { GameState } from './state';
 import { createWaterScratch, stepWater, type WaterScratch } from './water';
 
@@ -45,6 +46,7 @@ export class Sim {
   private readonly content: Content;
   private readonly waterScratch: WaterScratch = createWaterScratch();
   private readonly slabScratch: SlabScratch = createSlabScratch();
+  private readonly awake: Awake = createAwake();
   private readonly events: SimEvent[] = [];
   // At most one of each happens in a step, so one object of each is enough.
   private readonly slabEvent: Writable<SlabEvent> = { type: 'slab', columns: 0, x: 0, z: 0 };
@@ -62,14 +64,15 @@ export class Sim {
    */
   step(input: MoonInput, commands: readonly Command[]): readonly SimEvent[] {
     void commands;
-    const { content, state, events, slabEvent, layerEvent, rhythmEvent } = this;
+    const { content, state, awake, events, slabEvent, layerEvent, rhythmEvent } = this;
     const { resonance } = state;
     events.length = 0;
     state.tick++;
+    wakeTiles(state, content.sleep, awake);
     stepMoon(state.moon, content.moon, input, state.tick);
     const { pull } = content.moon;
     const strength = 1 + (state.multiplier - 1) * pull.perMultiplier;
-    stepWater(state.world, state.moon, content.water, pull, strength, this.waterScratch);
+    stepWater(state.world, state.moon, content.water, pull, strength, this.waterScratch, awake);
     // All that resonance is told about the moon is the column to measure the slosh time at.
     const column = Math.max(0, Math.min(NX - 1, Math.round(state.moon.x)));
     const beat = stepResonance(resonance, state.world, column, state.tick, content.resonance);
@@ -79,8 +82,8 @@ export class Sim {
       rhythmEvent.steps = resonance.steps;
       events.push(rhythmEvent);
     }
-    stepErosion(state, content);
-    stepSand(state, content.sand);
+    stepErosion(state, content, awake);
+    stepSand(state, content.sand, awake);
     const columns = stepSlabs(state, content, this.slabScratch);
     if (columns > 0) {
       const first = this.slabScratch.group[0]!;
@@ -94,6 +97,7 @@ export class Sim {
       layerEvent.layer = state.layer;
       events.push(layerEvent);
     }
+    countCalm(state, content, this.waterScratch, awake);
     return events;
   }
 }

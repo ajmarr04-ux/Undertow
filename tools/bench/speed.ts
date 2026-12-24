@@ -1,0 +1,112 @@
+import { availableParallelism, cpus } from 'node:os';
+import { setTimeout } from 'node:timers/promises';
+import { NX } from '../../src/sim/constants';
+import { Bay } from './bays';
+
+// Times `Sim.step` in a busy bay against the budget of spec 11.1, and exits with 1 when it is over.
+// Run it with nothing beside it: `npm run bench`.
+
+/** Milliseconds a step, from spec 11.1. */
+const BUDGET = { average: 4, p99: 8 };
+const COASTS = [1, 2, 3, 4];
+const SECONDS = 40;
+/**
+ * Coasts that are over budget are played again, in up to so many rounds, with a pause before each.
+ * Another program can slow the machine down for a minute, but the bay is the same each time, so one
+ * run within the budget shows that the step is.
+ */
+const ROUNDS = 3;
+const PAUSE_SECONDS = 30;
+/** A held moon needs this long before the water far from it has come to rest. */
+const REST_SECONDS = 30;
+
+interface Times {
+  readonly average: number;
+  readonly p99: number;
+  readonly longest: number;
+}
+
+function measure(times: Float64Array): Times {
+  const sorted = times.slice().sort();
+  return {
+    average: sorted.reduce((sum, ms) => sum + ms, 0) / sorted.length,
+    // The time that 99 of 100 steps keep to.
+    p99: sorted[Math.ceil(sorted.length * 0.99) - 1]!,
+    longest: sorted[sorted.length - 1]!,
+  };
+}
+
+const show = ({ average, p99, longest }: Times): string =>
+  `average ${average.toFixed(2)} ms, 99th percentile ${p99.toFixed(2)} ms, longest ${longest.toFixed(1)} ms`;
+
+function play(bay: Bay, seconds: number, times?: Float64Array): void {
+  for (let t = 0; t < seconds * 60; t++) {
+    const took = bay.step();
+    if (times) times[t] = took;
+  }
+}
+
+/** Average time of a step with every tile awake and with sleeping ones, played by turns. */
+function compare(busy: boolean, coast: number, before: number, seconds: number) {
+  const bays = [new Bay(coast, busy, false), new Bay(coast, busy, true)];
+  for (const bay of bays) play(bay, before);
+  const spent = [0, 0];
+  let share = 0;
+  // By turns of one second, so that a slow moment of the machine falls on both.
+  for (let s = 0; s < seconds; s++) {
+    for (const k of s % 2 ? [0, 1] : [1, 0]) {
+      for (let t = 0; t < 60; t++) spent[k]! += bays[k]!.step();
+    }
+    share += bays[1]!.asleep() / seconds;
+  }
+  const [awake, asleep] = spent.map((ms) => ms / seconds / 60) as [number, number];
+  return { awake, asleep, share };
+}
+
+console.log(`${cpus()[0]?.model ?? 'unknown processor'}, ${availableParallelism()} cores, node ${process.version}`);
+
+// Long enough that the compiler has seen every part of a step, falling slabs included.
+play(new Bay(9, true, true), 30);
+play(new Bay(9, true, false), 10);
+play(new Bay(9, false, true), 10);
+
+const withinBudget = ({ average, p99 }: Times): boolean =>
+  average <= BUDGET.average && p99 <= BUDGET.p99;
+
+const steps = SECONDS * 60;
+const all = new Float64Array(COASTS.length * steps);
+let late: readonly number[] = COASTS;
+for (let round = 1; round <= ROUNDS && late.length > 0; round++) {
+  if (round > 1) await setTimeout(PAUSE_SECONDS * 1000);
+  console.log(`step at ${NX} columns, busy bay, ${SECONDS} s on each coast, round ${round} of at most ${ROUNDS}`);
+  late = late.filter((coast) => {
+    const k = COASTS.indexOf(coast);
+    const times = all.subarray(k * steps, (k + 1) * steps);
+    const bay = new Bay(coast, true, true);
+    play(bay, SECONDS, times);
+    const result = measure(times);
+    const within = withinBudget(result);
+    console.log(
+      `  coast ${coast}, ${bay.slabs} slabs, multiplier ${(bay.multiplier / bay.steps).toFixed(1)}: ` +
+        `${show(result)}${within ? '' : ', OVER BUDGET'}`,
+    );
+    return !within;
+  });
+}
+const total = measure(all);
+console.log(`  all coasts: ${show(total)}`);
+console.log(`  budget: average ${BUDGET.average} ms, 99th percentile ${BUDGET.p99} ms`);
+
+console.log('what sleeping tiles save');
+for (const [name, busy, before] of [['busy bay', true, 10], ['quiet bay, moon held still', false, REST_SECONDS]] as const) {
+  const { awake, asleep, share } = compare(busy, 1, before, 20);
+  console.log(
+    `  ${name}: ${awake.toFixed(2)} ms without, ${asleep.toFixed(2)} ms with, ` +
+      `${((1 - asleep / awake) * 100).toFixed(0)}% saved, ${(share * 100).toFixed(0)}% of tiles asleep`,
+  );
+}
+
+if (late.length > 0 || !withinBudget(total)) {
+  console.error('step is over its budget');
+  process.exitCode = 1;
+}
