@@ -38,10 +38,10 @@ Port the solver and moon force. Leave sleeping tiles for 1.6.
 
 **Done when**
 
-- [ ] Still water stays still for 60 s
-- [ ] A flat-basin wave travels at the square root of `G` × depth, within 8%
-- [ ] Volume stays within 3% over 10 minutes of random input
-- [ ] No NaN at the strongest pull
+- [x] Still water stays still for 60 s
+- [x] A flat-basin wave travels at the square root of `G` × depth, within 8%
+- [x] Volume stays within 3% over 10 minutes of random input
+- [x] No NaN at the strongest pull
 
 ## 1.4 Cliff, sand and land advance
 
