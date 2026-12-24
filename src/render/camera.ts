@@ -17,6 +17,16 @@ const axes = (yaw: number, pitch: number): readonly [right: Vector, up: Vector, 
   [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)],
 ];
 
+/**
+ * How far the camera is from its last place, for a moon that is `far` from its own. Far away it is
+ * the same. From twice `rest` on the camera slows down evenly, and it stops `rest` short.
+ */
+const soften = (far: number, rest: number): number => {
+  if (rest <= 0 || far >= 2 * rest) return far;
+  const left = Math.max(0, far);
+  return rest + (left * left) / (4 * rest);
+};
+
 /** A framing on the way from one to another. */
 const between = (a: Framing, b: Framing, share: number): Framing => {
   const mix = (from: number, to: number): number => from + (to - from) * share;
@@ -39,6 +49,11 @@ export class Camera {
   readonly matrix = new Float32Array(16);
   /** The column in the middle of the view. */
   middle = NX / 2;
+  /** Where the moon is, as far as the camera has been told. */
+  private moonX = NX / 2;
+  /** How far the moon can be from the middle at the left and right end of the coast. */
+  private roomLeft = 0;
+  private roomRight = 0;
   /** The window, in CSS pixels. */
   private width = 1;
   private height = 1;
@@ -142,7 +157,7 @@ export class Camera {
     this.framing = change
       ? between(change.from, target, change.done * change.done * (3 - 2 * change.done))
       : target;
-    const { distance, show, columns } = this.content;
+    const { distance, show, columns, ends } = this.content;
     const { framing, tanX, tanY } = this;
     const { lookAt, aside, across, upright } = framing;
     const [right, up, back] = axes(radians(framing.yaw), radians(framing.pitch));
@@ -179,18 +194,66 @@ export class Camera {
       else near = middle;
     }
     this.distance = far;
+    /** Whether the whole moon is in this view when it is so far from the middle, on every row. */
+    const moonFits = (x: number): boolean => {
+      const { range: { edge, pastCliff }, distance } = this;
+      const { share } = ends;
+      const { moonRadius } = show;
+      for (const row of [edge, Z0 + pastCliff]) {
+        for (const side of [-moonRadius, moonRadius]) {
+          if (!fits(distance, x + side, MOON_Y, row, share, share)) return false;
+          if (!fits(distance, x, MOON_Y + side, row, share, share)) return false;
+        }
+      }
+      return true;
+    };
+    /** At an end the moon may leave the still zone, as far as there is room for it. */
+    const room = (side: -1 | 1): number => {
+      let most = this.slack;
+      let tooFar = columns / 2 - this.range.edge;
+      if (moonFits(side * tooFar)) return tooFar;
+      for (let k = 0; k < distance.halvings; k++) {
+        const middle = (most + tooFar) / 2;
+        if (moonFits(side * middle)) most = middle;
+        else tooFar = middle;
+      }
+      return most;
+    };
+    this.roomLeft = room(-1);
+    this.roomRight = room(1);
     this.right = right;
     this.up = up;
     this.back = back;
+    this.middle = this.wanted();
     this.place();
   }
 
-  /** Slides along the coast when the moon leaves the middle of the view. */
+  /**
+   * Slides along the coast when the moon leaves the middle of the view. Near an end of the coast it
+   * comes to rest softly, before the moon does.
+   */
   follow(moonX: number): void {
-    const middle = Math.max(moonX - this.slack, Math.min(moonX + this.slack, this.middle));
+    this.moonX = moonX;
+    const middle = this.wanted();
     if (middle === this.middle) return;
     this.middle = middle;
     this.place();
+  }
+
+  /** Where the middle of the view must be for the moon. Where it is now, if that will do. */
+  private wanted(): number {
+    const { moonX, slack } = this;
+    const { edge } = this.range;
+    // Counted from where the camera would be if it followed the moon all the way to the end.
+    const left = edge + slack;
+    const right = NX - edge - slack;
+    const softLeft = this.roomLeft - slack;
+    const softRight = this.roomRight - slack;
+    const most = left + soften(moonX + slack - left, softLeft);
+    const least = right - soften(right - (moonX - slack), softRight);
+    const middle = Math.max(least, Math.min(most, this.middle));
+    // A view with less room can have gone farther. Turning away from it takes that back.
+    return Math.max(left + softLeft, Math.min(right - softRight, middle));
   }
 
   /** Pushes the whole picture aside, right and down, until it is told otherwise. Drags do not notice. */
@@ -245,6 +308,18 @@ export class Camera {
     this.pick(fromX, fromY, out);
     out[0] = x - out[0]!;
     out[1] = row - out[1]!;
+  }
+
+  /** Which way the coast runs on screen at a place in the window, toward the right end. Length 1. */
+  coast(px: number, py: number, out: Float64Array): void {
+    this.pick(px, py, out);
+    const column = out[0]!;
+    const row = out[1]!;
+    const from = this.project(column, MOON_Y, row);
+    const to = this.project(column + 1, MOON_Y, row);
+    const length = Math.hypot(to.x - from.x, to.y - from.y);
+    out[0] = (to.x - from.x) / length;
+    out[1] = (to.y - from.y) / length;
   }
 
   /** The column and row that a place in the window shows, at the height of the moon. */

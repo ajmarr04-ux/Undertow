@@ -46,11 +46,7 @@ export class Game {
     canvas.setAttribute('aria-label', screen.text.bay);
     app.append(canvas);
     this.hud = new Hud(app, screen);
-    this.controls = new Controls(
-      canvas,
-      (fromX, fromY, toX, toY, out) => this.camera.drag(fromX, fromY, toX, toY, out),
-      screen.controls,
-    );
+    this.controls = new Controls(canvas, this.camera, screen.controls);
     this.arrows = new ViewArrows(app, screen.text.views, (side) => this.turn(side));
     this.arrows.show((side) => this.camera.canTurn(side));
     this.renderer = Renderer.create(canvas, view.camera, view.spray.max);
@@ -129,6 +125,7 @@ export class Game {
     const { camera } = this;
     if (!camera.canTurn(side)) return;
     camera.turn(side, this.calm.matches);
+    this.controls.stopCarrying();
     saveView(camera.view);
     this.arrows.show((side) => camera.canTurn(side));
   }

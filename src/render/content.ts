@@ -22,6 +22,11 @@ export interface CameraContent {
   readonly columns: number;
   /** Middle share of those columns in which the moon can move before the camera follows it. */
   readonly still: number;
+  /**
+   * At an end of the coast the camera stops before the moon does. The moon then stays within this
+   * share of the window, 1 being its edge, or in the still zone where there is no room for more.
+   */
+  readonly ends: { readonly share: number };
   /** The picture is never drawn with more pixels per CSS pixel than this. */
   readonly maxPixelRatio: number;
   /** Half the angle the window covers from top to bottom, in radians. */

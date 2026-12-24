@@ -1,6 +1,7 @@
 {
   "columns": 90,
   "still": 0.5,
+  "ends": { "share": 0.95 },
   "maxPixelRatio": 2,
   "halfAngle": 0.4,
   "nearer": 220,

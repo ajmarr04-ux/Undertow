@@ -16,6 +16,17 @@ export interface ScreenContent {
     readonly dragGain: number;
     /** Columns per second with the arrow keys. */
     readonly keySpeed: number;
+    /** A finger that has dragged along the coast to the edge of the window, and stays there. */
+    readonly edge: {
+      /** How far in the edge reaches, as a share of the shorter side of the window. */
+      readonly width: number;
+      /** Columns per second at the very edge. It falls to 0 where the edge ends. */
+      readonly speed: number;
+      /** The way the finger goes is measured over this many CSS pixels. */
+      readonly lead: number;
+      /** The coast must run at least this steeply out of that side, 1 being straight out. */
+      readonly outward: number;
+    };
   };
   readonly hud: {
     readonly everyTicks: number;
