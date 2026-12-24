@@ -26,8 +26,8 @@ Vite, strict TypeScript, Vitest, Playwright, ESLint, folders from section 11, th
 
 **Done when**
 
-- [ ] Same seed gives the same hash
-- [ ] All arrays are created once and reused
+- [x] Same seed gives the same hash
+- [x] All arrays are created once and reused
 
 ## 1.3 Water
 
