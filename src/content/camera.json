@@ -2,13 +2,12 @@
   "columns": 90,
   "still": 0.5,
   "maxPixelRatio": 2,
-  "halfAngle": 0.24,
+  "halfAngle": 0.4,
   "nearer": 220,
   "farther": 260,
   "distance": { "min": 40, "max": 1500, "halvings": 24 },
-  "corner": { "yaw": 45, "pitch": 40 },
   "tallBelow": 0.8,
-  "wide": { "lookAt": { "y": 13, "row": 43 }, "across": 0.98, "upright": 0.86 },
-  "tall": { "lookAt": { "y": 13, "row": 31 }, "across": 1.6, "upright": 0.8 },
+  "wide": { "yaw": 45, "pitch": 40, "lookAt": { "y": 13, "row": 43 }, "across": 0.98, "upright": 0.86 },
+  "tall": { "yaw": 65, "pitch": 38, "lookAt": { "y": 13, "row": 31 }, "across": 1.6, "upright": 0.8 },
   "show": { "bottom": -5, "cliffTop": 38, "cliffBack": 80, "moonRadius": 5 }
 }

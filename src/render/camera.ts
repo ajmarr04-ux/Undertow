@@ -10,7 +10,7 @@ type Vector = readonly [x: number, y: number, z: number];
 const dot = (a: Vector, b: Vector): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const radians = (degrees: number): number => (degrees * Math.PI) / 180;
 
-/** The Corner view. It turns and tilts in one fixed way, and only ever slides along the coast. */
+/** The Corner view. The shape of the window sets how it turns. It only ever slides along the coast. */
 export class Camera {
   /** Turns a place in the bay into a place in the picture. For WebGL, by columns. */
   readonly matrix = new Float32Array(16);
@@ -22,12 +22,15 @@ export class Camera {
   /** Half the width and height of the picture at a distance of 1. */
   private tanX = 1;
   private tanY = 1;
+  /** How far the whole picture is pushed aside, in CSS pixels. */
+  private pushX = 0;
+  private pushY = 0;
   /** From the place looked at to the eye. */
   private distance = 1;
   private lookAt: Framing['lookAt'];
-  private readonly right: Vector;
-  private readonly up: Vector;
-  private readonly back: Vector;
+  private right: Vector = [1, 0, 0];
+  private up: Vector = [0, 1, 0];
+  private back: Vector = [0, 0, 1];
   private readonly content: CameraContent;
   private readonly range: MoonContent['range'];
 
@@ -35,15 +38,10 @@ export class Camera {
     this.content = content;
     this.range = range;
     this.lookAt = content.wide.lookAt;
-    const yaw = radians(content.corner.yaw);
-    const pitch = radians(content.corner.pitch);
-    this.right = [Math.cos(yaw), 0, -Math.sin(yaw)];
-    this.up = [-Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), -Math.cos(yaw) * Math.sin(pitch)];
-    this.back = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
     this.fit(1, 1);
   }
 
-  /** First column shown. It can lie between two whole ones, and past the end of the coast. */
+  /** First of the columns that fill the window. It can lie past the end of the coast. */
   get from(): number {
     return this.middle - this.content.columns / 2;
   }
@@ -53,7 +51,7 @@ export class Camera {
     return (this.content.columns / 2) * this.content.still;
   }
 
-  /** Backs off until the block and every place the moon can be without moving the view fit. */
+  /** Turns to the coast, and backs off until the nearby columns and every place the moon can be without moving the view fit. */
   fit(width: number, height: number): void {
     const { halfAngle, tallBelow, tall, wide, distance, show, columns } = this.content;
     this.width = Math.max(1, width);
@@ -61,6 +59,11 @@ export class Camera {
     const shape = this.width / this.height;
     const framing = shape < tallBelow ? tall : wide;
     this.lookAt = framing.lookAt;
+    const yaw = radians(framing.yaw);
+    const pitch = radians(framing.pitch);
+    this.right = [Math.cos(yaw), 0, -Math.sin(yaw)];
+    this.up = [-Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), -Math.cos(yaw) * Math.sin(pitch)];
+    this.back = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
     this.tanY = Math.tan(halfAngle);
     this.tanX = this.tanY * shape;
 
@@ -105,6 +108,14 @@ export class Camera {
     this.place();
   }
 
+  /** Pushes the whole picture aside, right and down, until it is told otherwise. Drags do not notice. */
+  push(x: number, y: number): void {
+    if (x === this.pushX && y === this.pushY) return;
+    this.pushX = x;
+    this.pushY = y;
+    this.place();
+  }
+
   /** Writes `matrix`. */
   private place(): void {
     const { right, up, back, matrix, distance, tanX, tanY, lookAt } = this;
@@ -128,6 +139,10 @@ export class Camera {
     matrix[13] = -upright / tanY;
     matrix[14] = -depth * toward - (2 * far * near) / (far - near);
     matrix[15] = toward;
+    for (let k = 0; k < 16; k += 4) {
+      matrix[k]! += ((2 * this.pushX) / this.width) * matrix[k + 3]!;
+      matrix[k + 1]! -= ((2 * this.pushY) / this.height) * matrix[k + 3]!;
+    }
   }
 
   /**

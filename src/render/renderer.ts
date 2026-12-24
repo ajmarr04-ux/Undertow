@@ -1,4 +1,4 @@
-import { MOON_Y, NX, NZ, TICKS_PER_SECOND } from '../sim/constants';
+import { MOON_Y, N, NX, NZ, TICKS_PER_SECOND } from '../sim/constants';
 import type { GameState, World } from '../sim/state';
 import type { Camera } from './camera';
 import type { CameraContent } from './content';
@@ -31,8 +31,7 @@ const SPRAY_COLOURS: Readonly<Record<number, readonly [number, number, number]>>
 };
 
 const COLUMN_UNIFORMS = [
-  'view', 'moon', 'time', 'glow', 'flash', 'offset', 'wide', 'rows', 'first', 'pass', 'cut',
-  'A', 'B', 'C',
+  'view', 'moon', 'time', 'glow', 'flash', 'offset', 'wide', 'rows', 'pass', 'A', 'B', 'C',
 ] as const;
 const CUBE_UNIFORMS = ['view', 'at'] as const;
 
@@ -84,7 +83,7 @@ function findUniforms<Name extends string>(
 }
 
 /**
- * Draws the bay as the prototype does: one box for each column, its heights in float textures, and
+ * Draws the whole coast as the prototype draws its bay: one box for each column, its heights in float textures, and
  * the nearest water surface blended once over the sea bed. The sky is the page behind the canvas.
  */
 export class Renderer {
@@ -93,8 +92,6 @@ export class Renderer {
   private readonly content: CameraContent;
   private resources: Resources | null = null;
 
-  /** Columns in the textures. One more than are shown, because the first and last can be cut. */
-  private readonly wide: number;
   /** What the textures hold, four numbers for each column. See the shader for which. */
   private readonly texels: readonly Float32Array[];
   /** The rows of each texture that changed since it was last sent. */
@@ -126,8 +123,7 @@ export class Renderer {
     this.gl = gl;
     this.canvas = canvas;
     this.content = content;
-    this.wide = content.columns + 1;
-    this.texels = Array.from({ length: TEXTURES }, () => new Float32Array(this.wide * NZ * 4));
+    this.texels = Array.from({ length: TEXTURES }, () => new Float32Array(N * 4));
     this.sprayNumbers = new Float32Array(maxSpray * CUBE_NUMBERS);
     this.start();
   }
@@ -199,7 +195,7 @@ export class Renderer {
     const texture = gl.createTexture();
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, this.wide, NZ);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, NX, NZ);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -220,22 +216,20 @@ export class Renderer {
     camera.fit(clientWidth, clientHeight);
   }
 
-  /** Copies the part of the coast from column `first` into `texels`, and notes what changed. */
-  private read(world: World, first: number): void {
+  /** Copies the coast into `texels`, and notes what changed. */
+  private read(world: World): void {
     const { rock, sand, gold, capBottom, capTop, health, floor, ore, bed, water, foam } = world;
-    const { wide, firstChanged, lastChanged } = this;
+    const { firstChanged, lastChanged } = this;
     const [a, b, c] = this.texels as [Float32Array, Float32Array, Float32Array];
     firstChanged.fill(NZ);
     lastChanged.fill(-1);
-    const from = Math.max(0, -first);
-    const to = Math.min(wide, NX - first);
     for (let z = 0; z < NZ; z++) {
       let changedA = false;
       let changedB = false;
       let changedC = false;
-      for (let t = from; t < to; t++) {
-        const i = z * NX + first + t;
-        const k = (z * wide + t) * 4;
+      for (let x = 0; x < NX; x++) {
+        const i = z * NX + x;
+        const k = i * 4;
         const rockTop = rock[i]!;
         const pile = Math.round(sand[i]! * 2) / 2;
         const surface = water[i]! > LEAST_WATER ? Math.fround(bed[i]! + water[i]!) : NO_WATER;
@@ -273,7 +267,7 @@ export class Renderer {
 
   /** Sends the rows that changed. */
   private send({ textures }: Resources): void {
-    const { gl, wide, fresh } = this;
+    const { gl, fresh } = this;
     for (let k = 0; k < TEXTURES; k++) {
       const start = fresh ? 0 : this.firstChanged[k]!;
       const count = fresh ? NZ : this.lastChanged[k]! + 1 - start;
@@ -281,8 +275,8 @@ export class Renderer {
       gl.activeTexture(gl.TEXTURE0 + k);
       gl.bindTexture(gl.TEXTURE_2D, textures[k]!);
       gl.texSubImage2D(
-        gl.TEXTURE_2D, 0, 0, start, wide, count, gl.RGBA, gl.FLOAT, this.texels[k]!,
-        start * wide * 4,
+        gl.TEXTURE_2D, 0, 0, start, NX, count, gl.RGBA, gl.FLOAT, this.texels[k]!,
+        start * NX * 4,
       );
     }
     this.fresh = false;
@@ -310,12 +304,11 @@ export class Renderer {
 
   /** Draws the state as it is now. It never changes it. With `still`, light on water stands still. */
   draw(state: GameState, camera: Camera, effects: Effects, spray: Spray, still: boolean): void {
-    const { gl, canvas, resources, wide } = this;
+    const { gl, canvas, resources } = this;
     if (!resources || gl.isContextLost()) return;
     const { columnUniforms: column, cubeUniforms: cube } = resources;
     const { moon } = state;
-    const first = Math.floor(camera.from);
-    this.read(state.world, first);
+    this.read(state.world);
     this.send(resources);
 
     gl.viewport(0, 0, canvas.width, canvas.height);
@@ -336,14 +329,8 @@ export class Renderer {
     gl.uniform1f(column.glow, effects.glow);
     gl.uniform1f(column.flash, effects.flash);
     gl.uniform1f(column.offset, state.offset);
-    gl.uniform1i(column.wide, wide);
+    gl.uniform1i(column.wide, NX);
     gl.uniform1i(column.rows, NZ);
-    gl.uniform1i(column.first, first);
-    gl.uniform2f(
-      column.cut,
-      Math.max(0, camera.from),
-      Math.min(NX, camera.from + this.content.columns),
-    );
     gl.uniform1i(column.A, 0);
     gl.uniform1i(column.B, 1);
     gl.uniform1i(column.C, 2);
@@ -381,6 +368,6 @@ export class Renderer {
   private drawColumns(at: WebGLUniformLocation | null, pass: number): void {
     const { gl } = this;
     gl.uniform1i(at, pass);
-    gl.drawArraysInstanced(gl.TRIANGLES, 0, BOX_VERTICES, this.wide * NZ);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, BOX_VERTICES, N);
   }
 }

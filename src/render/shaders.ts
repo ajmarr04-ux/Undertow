@@ -1,15 +1,13 @@
-// The prototype's shaders. What is new: only a part of the coast is drawn, cut off at `cut`, and
-// the moon's cubes move by `at`. Colours stay here, next to the light they are mixed with.
+// The prototype's shaders. What is new: the moon's cubes move by `at`. Colours stay here, next to the
+// light they are mixed with.
 
 const HEAD = `#version 300 es
 precision highp float;precision highp int;precision highp sampler2D;
 uniform mat4 view;
 uniform vec3 moon;
 uniform float time,glow,flash,offset;
-// Columns and rows in the textures, and the column of the coast that the first one holds.
-uniform int wide,rows,first,pass;
-// Where the block is cut off, left and right.
-uniform vec2 cut;
+// Columns and rows in the textures.
+uniform int wide,rows,pass;
 // A: rock, sand, water surface, foam. B: cap bottom, cap top, gold. C: floor, ore, health.
 uniform sampler2D A,B,C;
 float h3(vec3 p){p=fract(p*vec3(.1031,.1130,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
@@ -20,16 +18,16 @@ export const COLUMN_VERTEX = `${HEAD}
 layout(location=0) in vec3 P;layout(location=1) in vec3 Q;
 out vec3 pos;flat out vec3 nor;flat out ivec2 cel;flat out vec4 a,bb,cc;flat out vec4 near4;flat out float hi;
 invariant gl_Position;
-bool gone(int x){float l=float(x+first);return l+1.<=cut.x||l>=cut.y;}
-float tall(ivec2 c){if(c.x<0||c.y<0||c.x>=wide||c.y>=rows||gone(c.x))return -9.;vec4 t=texelFetch(A,c,0),s=texelFetch(B,c,0);return max(t.x+t.y,s.y);}
+float tall(ivec2 c){if(c.x<0||c.y<0||c.x>=wide||c.y>=rows)return -9.;vec4 t=texelFetch(A,c,0),s=texelFetch(B,c,0);return max(t.x+t.y,s.y);}
 void main(){
-  ivec2 c=ivec2(gl_InstanceID%wide,gl_InstanceID/wide);cel=ivec2(c.x+first,c.y);a=texelFetch(A,c,0);bb=texelFetch(B,c,0);cc=texelFetch(C,c,0);
+  ivec2 c=ivec2(gl_InstanceID%wide,gl_InstanceID/wide);cel=c;
+a=texelFetch(A,c,0);bb=texelFetch(B,c,0);cc=texelFetch(C,c,0);
   float lo=-8.;hi=a.x+a.y;
   if(pass==1){lo=bb.x;hi=bb.y;}
   if(pass==2){lo=a.x+a.y-.3;hi=a.z;if(bb.y>0.)hi=min(hi,bb.x);}
   near4=vec4(tall(c+ivec2(-1,0)),tall(c+ivec2(1,0)),tall(c+ivec2(0,-1)),tall(c+ivec2(0,1)));
-  pos=vec3(clamp(float(cel.x)+P.x,cut.x,cut.y),mix(lo,hi,P.y),-float(c.y)-1.+P.z);nor=Q;
-  gl_Position=(gone(c.x)||hi-lo<(pass==2?.42:.05))?vec4(0,0,-9,1):view*vec4(pos,1);
+  pos=vec3(float(c.x)+P.x,mix(lo,hi,P.y),-float(c.y)-1.+P.z);nor=Q;
+  gl_Position=hi-lo<(pass==2?.42:.05)?vec4(0,0,-9,1):view*vec4(pos,1);
 }`;
 
 export const COLUMN_FRAGMENT = `${HEAD}

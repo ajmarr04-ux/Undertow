@@ -13,8 +13,6 @@ export const ROCK = 3;
 /** Numbers of one cube in `Spray.cubes`: x, y, row, their speeds and the size. */
 export const CUBE = 7;
 
-/** Spray can fly in from this far outside the part of the coast that is drawn. */
-const MARGIN = 5;
 
 const FALLING_END = LOOSE_END * NX;
 
@@ -36,8 +34,6 @@ export class Spray {
   private readonly left = new Float32Array(NX);
   private offset: number;
   private sand: number;
-  private from = 0;
-  private to = NX;
   /** What one unit of sand earns. */
   private readonly value: number;
 
@@ -51,10 +47,8 @@ export class Spray {
     seedRandom(this.rng, 1);
   }
 
-  /** Follows one step of the game. New cubes only start between columns `from` and `to`. */
-  step(state: GameState, from: number, to: number): void {
-    this.from = Math.max(0, Math.floor(from - MARGIN));
-    this.to = Math.min(NX, Math.ceil(to + MARGIN));
+  /** Follows one step of the game. */
+  step(state: GameState): void {
     const slid = state.offset - this.offset;
     this.offset = state.offset;
     if (slid > 0) {
@@ -103,7 +97,7 @@ export class Spray {
       this.content.breaker;
     const isCliff = (i: number): boolean => rock[i]! > CLIFF_TOP && capTop[i] === 0;
     for (let z = DEEP; z < WATER_END; z++) {
-      for (let x = this.from; x < this.to; x++) {
+      for (let x = 0; x < NX; x++) {
         const i = z * NX + x;
         if (energy[i]! <= minEnergy || water[i]! < minDepth) continue;
         const surface = bed[i]! + water[i]!;
@@ -139,7 +133,7 @@ export class Spray {
       const landed = falling[i] !== 0 && !falls;
       falling[i] = falls ? 1 : 0;
       const x = i % NX;
-      if (!landed || x < this.from || x >= this.to) continue;
+      if (!landed) continue;
       for (let n = 0; n < drops; n++) {
         this.add(
           n === 0 ? ROCK : WATER,
@@ -172,7 +166,6 @@ export class Spray {
     for (let grains = banked * perSand - this.random(); grains > 0; grains--) {
       let x = 0;
       for (let pick = this.random() * lost - left[0]!; pick > 0 && x < NX - 1; ) pick -= left[++x]!;
-      if (x < this.from || x >= this.to) continue;
       const kind = gold[DEEP * NX + x]! > goldFrom && this.random() < goldChance ? GOLD : SAND;
       this.add(kind, x + this.random(), this.draw(y), z, 0, up, -out);
     }

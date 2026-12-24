@@ -1,16 +1,19 @@
 import type { Draw } from '../sim/content';
 
-/** How the block is framed in a window of a certain shape. */
+/** How the coast is framed in a window of a certain shape. */
 export interface Framing {
+  /** How the Corner view turns and tilts, in degrees. */
+  readonly yaw: number;
+  readonly pitch: number;
   /** The place in the middle of the picture. `row` counts from the deep. */
   readonly lookAt: { readonly y: number; readonly row: number };
-  /** How far the corners of the block may reach, 1 being the edge of the window. */
+  /** How far the corners of those columns may reach, 1 being the edge of the window. */
   readonly across: number;
   readonly upright: number;
 }
 
 export interface CameraContent {
-  /** Columns of the coast shown at a time. The block is cut off there. */
+  /** Columns that the camera is near enough to fill the window with. The rest is drawn too. */
   readonly columns: number;
   /** Middle share of those columns in which the moon can move before the camera follows it. */
   readonly still: number;
@@ -23,13 +26,11 @@ export interface CameraContent {
   readonly farther: number;
   /** Where to search for the distance from which everything fits. */
   readonly distance: { readonly min: number; readonly max: number; readonly halvings: number };
-  /** The Corner view, in degrees. */
-  readonly corner: { readonly yaw: number; readonly pitch: number };
   /** Windows with less width than this share of their height are framed as `tall`. */
   readonly tallBelow: number;
   readonly wide: Framing;
   readonly tall: Framing;
-  /** The parts of the block that must fit, as heights and one row, and the room the moon needs. */
+  /** The parts of those columns that must fit, as heights and one row, and the room the moon needs. */
   readonly show: {
     readonly bottom: number;
     readonly cliffTop: number;

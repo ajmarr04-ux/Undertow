@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { content, view } from '../../src/content';
 import { Camera } from '../../src/render/camera';
-import { MOON_Y, NX, Z0 } from '../../src/sim/constants';
+import { MOON_Y, NX, SEA, Z0 } from '../../src/sim/constants';
 
 const SIZES = [[390, 760], [1280, 800], [360, 640], [844, 390], [768, 1024]] as const;
 
@@ -54,7 +54,7 @@ describe('the Corner view', () => {
     }
   });
 
-  it('shows 90 columns, and stands still while the moon is in the middle half of them', () => {
+  it('is filled by 90 columns, and stands still while the moon is in the middle half of them', () => {
     const camera = create(390, 760);
     expect(view.camera.columns).toBe(90);
     expect(camera.from).toBe(75);
@@ -70,6 +70,38 @@ describe('the Corner view', () => {
     expect(camera.from).toBe(82.5);
     camera.follow(100);
     expect(camera.from).toBe(77.5);
+  });
+
+  it.each(SIZES)('still shows the far left end of the cliff from the right end, at %i x %i', (w, h) => {
+    const camera = create(w, h);
+    camera.follow(NX - content.moon.range.edge);
+    for (let x = 0; x <= NX - 10; x += 10) {
+      const foot = camera.project(x, SEA, Z0);
+      expect(foot.x, `column ${x}`).toBeGreaterThan(0);
+      expect(foot.x, `column ${x}`).toBeLessThan(w);
+      expect(foot.y, `column ${x}`).toBeGreaterThan(0);
+      expect(foot.y, `column ${x}`).toBeLessThan(h);
+    }
+    // It is farther away, so it is smaller.
+    const width = (x: number): number => {
+      const [a, b] = [camera.project(x, SEA, Z0), camera.project(x + 10, SEA, Z0)];
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
+    expect(width(0)).toBeLessThan(width(200) * 0.8);
+  });
+
+  it('pushes the picture aside without changing where a drag goes', () => {
+    const camera = create(390, 760);
+    const before = camera.project(120, MOON_Y, 30);
+    const drag = new Float64Array(2);
+    const pushed = new Float64Array(2);
+    camera.drag(100, 300, 180, 260, drag);
+    camera.push(3, -2);
+    const after = camera.project(120, MOON_Y, 30);
+    expect(after.x - before.x).toBeCloseTo(3, 3);
+    expect(after.y - before.y).toBeCloseTo(-2, 3);
+    camera.drag(100, 300, 180, 260, pushed);
+    expect(pushed).toEqual(drag);
   });
 
   it('gives a drag the same length wherever the camera is', () => {

@@ -17,7 +17,7 @@ function play(seconds: number, withSpray: boolean): { state: GameState; seen: nu
     const row = Math.floor(t / 75) % 2 === 0 ? 45 : 11;
     sim.step({ held: true, moveX: 0, moveZ: row - state.moon.targetZ }, []);
     if (!withSpray) continue;
-    spray.step(state, 75, 165);
+    spray.step(state);
     expect(spray.count).toBeLessThanOrEqual(view.spray.max);
     for (let k = 0; k < spray.count; k++) seen[spray.kinds[k]!]!++;
   }
@@ -38,11 +38,11 @@ describe('spray', () => {
     const edge = 3 * NX + 100;
     state.world.sand[edge] = 200;
     state.world.gold[edge] = 0.5;
-    spray.step(state, 75, 165);
+    spray.step(state);
     expect(spray.count).toBe(0);
     state.world.sand[edge] = 0;
     state.sand += 200 * content.sand.value;
-    spray.step(state, 75, 165);
+    spray.step(state);
     // Half a grain for each unit of sand.
     expect(Math.abs(spray.count - 100)).toBeLessThanOrEqual(1);
     for (let k = 0; k < spray.count; k++) {
@@ -53,7 +53,7 @@ describe('spray', () => {
     expect(gold).toBeGreaterThan(20);
     expect(gold).toBeLessThan(60);
     // All of them fall out of the picture.
-    for (let t = 0; t < 180; t++) spray.step(state, 75, 165);
+    for (let t = 0; t < 180; t++) spray.step(state);
     expect(spray.count).toBe(0);
   });
 });

@@ -18,7 +18,6 @@ export class Game {
   readonly state: GameState;
   readonly camera: Camera;
   private readonly sim: Sim;
-  private readonly canvas: HTMLCanvasElement;
   private readonly renderer: Renderer | null;
   private readonly effects = new Effects(view.effects);
   private readonly spray: Spray;
@@ -28,7 +27,6 @@ export class Game {
   private readonly calm = window.matchMedia('(prefers-reduced-motion: reduce)');
   private frame: number | null = null;
   private paused: boolean;
-  private shaken = false;
 
   constructor(app: HTMLElement, { seed, resonance, paused }: StartOptions) {
     this.paused = paused;
@@ -39,7 +37,6 @@ export class Game {
     this.spray = new Spray(view.spray, content.sand.value, this.state);
 
     const canvas = document.createElement('canvas');
-    this.canvas = canvas;
     canvas.tabIndex = 0;
     canvas.setAttribute('role', 'application');
     canvas.setAttribute('aria-label', screen.text.bay);
@@ -105,7 +102,7 @@ export class Game {
     const from = camera.from;
     const to = from + view.camera.columns;
     this.effects.step(state, events, from, to);
-    this.spray.step(state, from, to);
+    this.spray.step(state);
     this.hud.step(events);
     if (state.tick % screen.hud.everyTicks === 0) this.hud.count(state);
   }
@@ -113,17 +110,15 @@ export class Game {
   draw(): void {
     const { effects, state } = this;
     const still = this.calm.matches;
+    this.shake(still ? 0 : effects.shake);
     this.renderer?.draw(state, this.camera, effects, this.spray, still);
     this.hud.draw(state, still ? 0 : effects.flash * view.effects.flash.grow);
-    this.shake(still ? 0 : effects.shake);
   }
 
   private shake(size: number): void {
-    const shaken = size > view.effects.shake.least;
-    if (!shaken && !this.shaken) return;
-    this.shaken = shaken;
-    const by = (): string => `${((Math.random() - 0.5) * size * 2).toFixed(1)}px`;
-    this.canvas.style.transform = shaken ? `translate(${by()}, ${by()})` : '';
+    const by = size > view.effects.shake.least ? size * 2 : 0;
+    // The camera moves and not the canvas, or the sky would show at the edge of the window.
+    this.camera.push((Math.random() - 0.5) * by, (Math.random() - 0.5) * by);
   }
 
   private resize(): void {
