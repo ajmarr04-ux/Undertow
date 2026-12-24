@@ -65,8 +65,8 @@ Port crest detection and the multiplier. Emit an event for each hit, miss and fa
 
 **Done when**
 
-- [ ] The tempo table keeps its shape, as described in section 4.1
-- [ ] Resonance code never reads moon position or input, except the column used to measure `T`
+- [x] The tempo table keeps its shape, as described in section 4.1
+- [x] Resonance code never reads moon position or input, except the column used to measure `T`
 
 ## 1.6 Speed
 
