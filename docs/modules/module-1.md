@@ -89,9 +89,9 @@ Port the WebGL renderer and dragging, using the Corner view only. Port the HUD i
 
 **Done when**
 
-- [ ] Pictures at both sizes match the prototype's look when reviewed side by side
-- [ ] A lost WebGL context recovers
-- [ ] Dragging is tested with Playwright
+- [x] Pictures at both sizes match the prototype's look when reviewed side by side
+- [x] A lost WebGL context recovers
+- [x] Dragging is tested with Playwright
 
 ## 1.8 Play it
 
