@@ -7,6 +7,7 @@ import { createState } from '../../src/sim/state';
 import { createWaterScratch, stepWater } from '../../src/sim/water';
 import { prototypeWater } from './prototype-water';
 import { randomInput } from './random-input';
+import { expectSame } from './same-array';
 
 // The water alone, on coasts the prototype never had. cliff-prototype.test.ts compares whole steps.
 // Chain 24 is the longest streak in the game: 4 steps for each of 6 Resonance levels.
@@ -43,7 +44,7 @@ it.each([[0, 1], [0, 2], [24, 3]])(
       stepBed(world, content.bed);
       old.step(move, chain);
       if (t % 50 !== 49) continue;
-      for (const [name, was, is] of pairs) expect(is, `${name}, step ${t}`).toEqual(was);
+      for (const [name, was, is] of pairs) expectSame(is, was, `${name}, step ${t}`);
       expect([moon.x, moon.z, moon.speedX, moon.speedZ, moon.targetX, moon.targetZ]).toEqual([
         old.moon.x, old.moon.z, old.moon.vx, old.moon.vz, old.moon.tx, old.moon.tz,
       ]);

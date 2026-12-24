@@ -1,0 +1,14 @@
+{
+  "slosh": { "start": 130, "everyTicks": 30, "minDepth": 2, "minSeconds": 0.5, "maxTicks": 190, "ease": 0.2 },
+  "crest": {
+    "height": 3.2,
+    "endsBelow": 0.72,
+    "fade": 0.97,
+    "everyColumns": 3,
+    "rows": 6,
+    "searchFrom": 14,
+    "shoreBelow": 1
+  },
+  "beat": { "ignoreUnder": 0.5, "from": 0.72, "to": 1.32 },
+  "streak": { "stepsPerLevel": 4, "perStep": 0.25, "holds": 1.6, "fadesEvery": 0.5 }
+}

@@ -1,27 +1,37 @@
 import { NX } from '../../src/sim/constants';
-import type { GameState } from '../../src/sim/state';
+import type { World } from '../../src/sim/state';
 import { runPrototype } from './prototype';
 
-/**
- * The prototype's resonance, unedited, reading our water. Call it after every step: it sets the
- * multiplier for the next one. It stands in until session 1.5 brings resonance to the game.
- */
-export function prototypeRhythm(state: GameState, level: number): () => number {
-  const listen = runPrototype<
-    (nx: number, now: GameState, level: number) => (tick: number, moonX: number) => { multiplier: number; slosh: number }
+/** What the prototype's resonance knows, by our names, and whether it has just played a note. */
+export interface PrototypeBeat {
+  readonly steps: number;
+  readonly slosh: number;
+  readonly lastCrest: number;
+  readonly peak: number;
+  readonly cresting: boolean;
+  readonly note: boolean;
+}
+
+/** The prototype's resonance, unedited, reading our water at Resonance `level`. */
+export function prototypeRhythm(
+  world: World,
+  level: number,
+): (tick: number, moonX: number) => PrototypeBeat {
+  return runPrototype<
+    (nx: number, world: World, level: number) => (tick: number, moonX: number) => PrototypeBeat
   >(
     '// ---------- drawing',
-    `const chime = () => {};
-    return (nx, now, level) => {
+    `let note = false;
+    const chime = () => { note = true; };
+    return (nx, world, level) => {
       build();
       NX = nx; N = NX * NZ; S.res = level;
-      rk = now.world.rock; b = now.world.bed; d = now.world.water;
-      return (tick, moonX) => { frame = tick; moon.x = moonX; stepRhythm(); return { multiplier: mult(), slosh: beat.T }; };
+      rk = world.rock; b = world.bed; d = world.water;
+      return (tick, moonX) => {
+        frame = tick; moon.x = moonX; note = false;
+        stepRhythm();
+        return { steps: beat.chain, slosh: beat.T, lastCrest: beat.last, peak: beat.peak, cresting: beat.up, note };
+      };
     };`,
-  )(NX, state, level);
-  return () => {
-    const { multiplier, slosh } = listen(state.tick, state.moon.x);
-    state.multiplier = multiplier;
-    return slosh;
-  };
+  )(NX, world, level);
 }

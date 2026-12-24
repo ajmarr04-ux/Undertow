@@ -3,6 +3,7 @@ import type { Content } from './content';
 import { buildLand, layerAtDepth } from './land';
 import { resetMoon, type Moon } from './moon';
 import { createRandom, seedRandom } from './random';
+import { createResonance, resetResonance, type Resonance } from './resonance';
 
 /**
  * One value per column, at index `z * NX + x`, so neighbours along the coast sit side by side in
@@ -53,11 +54,12 @@ export interface GameState {
   /** Sand and gold earned. */
   sand: number;
   gold: number;
-  /** What the rhythm multiplies by. It stays 1 until resonance sets it, in session 1.5. */
+  /** What the rhythm multiplies by. Resonance sets it in every step. */
   multiplier: number;
   /** State of the random generator. See random.ts. */
   readonly rng: Int32Array;
   readonly moon: Moon;
+  readonly resonance: Resonance;
   readonly world: World;
 }
 
@@ -74,6 +76,7 @@ export function createState(content: Content, seed: number, offset = 0): GameSta
     multiplier: 1,
     rng: createRandom(),
     moon: { x: 0, z: 0, speedX: 0, speedZ: 0, targetX: 0, targetZ: 0, idle: 0 },
+    resonance: createResonance(),
     world: {
       floor: column(),
       rock: column(),
@@ -108,6 +111,7 @@ export function buildWorld(state: GameState, content: Content, seed: number, off
   state.multiplier = 1;
   seedRandom(state.rng, state.seed);
   resetMoon(state.moon, content.moon);
+  resetResonance(state.resonance, content.resonance);
   for (const array of Object.values(state.world) as (Float32Array | Uint8Array)[]) array.fill(0);
   buildLand(state.world, content, state.seed, offset);
 }

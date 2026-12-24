@@ -4,7 +4,6 @@ import { NX, SEA } from '../../src/sim/constants';
 import type { Content } from '../../src/sim/content';
 import { Sim } from '../../src/sim/sim';
 import { createState, type World } from '../../src/sim/state';
-import { prototypeRhythm } from './prototype-rhythm';
 
 /** Picks the column to play at, from the coast as it is now. */
 export type Player = (world: World) => number;
@@ -50,7 +49,7 @@ const total = (array: Float32Array): number => array.reduce((sum, v) => sum + v,
 
 /**
  * Plays on the beat: the moon swings between the rows it drifts between by itself, and each half
- * swing takes half the slosh time that the prototype's resonance code hears in our water.
+ * swing takes half the slosh time that resonance measures.
  */
 export function playOnBeat(
   numbers: Content,
@@ -63,7 +62,7 @@ export function playOnBeat(
   const sim = new Sim(numbers, createState(numbers, seed));
   const { state } = sim;
   const { world, moon } = state;
-  const listen = prototypeRhythm(state, resonance);
+  state.resonance.level = resonance;
   const { middle, sway } = numbers.moon.drift.z;
   let still = 0;
   for (const bed of world.bed) still += Math.max(0, SEA - bed);
@@ -72,7 +71,6 @@ export function playOnBeat(
     firstSlab: Infinity, sand: 0, advance: 0, uneven: 0, multiplier: 0, loose: 0, mostLoose: 0,
   };
   const ticks = seconds * 60;
-  let slosh = listen();
   let turnAt = 0;
   let toCoast = false;
   let swings = 0;
@@ -81,7 +79,7 @@ export function playOnBeat(
     if (t >= turnAt) {
       toCoast = !toCoast;
       if (toCoast && swings++ % SWINGS_PER_PLACE === 0) x = player(world);
-      turnAt = t + slosh / 2;
+      turnAt = t + state.resonance.slosh / 2;
     }
     const z = middle + (toCoast ? sway : -sway);
     const events = sim.step({ held: true, moveX: x - moon.targetX, moveZ: z - moon.targetZ }, []);
@@ -89,7 +87,6 @@ export function playOnBeat(
       result.firstSlab = state.tick / 60;
       if (stopAtSlab) break;
     }
-    slosh = listen();
     result.multiplier += state.multiplier / ticks;
     if (t % 60 === 59) result.mostLoose = Math.max(result.mostLoose, total(world.sand) / still);
   }
@@ -101,6 +98,36 @@ export function playOnBeat(
   result.uneven = Math.sqrt(spread / NX);
   result.loose = total(world.sand) / still;
   return result;
+}
+
+/** What one tempo earned. */
+export interface TempoResult {
+  readonly sand: number;
+  /** Averaged over the time played. */
+  readonly multiplier: number;
+}
+
+/**
+ * The player of the tempo table in spec 4.1: Resonance 2 on a new coast, the moon swung smoothly in
+ * front of the middle, each half swing taking `half` seconds, whatever the water does.
+ *
+ * The spec does not say between which rows. Rows 10 to 50 are what the prototype's own code, 62
+ * columns wide, gives the table back with, measured there and not on our coast. See
+ * docs/decisions.md, 1.5.
+ */
+export function playTempo(seed: number, half: number, seconds = 40): TempoResult {
+  const sim = new Sim(content, createState(content, seed));
+  const { state } = sim;
+  const { moon } = state;
+  state.resonance.level = 2;
+  const ticks = seconds * 60;
+  let multiplier = 0;
+  for (let t = 0; t < ticks; t++) {
+    const z = 30 + 20 * Math.sin((Math.PI * t) / 60 / half);
+    sim.step({ held: true, moveX: NX / 2 - moon.targetX, moveZ: z - moon.targetZ }, []);
+    multiplier += state.multiplier / ticks;
+  }
+  return { sand: state.sand, multiplier };
 }
 
 const percent = (share: number): string => `${(share * 100).toFixed(1)}%`;

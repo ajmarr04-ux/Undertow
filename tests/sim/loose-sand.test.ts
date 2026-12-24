@@ -8,4 +8,4 @@ it('keeps loose sand under 6% of the bay after 5 minutes of a new game', () => {
   report('new game', run);
   expect(run.sand).toBeGreaterThan(0);
   expect(run.loose).toBeLessThan(0.06);
-}, 1_200_000);
+});

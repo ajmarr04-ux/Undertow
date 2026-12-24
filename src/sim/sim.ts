@@ -4,6 +4,7 @@ import { stepCoast } from './coast';
 import { NX } from './constants';
 import type { Content } from './content';
 import { stepMoon, type MoonInput } from './moon';
+import { multiplierOf, stepResonance, type Beat } from './resonance';
 import { stepSand } from './sand';
 import type { GameState } from './state';
 import { createWaterScratch, stepWater, type WaterScratch } from './water';
@@ -25,8 +26,17 @@ export interface LayerEvent {
   readonly layer: number;
 }
 
+/**
+ * A strong crest has reached the coast in time (`hit`) or out of time (`miss`), or none has come
+ * for a while (`fade`). `steps` is how long the streak is now. Only with Resonance level 1 or more.
+ */
+export interface RhythmEvent {
+  readonly type: Beat;
+  readonly steps: number;
+}
+
 /** Something that happened, for the UI, audio and hints. */
-export type SimEvent = SlabEvent | LayerEvent;
+export type SimEvent = SlabEvent | LayerEvent | RhythmEvent;
 
 type Writable<T> = { -readonly [K in keyof T]: T[K] };
 
@@ -39,6 +49,7 @@ export class Sim {
   // At most one of each happens in a step, so one object of each is enough.
   private readonly slabEvent: Writable<SlabEvent> = { type: 'slab', columns: 0, x: 0, z: 0 };
   private readonly layerEvent: Writable<LayerEvent> = { type: 'layer', layer: 0 };
+  private readonly rhythmEvent: Writable<RhythmEvent> = { type: 'hit', steps: 0 };
 
   constructor(content: Content, state: GameState) {
     this.content = content;
@@ -51,13 +62,23 @@ export class Sim {
    */
   step(input: MoonInput, commands: readonly Command[]): readonly SimEvent[] {
     void commands;
-    const { content, state, events, slabEvent, layerEvent } = this;
+    const { content, state, events, slabEvent, layerEvent, rhythmEvent } = this;
+    const { resonance } = state;
     events.length = 0;
     state.tick++;
     stepMoon(state.moon, content.moon, input, state.tick);
     const { pull } = content.moon;
     const strength = 1 + (state.multiplier - 1) * pull.perMultiplier;
     stepWater(state.world, state.moon, content.water, pull, strength, this.waterScratch);
+    // All that resonance is told about the moon is the column to measure the slosh time at.
+    const column = Math.max(0, Math.min(NX - 1, Math.round(state.moon.x)));
+    const beat = stepResonance(resonance, state.world, column, state.tick, content.resonance);
+    state.multiplier = multiplierOf(resonance, content.resonance);
+    if (beat !== null) {
+      rhythmEvent.type = beat;
+      rhythmEvent.steps = resonance.steps;
+      events.push(rhythmEvent);
+    }
     stepErosion(state, content);
     stepSand(state, content.sand);
     const columns = stepSlabs(state, content, this.slabScratch);

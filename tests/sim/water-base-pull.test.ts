@@ -7,4 +7,4 @@ import { expectVolumeHeld, playRandomly } from './ten-minutes';
 it('keeps its volume within 3% over 10 minutes of random input', () => {
   expect(NX).toBe(240);
   expectVolumeHeld('base pull', playRandomly(content, 10, 1));
-}, 1_200_000);
+});

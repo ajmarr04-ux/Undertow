@@ -10,4 +10,4 @@ it('has no NaN and keeps its volume over 10 minutes at the strongest pull', () =
   expectVolumeHeld('strongest pull', played);
   // The coast fell while it ran, and the bay with it.
   expect(played.slid).toBeGreaterThan(20);
-}, 1_200_000);
+});

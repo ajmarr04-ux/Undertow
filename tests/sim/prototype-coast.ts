@@ -3,6 +3,7 @@ import { content } from '../../src/content';
 import { NX, Z0 } from '../../src/sim/constants';
 import type { MoonInput } from '../../src/sim/moon';
 import { createRandom, nextRandom } from '../../src/sim/random';
+import type { Resonance } from '../../src/sim/resonance';
 import type { GameState } from '../../src/sim/state';
 import { runPrototype, WATER_LEVEL, type Edit } from './prototype';
 
@@ -41,8 +42,10 @@ interface PrototypeCoast {
   readonly rng: Int32Array;
   /** Slabs of more than 8 columns that have fallen, which is when the prototype thumps. */
   thumps(): number;
-  /** One whole step. The multiplier is `1 + chain / 4`. */
-  step(input: MoonInput, chain: number): void;
+  /** Its resonance, by our names. */
+  beat(): Omit<Resonance, 'level'>;
+  /** One whole step. It begins with a streak of `chain`, or with what the last step left. */
+  step(input: MoonInput, chain: number | null): void;
 }
 
 const { maxSpeed } = content.water;
@@ -60,7 +63,7 @@ const EDITS: readonly Edit[] = [
 
 /**
  * The prototype's own step on a copy of `state`, which must have seed 0, because it knows no other
- * coast. Its rhythm code is left out, and the land slides one row at a time, as spec 3.1 says.
+ * coast. The land slides one row at a time, as spec 3.1 says. The Resonance level is that of `state`.
  */
 export function prototypeCoast(state: GameState): PrototypeCoast {
   if (state.seed !== 0) throw new Error('the prototype only has coast 0');
@@ -75,7 +78,7 @@ export function prototypeCoast(state: GameState): PrototypeCoast {
     return (nx, old, rng, random) => {
       draw = random;
       build();
-      NX = nx; N = NX * NZ; S.off = old.offset;
+      NX = nx; N = NX * NZ; S.off = old.offset; S.res = old.resonance.level;
       qx = new Float32Array(N); qz = new Float32Array(N);
       const L = old.world;
       floor = L.floor.slice();
@@ -86,14 +89,14 @@ export function prototypeCoast(state: GameState): PrototypeCoast {
         totals: S,
         rng,
         thumps: () => thumps,
+        beat: () => ({ steps: beat.chain, slosh: beat.T, lastCrest: beat.last, peak: beat.peak, cresting: beat.up }),
         step(input, chain) {
           const dt = 1 / 60;
           moon.held = input.held;
           if (input.moveX || input.moveZ) { moon.tx += input.moveX; moon.tz += input.moveZ; moon.idle = 0; }
-          beat.chain = chain;
+          if (chain !== null) beat.chain = chain;
           shiftWait = 0;
-          // Its step(), without stepRhythm, which would change the chain.
-          frame++; stepMoon(dt); stepWater(dt); erode(dt); stepSand(dt); stepSlabs(dt); stepBeds(); slideCoast(); stepParts(dt);
+          frame++; stepMoon(dt); stepWater(dt); stepRhythm(); erode(dt); stepSand(dt); stepSlabs(dt); stepBeds(); slideCoast(); stepParts(dt);
         },
       };
     };`,

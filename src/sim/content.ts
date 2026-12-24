@@ -219,6 +219,52 @@ export interface BedContent {
   readonly throw: number;
 }
 
+export interface ResonanceContent {
+  /** How the slosh time `T` is measured, every so many ticks. */
+  readonly slosh: {
+    /** What a new coast begins with, in ticks. */
+    readonly start: number;
+    readonly everyTicks: number;
+    /** The way to the cliff ends where the water would be shallower than this. */
+    readonly minDepth: number;
+    /** A way that takes less than this is blocked, and is not a measurement. */
+    readonly minSeconds: number;
+    readonly maxTicks: number;
+    /** Share of the way to the new value that `T` moves. */
+    readonly ease: number;
+  };
+  /** A strong crest: water over `height` above `SEA` at the coast, which then drops. */
+  readonly crest: {
+    readonly height: number;
+    /** It is over when it is below this share of its peak. */
+    readonly endsBelow: number;
+    /** Share of an old peak that is left after one tick. */
+    readonly fade: number;
+    /** The coast is read at every so many columns, over so many rows in front of the shore. */
+    readonly everyColumns: number;
+    readonly rows: number;
+    /** The search for the shore starts so many rows in front of `Z0`. */
+    readonly searchFrom: number;
+    /** Ground is shore when it is no further than this below `SEA`. */
+    readonly shoreBelow: number;
+  };
+  /** A crest is in time when it comes `from` to `to` slosh times after the last one. */
+  readonly beat: {
+    /** One that comes sooner than this is a part of the last one, and is not counted. */
+    readonly ignoreUnder: number;
+    readonly from: number;
+    readonly to: number;
+  };
+  readonly streak: {
+    readonly stepsPerLevel: number;
+    /** What each step adds to the multiplier. */
+    readonly perStep: number;
+    /** Slosh times without a crest before it fades, and between the steps it then loses. */
+    readonly holds: number;
+    readonly fadesEvery: number;
+  };
+}
+
 /** All the numbers the simulation plays with. The files are in src/content. */
 export interface Content {
   readonly land: LandContent;
@@ -228,4 +274,5 @@ export interface Content {
   readonly water: WaterContent;
   readonly cliff: CliffContent;
   readonly sand: SandContent;
+  readonly resonance: ResonanceContent;
 }

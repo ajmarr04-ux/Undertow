@@ -1,25 +1,14 @@
-import { Worker } from 'node:worker_threads';
 import { expect, it } from 'vitest';
 import type { CoastResult } from './even-coast';
 import { report } from './players';
+import { inThreads } from './threads';
 
 const COASTS = [1, 2, 3, 4];
-
-const play = (seed: number): Promise<CoastResult> =>
-  new Promise((resolve, reject) => {
-    const worker = new Worker(new URL('./even-coast.ts', import.meta.url), {
-      workerData: seed,
-      execArgv: ['--import', 'tsx'],
-    });
-    worker.once('message', resolve);
-    worker.once('error', reject);
-    worker.once('exit', (code) => reject(new Error(`coast ${seed} stopped with code ${code}`)));
-  });
 
 // The even coast check of spec section 12. The coasts play side by side in threads, and not in a
 // file each, because the check is on their mean.
 it('rewards levelling the coast', async () => {
-  const played = await Promise.all(COASTS.map(play));
+  const played = await inThreads<CoastResult>('./even-coast.ts', COASTS);
   const gains = played.map(({ stay, seek }) => seek.sand / stay.sand - 1);
   const paces = played.map(({ stay, seek }) => stay.advance / seek.advance);
   const mean = gains.reduce((sum, gain) => sum + gain, 0) / gains.length;
@@ -42,4 +31,4 @@ it('rewards levelling the coast', async () => {
     expect(stay.loose).toBeLessThan(0.06);
     expect(seek.loose).toBeLessThan(0.06);
   }
-}, 1_200_000);
+});
