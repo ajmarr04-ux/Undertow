@@ -38,10 +38,10 @@ Seas and layers in JSON: length, hardness, colour, ore, sea bed shape. Full beha
 
 **Done when**
 
-- [ ] Each first-sea layer has a behaviour test
-- [ ] A cove 10 rows ahead of the rest shows the next layer's colour in a picture
-- [ ] The bed shapes of all three seas give `T` within 10% of section 3.3
-- [ ] At the start, at least two different good spots are visible from any point
+- [x] Each first-sea layer has a behaviour test
+- [x] A cove 10 rows ahead of the rest shows the next layer's colour in a picture
+- [x] The bed shapes of all three seas give `T` within 10% of section 3.3
+- [x] At the start, at least two different good spots are visible from any point
 
 ## 2.4 Saving
 
