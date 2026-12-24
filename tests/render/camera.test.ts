@@ -3,7 +3,7 @@ import { content, view } from '../../src/content';
 import { Camera } from '../../src/render/camera';
 import { MOON_Y, NX, SEA, Z0 } from '../../src/sim/constants';
 
-const SIZES = [[390, 760], [1280, 800], [360, 640], [844, 390], [768, 1024]] as const;
+const SIZES = [[390, 760], [402, 874], [1280, 800], [360, 640], [844, 390], [768, 1024]] as const;
 
 const create = (width: number, height: number): Camera => {
   const camera = new Camera(view.camera, content.moon.range);

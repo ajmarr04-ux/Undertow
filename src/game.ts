@@ -56,6 +56,8 @@ export class Game {
     this.resize();
 
     window.addEventListener('resize', () => this.resize());
+    // An iPhone web app grows to the whole screen after it opens, and the window does not say so.
+    new ResizeObserver(() => this.resize()).observe(canvas);
     canvas.addEventListener('webglcontextlost', (event) => {
       // Without this the browser would never give the context back.
       event.preventDefault();

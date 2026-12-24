@@ -70,6 +70,35 @@ test('the picture comes back after a lost WebGL context', async ({ page }) => {
   });
 });
 
+test('the picture is never stretched, even when the window says nothing', async ({ page }) => {
+  await withGame(page, 'debug=paused', async () => {
+    // As an iPhone web app: it opens short, then fills the screen without a resize event.
+    const sizes = [[402, 780], [402, 874], [874, 402]] as const;
+    for (const [width, height] of sizes) {
+      await page.evaluate(
+        ([width, height]) => {
+          const { style } = document.querySelector('canvas')!;
+          style.width = `${width}px`;
+          style.height = `${height}px`;
+        },
+        [width, height],
+      );
+      const drawn = (): Promise<number[]> =>
+        page.evaluate(() => {
+          const { width, height } = document.querySelector('canvas')!;
+          return [width / window.devicePixelRatio, height / window.devicePixelRatio];
+        });
+      await expect.poll(drawn).toEqual([width, height]);
+      // The camera has the same shape: a step along x and one up are as long as each other.
+      const shape = await page.evaluate(() => {
+        const m = window.undertow!.camera.matrix;
+        return Math.hypot(m[1]!, m[5]!, m[9]!) / Math.hypot(m[0]!, m[4]!, m[8]!);
+      });
+      expect(shape).toBeCloseTo(width / height, 4);
+    }
+  });
+});
+
 test('nothing runs in a hidden tab, and time away is not made up for', async ({ page }) => {
   await withGame(page, 'debug', async () => {
     await playSteps(page, 6);
