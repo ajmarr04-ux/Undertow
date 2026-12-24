@@ -52,9 +52,9 @@ Port undercutting, slabs, transport and piles. Add coast-wide advance and layere
 
 **Done when**
 
-- [ ] First slab falls 5 to 12 s into on-beat play
-- [ ] The even coast check in section 12 passes
-- [ ] Loose sand stays below 6% of the bay volume after 5 minutes
+- [x] First slab falls 5 to 12 s into on-beat play
+- [x] The even coast check in section 12 passes
+- [x] Loose sand stays below 6% of the bay volume after 5 minutes
 
 ## 1.5 Resonance
 
