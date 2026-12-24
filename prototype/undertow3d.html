@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Undertow 3D prototype</title>
+<meta name="claude:search" content="Undertow 3D, a playable browser game prototype. Drag the moon over a voxel bay to pull real simulated swells into chalk cliffs, undercut them until slabs collapse, then drag the tide back so the undertow carries sand into the deep. A 2.5D diorama at dusk whose sea glows when the swells build in rhythm. An incremental or idle game toy with fluid physics.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#fff4dc;--deep:#1d2148;--moon:#ffe9b0}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;color:var(--ink);font:18px/1.35 "Pixelify Sans",ui-monospace,monospace;overscroll-behavior:none}
+body{background:linear-gradient(#181b42,#463a70 34%,#9e6080 66%,#e09a86)}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas:active{cursor:grabbing}
+canvas:focus-visible{outline:3px solid var(--moon);outline-offset:-3px}
+header{position:fixed;top:0;left:0;right:0;display:flex;gap:20px;pointer-events:none;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));text-shadow:0 2px 0 #0008}
+header div{font-size:15px;line-height:1.1}
+header b{display:block;font-size:28px;font-weight:600;font-variant-numeric:tabular-nums}
+#mul{position:fixed;top:calc(max(12px,env(safe-area-inset-top)) + 46px);left:0;right:0;text-align:center;font-size:34px;font-weight:600;line-height:1;color:#9ff5e2;pointer-events:none;text-shadow:0 2px 0 #0008}
+#hint{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));margin:0 auto;max-width:22em;text-align:center;pointer-events:none;text-shadow:0 2px 0 #000c,0 0 10px #0008;transition:opacity .6s}
+nav{position:fixed;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:flex-end;pointer-events:none}
+nav button{pointer-events:auto}
+button{font:inherit;white-space:nowrap;color:var(--ink);background:#1d2148d9;border:2px solid #fff4dc55;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover{border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--moon);outline-offset:2px}
+#buy{margin-right:auto;text-align:left;line-height:1.15;padding-block:6px}
+#buy small{display:block;font-size:14px}
+#buy:disabled{opacity:.65;cursor:default;border-color:#fff4dc33}
+#buy:not(:disabled){border-color:#9ff5e2;background:#2b5a72}
+#panel{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(78px + env(safe-area-inset-bottom));width:min(320px,calc(100vw - 24px));padding:16px;background:#1d2148f2;border:2px solid #fff4dc55;display:grid;gap:12px}
+#panel[hidden]{display:none}
+label{display:grid;grid-template-columns:1fr auto;gap:2px 8px}
+label input{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:var(--moon)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="application" aria-label="Undertow. Drag to move the moon over the bay, or use the arrow keys."></canvas>
+<header>
+  <div><b id="sand">0</b>sand</div>
+  <div><b id="gold">0</b>gold</div>
+  <div style="margin-left:auto;text-align:right"><b id="dist">0 m</b>carved</div>
+</header>
+<output id="mul" aria-label="Resonance multiplier"></output>
+<p id="hint" aria-live="polite"></p>
+<div id="panel" hidden>
+  <label for="pull">Moon pull <output id="pullO"></output><input id="pull" type="range" min="0.4" max="2" step="0.1"></label>
+  <label for="soft">Cliff softness <output id="softO"></output><input id="soft" type="range" min="0.3" max="3" step="0.1"></label>
+  <label for="tow">Undertow <output id="towO"></output><input id="tow" type="range" min="0.3" max="3" step="0.1"></label>
+  <button id="defaults">Default feel</button>
+  <button id="reset">Start a new coast</button>
+</div>
+<nav><button id="buy" hidden>Resonance<small id="cost"></small></button><button id="mute" aria-pressed="false">Sound on</button><button id="tune" aria-expanded="false" aria-controls="panel">Tune</button></nav>
+
+<script>
+{
+// World: a grid of NX by NZ columns, 1 voxel each. Row 0 is the deep, nearest the viewer; the cliff is far away.
+// Rock is stored per column as a solid part (rk) and, once undercut, a hanging cap (cb to ct) above a gap.
+const $ = id => document.getElementById(id), KEY = 'undertow-3d-1';
+const NZ = 92, Z0 = 52, SEA = 18, G = 180, DEEP = 3, MOONY = 50;
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const DEF = { pull: 1, soft: 1, tow: 1 }, COST = [200, 1000, 5000, 20000];
+const S = { sand: 0, gold: 0, off: 0, stage: 0, res: 0, mute: false, tune: { ...DEF } };
+const moon = { x: 30, z: 20, vx: 0, vz: 0, tx: 30, tz: 20, held: false, idle: 9 };
+const beat = { chain: 0, T: 130, last: -999, peak: 0, up: false, flash: 0 };
+const mult = () => 1 + beat.chain * .25;
+let NX, N, floor, rk, sd, gd, cb, ct, cv, hp, ore, b, d, u, w, qx, qz, e, foam, T0, T1, T2;
+let frame = 0, shake = 0, shiftWait = 0, parts = [], glow = 0;
+const keys = {};
+
+// ---------- land ----------
+const hash = (x, y) => { let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+const noise = (x, y) => { const a = Math.floor(x), c = Math.floor(y), s = t => t * t * (3 - 2 * t), f = s(x - a), g = s(y - c), l = (p, r, t) => p + (r - p) * t; return l(l(hash(a, c), hash(a + 1, c), f), l(hash(a, c + 1), hash(a + 1, c + 1), f), g); };
+const hardness = (x, wz) => (.55 + 1.1 * noise(x / 13 + 5, wz / 15)) * (1 + wz / 900);
+function solid(i, x, wz) {
+  rk[i] = Math.round(33 + 9 * noise(x / 19, wz / 17 + 3) + 2 * noise(x / 5, wz / 5)); hp[i] = 1; sd[i] = gd[i] = cb[i] = ct[i] = cv[i] = 0;
+  ore[i] = Math.max(0, noise(x / 8 + 40, wz / 8) - .5) * .5;
+}
+function build(o) {
+  const wide = innerWidth / Math.max(1, innerHeight); NX = wide > 1.15 ? 116 : wide > .8 ? 88 : 62; N = NX * NZ;
+  const f = () => new Float32Array(N);
+  floor = f(); rk = f(); sd = f(); gd = f(); cb = f(); ct = f(); cv = f(); hp = f(); ore = f(); b = f(); d = f(); u = f(); w = f(); qx = f(); qz = f(); e = f(); foam = f();
+  T0 = new Float32Array(N * 4); T1 = new Float32Array(N * 4); T2 = new Float32Array(N * 4); parts = []; beat.chain = 0; beat.last = -999;
+  for (let z = 0; z < NZ; z++) for (let x = 0; x < NX; x++) {
+    const i = z * NX + x, t = Math.min(1, z / Z0);
+    floor[i] = z < DEEP ? -4 : Math.round(2 + 7 * t + 1.6 * noise(x / 9, z / 9)); rk[i] = floor[i];
+    if (z >= Z0 + 12 * (noise(x / 12 + .3, 8.5) - .5)) solid(i, x, z + S.off);
+  }
+  if (o && o.NX === NX) { const A = [rk, sd, gd, cb, ct, hp], K = [2, 2, 8, 2, 2, 200]; A.forEach((a, k) => { const s = atob(o.land[k]); for (let i = 0; i < N; i++) a[i] = Math.max(k ? 0 : floor[i], (s.charCodeAt(i) - (k ? 0 : 20)) / K[k]); }); for (let i = 0; i < N; i++) ore[i] = Math.max(0, noise(i % NX / 8 + 40, ((i / NX | 0) + S.off) / 8) - .5) * .5; }
+  for (let i = 0; i < N; i++) { b[i] = rk[i] + sd[i]; d[i] = Math.max(0, SEA - b[i]); }
+  Object.assign(moon, { x: NX / 2, z: 22, tx: NX / 2, tz: 22, vx: 0, vz: 0 });
+}
+
+// ---------- simulation, one 60th of a second ----------
+function stepMoon(dt) {
+  const kx = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0), kz = (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0);
+  if (kx || kz) { moon.tx += kx * 55 * dt; moon.tz += kz * 55 * dt; moon.idle = 0; }
+  moon.idle = moon.held ? 0 : moon.idle + dt;
+  if (moon.idle > 3) { const t = frame / 60; moon.tx += (NX * (.5 + .3 * Math.sin(t * .21)) - moon.tx) * .02; moon.tz += (28 + 17 * Math.sin(t * .8) - moon.tz) * .03; }
+  moon.tx = Math.max(3, Math.min(NX - 3, moon.tx)); moon.tz = Math.max(3, Math.min(Z0 + 8, moon.tz));
+  for (const [p, v, t] of [['x', 'vx', 'tx'], ['z', 'vz', 'tz']]) { moon[v] += ((moon[t] - moon[p]) * 260 - moon[v] * 31) * dt; moon[v] = Math.max(-130, Math.min(130, moon[v])); moon[p] += moon[v] * dt; }
+}
+const face = (i, j, v0, r, amp, s, h) => { // flow from column i to column j, r = distance past the moon
+  const di = d[i], dj = d[j]; if (di < .02 && dj < .02) return 0;
+  const a = b[i] + di, c = b[j] + dj; let v = v0 + h * (-G * (c - a) - G * amp * 2 * r / s);
+  v *= 1 - h * (.3 + 1.6 / (.5 + Math.min(di, dj)));
+  if (v > 0 ? (a <= b[j] || di < .02) : (c <= b[i] || dj < .02)) return 0;
+  return Math.max(-75, Math.min(75, v));
+};
+function stepWater(dt) {
+  const A = 6 * S.tune.pull * (1 + (mult() - 1) * .1), s = 14, n = 3, h = dt / n, gx = new Float32Array(NX + 1), gz = new Float32Array(NZ + 1);
+  for (let x = 0; x <= NX; x++) gx[x] = Math.exp(-(((x - .5 - moon.x) / s) ** 2)); for (let z = 0; z <= NZ; z++) gz[z] = Math.exp(-(((z - .5 - moon.z) / s) ** 2));
+  const zn = Math.min(NZ, Z0 + 26);
+  for (let k = 0; k < n; k++) {
+    // u[i] crosses from the column on the left, w[i] from the column in front
+    for (let z = 0; z < zn; z++) for (let x = 0; x < NX; x++) {
+      const i = z * NX + x;
+      if (x) { const v = u[i] = face(i - 1, i, u[i], (x - .5 - moon.x) / s, A * gx[x] * gz[z], s, h); qx[i] = v * (v > 0 ? d[i - 1] : d[i]) * h; const df = b[i - 1] + d[i - 1] - b[i] - d[i], o = Math.abs(df) - 1.3; if (o > 0 && (v || d[i] > .3 && d[i - 1] > .3)) qx[i] += Math.sign(df) * Math.min(o * .1, (df > 0 ? d[i - 1] : d[i]) * .12); }
+      if (z) { const j = i - NX, v = w[i] = face(j, i, w[i], (z - .5 - moon.z) / s, A * gx[x] * gz[z], s, h); qz[i] = v * (v > 0 ? d[j] : d[i]) * h; const df = b[j] + d[j] - b[i] - d[i], o = Math.abs(df) - 1.3; if (o > 0 && (v || d[i] > .3 && d[j] > .3)) { qz[i] += Math.sign(df) * Math.min(o * .1, (df > 0 ? d[j] : d[i]) * .12); if (o > .5) foam[i] = Math.min(1, foam[i] + o * .05); } }
+    }
+    for (let z = 0; z < zn; z++) for (let x = 0; x < NX; x++) {
+      const i = z * NX + x, r = x + 1 < NX ? i + 1 : -1, f = z + 1 < zn ? i + NX : -1;
+      const out = Math.max(0, -qx[i]) + Math.max(0, -qz[i]) + (r < 0 ? 0 : Math.max(0, qx[r])) + (f < 0 ? 0 : Math.max(0, qz[f]));
+      if (out > d[i]) { const c = d[i] / out; if (qx[i] < 0) qx[i] *= c; if (qz[i] < 0) qz[i] *= c; if (r >= 0 && qx[r] > 0) qx[r] *= c; if (f >= 0 && qz[f] > 0) qz[f] *= c; }
+    }
+    for (let z = 0; z < zn; z++) for (let x = 0; x < NX; x++) { const i = z * NX + x; d[i] = Math.max(0, d[i] + qx[i] + qz[i] - (x + 1 < NX ? qx[i + 1] : 0) - (z + 1 < zn ? qz[i + NX] : 0)); }
+  }
+  let sum = 0, c = 0;
+  for (let i = 0; i < zn * NX; i++) if (d[i] > 3) { sum += b[i] + d[i]; c++; }
+  const fix = c ? (SEA - sum / c) * .02 : 0;
+  for (let i = 0; i < zn * NX; i++) {
+    if (d[i] > 3) d[i] += fix;
+    // smooth the flow a little, so crests stay readable
+    const x = i % NX;
+    if (i >= NX && x && x < NX - 1 && i < N - NX) { if (w[i] && w[i - 1] && w[i + 1] && w[i + NX] && w[i - NX]) w[i] += .03 * (w[i - 1] + w[i + 1] + w[i + NX] + w[i - NX] - 4 * w[i]); if (u[i] && u[i - 1] && u[i + 1] && u[i + NX] && u[i - NX]) u[i] += .03 * (u[i - 1] + u[i + 1] + u[i + NX] + u[i - NX] - 4 * u[i]); }
+    const sp = Math.hypot(u[i], w[i]); e[i] = Math.max(sp, e[i] * .9, i >= NX ? e[i - NX] * .88 : 0);
+    foam[i] = Math.max(0, foam[i] * .955 - .003, d[i] > .1 ? Math.min(.9, (sp - 21) / 26) : 0);
+  }
+}
+// Resonance reads the water, not the finger: each strong crest that reaches the coast in step with the bay's own slosh adds to the streak
+function stepRhythm() {
+  if (frame % 30 === 1) { let t = 0; const x = Math.round(moon.x); for (let z = 0; z < NZ; z++) { const D = SEA - b[z * NX + Math.min(NX - 1, x)]; if (D < 2) break; t += 1 / Math.sqrt(G * D); } if (t > .5) beat.T += (Math.min(190, t * 120) - beat.T) * .2; }
+  let top = 0;
+  for (let x = 3; x < NX - 3; x += 3) { let z = Z0 - 14; while (z < NZ - 1 && rk[z * NX + x] < SEA - 1 && b[z * NX + x] < SEA - 1) z++; let m = 0; for (let k = 1; k < 7; k++) { const i = (z - k) * NX + x; m += (b[i] + d[i] - SEA) / 6; } top = Math.max(top, m); }
+  beat.flash *= .93; beat.level = top;
+  if (top > 3.2 && top > beat.peak) { beat.peak = top; beat.up = true; }
+  if (beat.up && top < beat.peak * .72) {
+    const gap = (frame - beat.last) / beat.T; beat.up = false;
+    if (gap > .5) {
+      if (gap > .72 && gap < 1.32 && S.res) { beat.chain = Math.min(4 * S.res, beat.chain + 1); chime(beat.chain); } else beat.chain = Math.max(0, beat.chain - 1);
+      beat.last = frame; beat.flash = 1;
+    }
+    beat.peak = 0;
+  }
+  if (!beat.up) beat.peak *= .97;
+  if (beat.chain && frame - beat.last > beat.T * 1.6 && frame % Math.round(beat.T / 2) === 0) beat.chain--;
+  glow += ((S.res ? Math.min(1, beat.chain / 8) : 0) - glow) * .05;
+}
+const NB = [];
+function erode(dt) {
+  let power = 0; const k = .3 * dt * S.tune.soft * Math.sqrt(mult()), z1 = Math.min(NZ - 1, Z0 + 26);
+  for (let z = DEEP + 1; z < z1; z++) for (let x = 0; x < NX; x++) {
+    const i = z * NX + x;
+    if (rk[i] <= floor[i] || ct[i]) { if (!ct[i]) continue; }
+    if (rk[i] > SEA + 3 && !ct[i]) {
+      let hit = 0;
+      for (const j of [i - NX, x ? i - 1 : -1, x < NX - 1 ? i + 1 : -1, i + NX]) {
+        if (j < 0 || d[j] < .6 || e[j] < 4) continue;
+        const rise = Math.max(0, b[j] + d[j] - SEA); if (b[j] + d[j] < SEA - 6) continue;
+        hit += (e[j] / 13) ** 2 * (1 + rise / 4);
+        if (rise > 4 && e[j] > 13 && Math.random() < .035) for (let n = 0; n < 4; n++) spray(j % NX + Math.random(), b[j] + d[j], (j / NX | 0) + .5, (Math.random() - .5) * 16, 12 + Math.random() * (8 + Math.min(8, rise) * 2.6), -4 - Math.random() * 12);
+      }
+      if (!hit) continue;
+      const dm = k * Math.min(hit, 9) * (.5 + Math.random()) / hardness(x, z + S.off); hp[i] -= dm; power += dm;
+      if (hp[i] <= 0) { ct[i] = rk[i]; cb[i] = SEA + 3 + Math.round(3 * hash(x, z + S.off)); rk[i] = Math.max(floor[i], SEA - 5 - Math.round(3 * hash(z + S.off, x))); put(i, 1, ore[i]); }
+    } else if (d[i] > .5 && sd[i] < .6 && rk[i] > floor[i] && e[i] > 4) { // moving water planes the drowned shelf down to the floor
+      const c = Math.min(rk[i] - floor[i], .12 * dt * e[i] * S.tune.soft); rk[i] -= c; put(i, c * .3, ore[i]);
+    }
+  }
+  return power;
+}
+const put = (i, n, g) => { gd[i] = (gd[i] * sd[i] + g * n) / (sd[i] + n || 1); sd[i] += n; };
+const spray = (x, y, z, vx, vy, vz, c = 0) => { if (parts.length < 900) parts.push({ x, y, z, vx, vy, vz, c, s: .35 + Math.random() * .5 }); };
+const move = (i, j, n) => { n = Math.min(n, sd[i]); if (n > .001) { put(j, n, gd[i]); sd[i] -= n; } };
+function stepSand(dt) {
+  const zn = Math.min(NZ, Z0 + 30), back = frame & 1, M = mult(), tow = S.tune.tow * (1 + (M - 1) * .2);
+  for (let q = DEEP * NX; q < zn * NX; q++) {
+    const i = back ? zn * NX - 1 - (q - DEEP * NX) : q; if (sd[i] < .01) continue;
+    const x = i % NX, h = rk[i] + sd[i], wet = d[i] > .5, lim = wet ? .7 : 1.15;
+    for (const j of [i - NX, x ? i - 1 : -1, x < NX - 1 ? i + 1 : -1, i + NX]) {
+      if (j < 0 || j >= N || ct[j] && rk[j] + sd[j] > cb[j] - 1) continue;
+      const df = h - rk[j] - sd[j]; if (df > lim) move(i, j, (df - lim) * .22);
+    }
+    if (wet) {
+      const vx = (u[i] + (x < NX - 1 ? u[i + 1] : 0)) / 2, vz = (w[i] + (i + NX < N ? w[i + NX] : 0)) / 2, sp = Math.hypot(vx, vz);
+      if (sp > 2.5) {
+        const n = Math.min(1.2, (sp - 2.5) * 3.2 * dt * tow), j = i + (vz > 0 ? NX : -NX), g = x + Math.sign(vx);
+        const can = t => t >= 0 && t < N && !(rk[t] > h + 1.5) && rk[t] + sd[t] < h + 1.5;
+        if (can(j)) move(i, j, n * Math.abs(vz) / sp * (vz > 0 ? .4 : 1)); if (g >= 0 && g < NX && can(i + Math.sign(vx))) move(i, i + Math.sign(vx), n * Math.abs(vx) / sp);
+      }
+    }
+  }
+  for (let i = 0; i < DEEP * NX; i++) if (sd[i] > 0) {
+    const n = sd[i]; S.sand += n * M * .2; S.gold += n * gd[i] * .2; sd[i] = 0;
+    if (Math.random() < n * .5) spray(i % NX + Math.random(), 4 + Math.random() * 3, -.4, 0, 1, -2, gd[i] > .04 && Math.random() < .4 ? 2 : 1);
+  }
+}
+function stepSlabs(dt) {
+  const zn = Math.min(NZ, Z0 + 30);
+  if (frame % 6 === 0) { // how far does each hanging cap sit from whole rock?
+    const caps = []; for (let i = 0; i < zn * NX; i++) if (ct[i] && !cv[i]) caps.push(i);
+    if (caps.length) {
+      const D = new Map(caps.map(i => [i, 99])), at = (i, j) => Math.abs(i % NX - j % NX) > 1 || j < 0 || j >= N ? 99 : D.has(j) ? D.get(j) : rk[j] > SEA + 5 && !ct[j] ? 0 : 99;
+      for (let k = 0; k < 7; k++) for (const i of caps) D.set(i, Math.min(D.get(i), 1 + Math.min(at(i, i - 1), at(i, i + 1), at(i, i - NX), at(i, i + NX))));
+      const t = caps.find(i => D.get(i) > 2 + 2.4 * hash(Math.floor(i % NX / 9), Math.floor(((i / NX | 0) + S.off) / 6)));
+      if (t !== undefined) {
+        const seen = new Set([t]), Q = [t]; while (Q.length) { const i = Q.pop(); for (const j of [i - 1, i + 1, i - NX, i + NX]) if (D.has(j) && !seen.has(j) && Math.abs(i % NX - j % NX) < 2 && Math.hypot(j % NX - t % NX, (j / NX | 0) - (t / NX | 0)) < 11) { seen.add(j); Q.push(j); } }
+        for (const i of seen) cv[i] = .5 + Math.random() * 2;
+        const f = Math.min(1, seen.size / 70); if (seen.size > 8) { thump(f); shake = Math.max(shake, 2 + 5 * f); if (S.stage === 0) setStage(1); }
+      }
+    }
+  }
+  for (let i = 0; i < zn * NX; i++) if (cv[i]) {
+    cv[i] += 95 * dt; const f = cv[i] * dt, y = rk[i] + sd[i]; cb[i] -= f; ct[i] -= f;
+    if (cb[i] <= y) {
+      const n = (ct[i] - cb[i]) * .22, x = i % NX, z = i / NX | 0; ct[i] = cb[i] = cv[i] = 0; put(i, n, ore[i]); hp[i] = 0;
+      if (z > 1) { w[i] -= 22; w[i - NX] -= 26; w[i - 2 * NX] -= 18; }
+      for (let k = 0; k < 3; k++) spray(x + Math.random(), SEA + 1, z - Math.random() * 2, (Math.random() - .5) * 26, 14 + Math.random() * 30, -6 - Math.random() * 20, k ? 0 : 3); foam[i] = 1; if (z) foam[i - NX] = 1;
+    }
+  }
+}
+function stepBeds() {
+  for (let i = 0; i < N; i++) { const t = rk[i] + sd[i], g = t - b[i]; if (g > 3) { if (i >= NX) d[i - NX] += Math.min(d[i], 4); d[i] = Math.max(0, d[i] - g); b[i] = t; } else b[i] += g * .4; }
+}
+function slideCoast() {
+  if (frame % 10) return; let sum = 0;
+  for (let x = 0; x < NX; x++) { let z = DEEP; while (z < NZ && !(rk[z * NX + x] > SEA + 3 || ct[z * NX + x])) z++; sum += z; }
+  const f = sum / NX; if (shiftWait ? f <= Z0 + 1 : f <= Z0 + 5) { shiftWait = 0; return; } shiftWait = 1; S.off++;
+  for (let z = DEEP; z < NZ; z++) for (let x = 0; x < NX; x++) {
+    const i = z * NX + x, j = i + NX; if (z === NZ - 1) { solid(i, x, z + S.off); continue; }
+    rk[i] = rk[j] <= floor[j] ? floor[i] : rk[j]; for (const a of [sd, gd, cb, ct, cv, hp, ore]) a[i] = a[j];
+    if (z < 24 && rk[i] > floor[i]) { put(i, Math.min(2, (rk[i] - floor[i]) * .2), ore[i]); rk[i] = floor[i]; ct[i] = cb[i] = cv[i] = 0; }
+  }
+  for (const p of parts) p.z--;
+}
+function stepParts(dt) {
+  parts = parts.filter(p => {
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vy -= (p.c === 1 || p.c === 2 ? 9 : 75) * dt; if (p.y < -8) return false;
+    const x = p.x | 0, z = Math.floor(p.z); if (x < 0 || x >= NX || z >= NZ || z < 0) return true;
+    const i = z * NX + x; return !(p.vy < 0 && p.y < b[i] + d[i]);
+  });
+}
+function step() {
+  const dt = 1 / 60; frame++; stepMoon(dt); stepWater(dt); stepRhythm(); const pw = erode(dt); stepSand(dt); stepSlabs(dt); stepBeds(); slideCoast(); stepParts(dt); shake *= .9;
+  if (S.stage === 1 && S.sand >= 80) setStage(2);
+  return pw;
+}
+
+// ---------- drawing (WebGL 2) ----------
+const cvs = $('c'), gl = cvs.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true });
+if (!gl) $('hint').textContent = 'This browser can’t draw the 3D bay. It needs WebGL 2.';
+const HEAD = `#version 300 es
+precision highp float;precision highp int;precision highp sampler2D;
+uniform mat4 V;uniform vec3 M;uniform float time,glow,off,flash;uniform int NX,NZ,pass;uniform sampler2D A,B,C;
+float h3(vec3 p){p=fract(p*vec3(.1031,.1130,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
+`;
+const VS = HEAD + `
+layout(location=0) in vec3 P;layout(location=1) in vec3 Q;
+out vec3 pos;flat out vec3 nor;flat out ivec2 cel;flat out vec4 a,bb,cc;flat out vec4 near4;flat out float hi;
+invariant gl_Position;
+float tall(ivec2 c){if(c.x<0||c.y<0||c.x>=NX||c.y>=NZ)return -9.;vec4 t=texelFetch(A,c,0),s=texelFetch(B,c,0);return max(t.x+t.y,s.y);}
+void main(){
+  ivec2 c=ivec2(gl_InstanceID%NX,gl_InstanceID/NX);cel=c;a=texelFetch(A,c,0);bb=texelFetch(B,c,0);cc=texelFetch(C,c,0);
+  float lo=-8.;hi=a.x+a.y;
+  if(pass==1){lo=bb.x;hi=bb.y;}
+  if(pass==2){lo=a.x+a.y-.3;hi=a.z;if(bb.y>0.)hi=min(hi,bb.x);}
+  near4=vec4(tall(c+ivec2(-1,0)),tall(c+ivec2(1,0)),tall(c+ivec2(0,-1)),tall(c+ivec2(0,1)));
+  pos=vec3(float(c.x)+P.x,mix(lo,hi,P.y),-float(c.y)-1.+P.z);nor=Q;
+  gl_Position=(hi-lo<(pass==2?.42:.05))?vec4(0,0,-9,1):V*vec4(pos,1);
+}`;
+const FS = HEAD + `
+in vec3 pos;flat in vec3 nor;flat in ivec2 cel;flat in vec4 a,bb,cc;flat in vec4 near4;flat in float hi;out vec4 o;
+void main(){
+  vec2 f=vec2(pos.x-float(cel.x),pos.z+float(cel.y)+1.);float zw=float(cel.y)+off,y=floor(pos.y-nor.y*.02-.001);
+  vec3 L=M-pos;float dl=length(L.xz),fall=1./(1.+dl*dl/420.);
+  float sh=nor.y>.5?1.:nor.z>.5?.74:.55;
+  vec3 light=vec3(.66,.62,.86)*sh+vec3(1.05,.88,.62)*fall*(.25+.9*max(0.,dot(nor,normalize(L))));
+  float r=h3(vec3(float(cel.x),y,zw));
+  if(pass==2){
+    float dep=a.z-a.x-a.y,up=a.z-18.;
+    vec3 col=mix(vec3(.33,.68,.70),vec3(.10,.25,.46),clamp(dep/17.-up*.03,0.,1.));
+    col+=vec3(.10,.17,.16)*clamp(up/7.,-.8,1.);
+    vec2 g=floor(f*2.);float k=h3(vec3(float(cel.x)*2.+g.x,floor(time*5.),float(cel.y)*2.+g.y)),k2=h3(vec3(float(cel.x)*2.+g.x,7.,float(cel.y)*2.+g.y));
+    if(nor.y<.5){k=h3(vec3(float(cel.x)*2.+floor(f.x*2.),floor((hi-pos.y)*2.),floor(time*5.)));}
+    float crest=smoothstep(.5,6.,up);
+    vec3 lit=col*(light*.8+.28);if(nor.y<.5)lit*=1.+.7*exp(-(hi-pos.y)*.22);
+    lit+=vec3(.10,.80,.70)*(nor.y>.5?1.:.25)*glow*(crest*(.75+.5*flash)+.12)*(.7+.6*k2);
+    if(nor.y>.5&&k>1.-fall*fall*.42)lit=mix(lit,vec3(1.,.93,.72),.75);
+    float fo=a.w*(nor.y>.5?1.:max(0.,1.-(hi-pos.y)*.35));
+    if(k*.6+k2*.4<fo*.95)lit=mix(vec3(.93,.97,.95),vec3(.62,1.,.90),glow)*(.72+.4*fall);
+    o=vec4(lit,clamp(.62+dep*.025+fo*.3,0.,.94));return;
+  }
+  vec3 col;float solidTop=pass==1?bb.y:a.x;
+  if(pass==0&&pos.y>a.x+.01&&a.y>.05){col=vec3(.91,.76,.53)*(.92+.14*r);if(h3(vec3(float(cel.x)*3.1,y*1.7,zw*2.3))<bb.z*1.6)col=vec3(1.,.77,.22);}
+  else if(pass==0&&y<cc.x){col=mix(vec3(.17,.17,.32),vec3(.22,.21,.38),r);if(mod(y+floor(2.*sin(float(cel.x)*.13)),4.)<1.)col*=.82;}
+  else{
+    float v=y+3.*sin(float(cel.x)/11.)+2.*sin(zw/9.);
+    col=vec3(.82,.76,.77)*(.93+.12*r);if(mod(v,7.)<1.7)col=vec3(.56,.46,.57)*(.92+.16*r);
+    vec3 q=floor(vec3(float(cel.x),y,zw)*.5);if(h3(q+vec3(9.,3.,5.))<cc.y)col=vec3(1.,.74,.24)*(.9+.2*r);
+    if(solidTop>24.&&solidTop-y<2.4&&bb.w<1.5&&a.y<.05)col=mix(vec3(.30,.45,.40),vec3(.38,.55,.44),r);
+    if(pass==0&&y<23.&&y>11.&&a.x>21.)col*=mix(.55,1.,clamp(cc.z,0.,1.))*(y<19.?.86:1.);
+  }
+  // soft corner shading from taller neighbours
+  float ao=1.,sideLift=0.;
+  if(nor.y>.5){vec4 t=clamp((near4-hi)/5.,0.,1.)*.42;ao*=1.-t.x*(1.-f.x)*.9;ao*=1.-t.y*f.x*.9;ao*=1.-t.z*f.y*.9;ao*=1.-t.w*(1.-f.y)*.9;ao*=1.-.16*(t.x+t.y+t.w);if(pass==0&&bb.y>0.)ao*=.45;}
+  else{float n=nor.z>.5?near4.z:nor.x>.5?near4.y:near4.x;ao*=mix(.8,1.,smoothstep(0.,5.,pos.y-n));if(pass==0&&a.y>.05&&pos.y>a.x)sideLift=.16;}
+  o=vec4(col*(light+sideLift)*ao*1.06,1);
+}`;
+const VS2 = `#version 300 es
+precision highp float;uniform mat4 V;layout(location=0) in vec3 P;layout(location=1) in vec3 Q;layout(location=2) in vec4 I;layout(location=3) in vec3 K;out vec3 c;
+void main(){c=K*(Q.y>.5?1.:Q.z>.5?.88:.72);gl_Position=V*vec4(I.xyz+(P-.5)*I.w,1);}`;
+const FS2 = `#version 300 es
+precision highp float;in vec3 c;out vec4 o;void main(){o=vec4(c,1);}`;
+let P1, P2, vao1, vao2, ibuf, idata, tex, U1 = {}, U2 = {}, view, cam;
+const CUBES = 1700;
+function initGL() {
+  const prog = (v, f) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS) && !gl.isContextLost()) throw Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); } gl.linkProgram(p); return p; };
+  P1 = prog(VS, FS); P2 = prog(VS2, FS2);
+  for (const n of ['V', 'M', 'time', 'glow', 'off', 'flash', 'NX', 'NZ', 'pass', 'A', 'B', 'C']) U1[n] = gl.getUniformLocation(P1, n); U2.V = gl.getUniformLocation(P2, 'V');
+  const v = [], quad = (n, ...c) => { for (const k of [0, 1, 2, 0, 2, 3]) v.push(...c[k], ...n); };
+  quad([0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]); quad([0, 0, 1], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]);
+  quad([1, 0, 0], [1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]); quad([-1, 0, 0], [0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]);
+  const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+  const base = () => { const a = gl.createVertexArray(); gl.bindVertexArray(a); gl.bindBuffer(gl.ARRAY_BUFFER, vb); for (const k of [0, 1]) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 3, gl.FLOAT, false, 24, k * 12); } return a; };
+  vao1 = base(); vao2 = base(); idata = new Float32Array(CUBES * 7); ibuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ibuf); gl.bufferData(gl.ARRAY_BUFFER, idata.byteLength, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 28, 0); gl.vertexAttribDivisor(2, 1); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 3, gl.FLOAT, false, 28, 16); gl.vertexAttribDivisor(3, 1);
+  tex = [0, 1, 2].map(k => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t); for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST); for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE); return t; });
+}
+const MOONCUBES = []; for (let x = -4; x <= 4; x++) for (let y = -4; y <= 4; y++) for (let z = -4; z <= 4; z++) { const r = Math.hypot(x, y, z); if (r <= 4.4 && r > 3) { const c = noise(x / 2.3 + 20, y / 2.3 + z / 2.9 + 9) > .62; MOONCUBES.push([x, y, z, c ? [.88, .76, .56] : [1, .95, .80]]); } }
+const sub = (a, c) => a.map((v, i) => v - c[i]), dot = (a, c) => a[0] * c[0] + a[1] * c[1] + a[2] * c[2], cross = (a, c) => [a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]], unit = a => { const l = Math.hypot(...a); return a.map(v => v / l); };
+function aim() {
+  const dpr = Math.min(2, devicePixelRatio || 1), cw = Math.max(1, cvs.clientWidth), ch = Math.max(1, cvs.clientHeight); cvs.width = Math.round(cw * dpr); cvs.height = Math.round(ch * dpr);
+  const asp = cw / ch, tall = asp < .8, yaw = tall ? .2 : .42, pitch = tall ? .80 : .66, tan = Math.tan(.24);
+  const back = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)], right = unit(cross([0, 1, 0], back)), up = cross(back, right), c = [NX / 2, 13, -NZ * .47];
+  let lo = 40, hi = 1500; // back off until the bay fits
+  for (let k = 0; k < 24; k++) { const D = (lo + hi) / 2, eye = c.map((v, i) => v + back[i] * D); let ok = true; for (const X of [0, NX]) for (const [Y, Z] of [[-5, 0], [SEA, 0], [38, -NZ + 12], [MOONY, -Z0]]) { const p = sub([X, Y, Z], eye), z = -dot(p, back); if (Math.abs(dot(p, right) / (z * tan * asp)) > (tall ? 1.1 : .98) || Math.abs(dot(p, up) / (z * tan)) > (tall ? .8 : .86)) ok = false; } ok ? hi = D : lo = D; }
+  const eye = c.map((v, i) => v + back[i] * hi), n = Math.max(1, hi - 220), f = hi + 260;
+  cam = { eye, back, right, up, tan, asp };
+  const V = [right, up, back], sx = 1 / (tan * asp), sy = 1 / tan, A = -(f + n) / (f - n), B = -2 * f * n / (f - n), t = V.map(v => -dot(v, eye));
+  view = new Float32Array([0, 1, 2].flatMap(k => [sx * right[k], sy * up[k], A * back[k], -back[k]]).concat([sx * t[0], sy * t[1], A * t[2] + B, -t[2]]));
+}
+const pick = (px, py) => { const x = (px / cvs.clientWidth * 2 - 1) * cam.tan * cam.asp, y = (1 - py / cvs.clientHeight * 2) * cam.tan, r = [0, 1, 2].map(k => cam.right[k] * x + cam.up[k] * y - cam.back[k]), t = (MOONY - cam.eye[1]) / r[1]; return [cam.eye[0] + r[0] * t, -(cam.eye[2] + r[2] * t)]; };
+const PC = [[.90, .97, .95], [.95, .80, .55], [1, .80, .26], [.80, .73, .72]];
+function draw() {
+  if (!gl || gl.isContextLost()) return;
+  for (let i = 0, k = 0; i < N; i++, k += 4) {
+    T0[k] = rk[i]; T0[k + 1] = Math.round(sd[i] * 2) / 2; T0[k + 2] = d[i] > .25 ? b[i] + d[i] : -9; T0[k + 3] = foam[i];
+    T1[k] = cb[i]; T1[k + 1] = ct[i]; T1[k + 2] = gd[i]; T1[k + 3] = 0; T2[k] = floor[i]; T2[k + 1] = ore[i]; T2[k + 2] = hp[i];
+  }
+  [T0, T1, T2].forEach((a, k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, tex[k]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, NX, NZ, 0, gl.RGBA, gl.FLOAT, a); });
+  gl.viewport(0, 0, cvs.width, cvs.height); gl.clearColor(0, 0, 0, 0); gl.colorMask(true, true, true, true); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND);
+  gl.useProgram(P1); gl.bindVertexArray(vao1); gl.uniformMatrix4fv(U1.V, false, view); gl.uniform3f(U1.M, moon.x, MOONY, -moon.z); gl.uniform1f(U1.time, calm ? 0 : frame / 60 % 1000); gl.uniform1f(U1.glow, glow); gl.uniform1f(U1.flash, beat.flash); gl.uniform1f(U1.off, S.off); gl.uniform1i(U1.NX, NX); gl.uniform1i(U1.NZ, NZ); gl.uniform1i(U1.A, 0); gl.uniform1i(U1.B, 1); gl.uniform1i(U1.C, 2);
+  for (const p of [0, 1]) { gl.uniform1i(U1.pass, p); gl.drawArraysInstanced(gl.TRIANGLES, 0, 24, N); }
+  // cubes: the moon, spray and falling grains
+  let n = 0; const cube = (x, y, z, s, c) => { if (n < CUBES) { idata.set([x, y, z, s, ...c], n * 7); n++; } };
+  for (const [x, y, z, c] of MOONCUBES) cube(moon.x + x, MOONY + y, -moon.z + z, 1, c);
+  for (const p of parts) cube(p.x, p.y, -p.z, p.s, p.c === 0 && glow > .1 ? [.9 - .4 * glow, .98, .95 - .1 * glow] : PC[p.c]);
+  gl.useProgram(P2); gl.bindVertexArray(vao2); gl.uniformMatrix4fv(U2.V, false, view); gl.bindBuffer(gl.ARRAY_BUFFER, ibuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, idata.subarray(0, n * 7)); gl.drawArraysInstanced(gl.TRIANGLES, 0, 24, n);
+  // water: depth first, then only the nearest surface is blended over the sea bed
+  gl.useProgram(P1); gl.bindVertexArray(vao1); gl.uniform1i(U1.pass, 2); gl.colorMask(false, false, false, false); gl.drawArraysInstanced(gl.TRIANGLES, 0, 24, N);
+  gl.colorMask(true, true, true, true); gl.depthFunc(gl.EQUAL); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.drawArraysInstanced(gl.TRIANGLES, 0, 24, N);
+  cvs.style.transform = !calm && shake > .3 ? `translate(${(Math.random() - .5) * shake * 2}px,${(Math.random() - .5) * shake * 2}px)` : '';
+  if (frame % 6 === 0) { $('sand').textContent = Math.floor(S.sand).toLocaleString(); $('gold').textContent = Math.floor(S.gold).toLocaleString(); $('dist').textContent = (S.off / 2 | 0) + ' m'; showBuy(); }
+  $('mul').textContent = S.res && beat.chain ? '×' + mult().toFixed(2).replace(/0$/, '') : ''; $('mul').style.transform = calm ? '' : `scale(${1 + beat.flash * .3})`;
+}
+
+// ---------- sound ----------
+let ac, seaGain, seaTone, nbuf;
+function wake() {
+  if (ac) { if (ac.state === 'suspended') ac.resume().catch(() => {}); return; }
+  try {
+    ac = new (window.AudioContext || window.webkitAudioContext)(); nbuf = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate);
+    const a = nbuf.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
+    const s = ac.createBufferSource(); s.buffer = nbuf; s.loop = true; seaTone = ac.createBiquadFilter(); seaTone.type = 'lowpass'; seaTone.frequency.value = 300; seaGain = ac.createGain(); seaGain.gain.value = 0;
+    s.connect(seaTone).connect(seaGain).connect(ac.destination); s.start();
+  } catch { ac = null; }
+}
+function seaSound() { // the swell at the coast is what you hear, so the rhythm is audible too
+  if (!ac || frame % 4) return; const v = Math.max(0, Math.min(1, (beat.level || 0) / 8));
+  seaGain.gain.setTargetAtTime(S.mute ? 0 : .012 + .2 * v * v, ac.currentTime, .08); seaTone.frequency.setTargetAtTime(240 + 2400 * v * v, ac.currentTime, .09);
+}
+function chime(n) {
+  if (!ac || S.mute) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(), k = Math.min(n, 13) - 1;
+  o.type = 'triangle'; o.frequency.value = 196 * 2 ** (([0, 2, 4, 7, 9][k % 5] + 12 * Math.floor(k / 5)) / 12);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.13, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + 1.1); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 1.2);
+}
+function thump(f) {
+  if (!ac || S.mute) return; const t = ac.currentTime, s = ac.createBufferSource(), l = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = nbuf; l.type = 'lowpass'; l.frequency.setValueAtTime(700, t); l.frequency.exponentialRampToValueAtTime(70, t + 1.1);
+  g.gain.setValueAtTime(.3 + .5 * f, t); g.gain.exponentialRampToValueAtTime(.001, t + 1.2); s.connect(l).connect(g).connect(ac.destination); s.start(t); s.stop(t + 1.3);
+}
+
+// ---------- saving ----------
+const bytes = (a, k, add) => { let s = ''; for (let i = 0; i < N; i++) s += String.fromCharCode(Math.max(0, Math.min(255, Math.round(a[i] * k) + add))); return btoa(s); };
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ ...S, NX, land: [bytes(rk, 2, 20), bytes(sd, 2, 0), bytes(gd, 8, 0), bytes(cb, 2, 0), bytes(ct, 2, 0), bytes(hp, 200, 0)] })); } catch {} }
+function load() {
+  try { const o = JSON.parse(localStorage.getItem(KEY)); if (!o) return; for (const k of ['sand', 'gold', 'off', 'stage', 'res']) S[k] = Number(o[k]) || 0; S.mute = !!o.mute; for (const k in DEF) if (o.tune?.[k] > 0) S.tune[k] = +o.tune[k]; return o; } catch {}
+}
+
+// ---------- controls ----------
+const HINT = ['Drag the moon over the bay. The sea follows it into the cliffs.', 'Now drag it back toward you. The undertow carries the sand into the deep.', ''];
+let hintT = 0;
+const say = (t, ms) => { clearTimeout(hintT); if (t) $('hint').textContent = t; $('hint').style.opacity = t ? 1 : 0; if (ms) hintT = setTimeout(() => $('hint').style.opacity = 0, ms); };
+function setStage(n) { S.stage = n; say(HINT[n]); }
+let last;
+cvs.addEventListener('pointerdown', ev => { wake(); if (moon.held) return; moon.held = true; last = ev; cvs.setPointerCapture(ev.pointerId); $('panel').hidden = true; $('tune').setAttribute('aria-expanded', false); });
+cvs.addEventListener('pointermove', ev => {
+  if (!moon.held || ev.pointerId !== last.pointerId) return; const p = pick(last.clientX, last.clientY), q = pick(ev.clientX, ev.clientY); last = ev;
+  moon.tx = Math.max(3, Math.min(NX - 3, moon.tx + (q[0] - p[0]) * 1.15)); moon.tz = Math.max(3, Math.min(Z0 + 8, moon.tz + (q[1] - p[1]) * 1.15));
+});
+for (const t of ['pointerup', 'pointercancel']) cvs.addEventListener(t, ev => { if (last && ev.pointerId === last.pointerId) moon.held = false; });
+cvs.addEventListener('keydown', ev => { if (ev.key.startsWith('Arrow')) { keys[ev.key] = true; wake(); ev.preventDefault(); } });
+addEventListener('keyup', ev => { keys[ev.key] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+const showTune = () => { for (const k in DEF) { $(k).value = S.tune[k]; $(k + 'O').textContent = S.tune[k].toFixed(1) + '×'; } };
+for (const k in DEF) $(k).addEventListener('input', () => { S.tune[k] = +$(k).value; showTune(); });
+$('defaults').onclick = () => { Object.assign(S.tune, DEF); showTune(); };
+$('tune').onclick = () => { $('panel').hidden = !$('panel').hidden; $('tune').setAttribute('aria-expanded', !$('panel').hidden); };
+function showBuy() {
+  const c = COST[S.res], B = $('buy'); B.hidden = !S.res && S.sand < 80 && S.stage < 2; B.disabled = !c || S.sand < c;
+  const t = c ? `${c.toLocaleString()} sand for ×${S.res + 2}` : `Full, ×${S.res + 1}`; if ($('cost').textContent !== t) $('cost').textContent = t;
+}
+$('buy').onclick = () => { const c = COST[S.res]; if (!c || S.sand < c) return; S.sand -= c; S.res++; wake(); chime(4 * S.res); showBuy(); save(); if (S.res === 1) say('Watch the swell. Push as it leaves you, let it break, then draw it back. In rhythm, the sea lights up.', 14000); };
+let sure = 0;
+$('reset').onclick = () => {
+  if (Date.now() - sure > 4000) { sure = Date.now(); $('reset').textContent = 'Tap again to erase this one'; setTimeout(() => $('reset').textContent = 'Start a new coast', 4000); return; }
+  sure = 0; $('reset').textContent = 'Start a new coast'; Object.assign(S, { sand: 0, gold: 0, off: 0, res: 0 }); setStage(0); build(); aim(); save();
+};
+const showMute = () => { $('mute').textContent = S.mute ? 'Sound off' : 'Sound on'; $('mute').setAttribute('aria-pressed', S.mute); };
+$('mute').onclick = () => { S.mute = !S.mute; wake(); showMute(); };
+addEventListener('resize', () => { const r = innerWidth / Math.max(1, innerHeight), n = r > 1.15 ? 116 : r > .8 ? 88 : 62; if (n !== NX) build(); aim(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); ac?.suspend().catch(() => {}); } else if (ac) ac.resume().catch(() => {}); });
+cvs.addEventListener('webglcontextlost', ev => ev.preventDefault()); cvs.addEventListener('webglcontextrestored', () => { initGL(); });
+addEventListener('pagehide', save); setInterval(save, 5000);
+
+build(load()); aim(); setStage(S.stage); showTune(); showMute();
+if (gl) initGL();
+let prev = 0, acc = 0;
+function loop(t) { acc = Math.min(.05, acc + (t - prev) / 1000); prev = t; let ran = false; while (acc >= 1 / 60 - 1e-4) { step(); acc -= 1 / 60; ran = true; } if (ran) { draw(); seaSound(); } requestAnimationFrame(loop); }
+if (gl && !window.UNDERTOW_TEST) requestAnimationFrame(loop);
+window.undertow = { S, moon, beat, mult, step, draw, save, world: () => ({ NX, NZ, b, d, u, w, rk, sd, ct, foam }) };
+}
+</script>
+</body>
+</html>
