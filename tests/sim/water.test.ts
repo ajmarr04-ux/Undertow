@@ -6,7 +6,7 @@ import type { MoonInput } from '../../src/sim/moon';
 import { Sim } from '../../src/sim/sim';
 import { buildWorld, createState } from '../../src/sim/state';
 import { randomInput } from './random-input';
-import { playRandomly, STRONGEST, WIDEST, withPull } from './ten-minutes';
+import { expectVolumeHeld, playRandomly, STRONGEST, WIDEST, withPull } from './ten-minutes';
 
 const HOLD: MoonInput = { held: true, moveX: 0, moveZ: 0 };
 const LET_GO: MoonInput = { held: false, moveX: 0, moveZ: 0 };
@@ -70,9 +70,23 @@ describe('water', () => {
   });
 
   // The wide moon moves more water than the 10-minute runs do. See docs/decisions.md, 1.3.
-  it('has no NaN at the strongest pull with the widest moon', () => {
-    const { least, most } = playRandomly(withPull(STRONGEST, WIDEST), 2, 1);
-    expect(least).toBeLessThan(most);
+  it('has no NaN and keeps its volume at the strongest pull with the widest moon', () => {
+    const played = playRandomly(withPull(STRONGEST, WIDEST), 2, 1);
+    expectVolumeHeld('strongest pull, widest moon', played);
+    expect(played.least).toBeLessThan(played.most);
+  });
+
+  it('puts missing water back at 2% a step', () => {
+    const sim = new Sim(withPull(0), createState(content, 1));
+    const { water } = sim.state.world;
+    const missing = () => still - water.reduce((sum, v) => sum + v, 0);
+    const still = water.reduce((sum, v) => sum + v, 0);
+    for (let i = 0; i < N; i++) if (water[i]! > 0) water[i]! -= 0.5;
+    const before = missing();
+    sim.step(HOLD, []);
+    expect(missing() / before).toBeCloseTo(0.98, 4);
+    for (let t = 1; t < 50; t++) sim.step(HOLD, []);
+    expect(missing() / before).toBeCloseTo(0.98 ** 50, 3);
   });
 });
 

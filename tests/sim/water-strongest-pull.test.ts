@@ -6,5 +6,8 @@ import { expectVolumeHeld, playRandomly, STRONGEST, withPull } from './ten-minut
 it('has no NaN and keeps its volume over 10 minutes at the strongest pull', () => {
   expect(NX).toBe(240);
   expect(STRONGEST).toBeCloseTo(19.2, 10);
-  expectVolumeHeld('strongest pull', playRandomly(withPull(STRONGEST), 10, 1));
+  const played = playRandomly(withPull(STRONGEST), 10, 1);
+  expectVolumeHeld('strongest pull', played);
+  // The coast fell while it ran, and the bay with it.
+  expect(played.slid).toBeGreaterThan(20);
 }, 1_200_000);

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { content } from '../../src/content';
 import { DEEP, G, MOON_Y, N, NX, NZ, SEA, Z0 } from '../../src/sim/constants';
-import type { Content } from '../../src/sim/content';
 import { hashState } from '../../src/sim/hash';
 import { nextRandom } from '../../src/sim/random';
 import { buildWorld, createState, type GameState } from '../../src/sim/state';
+import { asPrototype } from './prototype-coast';
 import { prototypeLand } from './prototype-land';
 
 const SEEDS = Array.from({ length: 40 }, (_, i) => i);
@@ -15,7 +15,7 @@ const hashOf = (seed: number, offset = 0) => hashState(createState(content, seed
 /** Leaves no array or number as the build made it. */
 function wreck(state: GameState): void {
   for (const [, array] of columns(state)) array.fill(7);
-  state.tick = 999;
+  Object.assign(state, { tick: 999, layer: 2, sand: 5, gold: 6, multiplier: 3 });
   Object.assign(state.moon, { x: 1, z: 2, speedX: 3, speedZ: 4, targetX: 5, targetZ: 6, idle: 7 });
   for (let i = 0; i < 50; i++) nextRandom(state.rng);
 }
@@ -68,7 +68,7 @@ describe('state hash', () => {
   it('notices a change to any number and to the random generator', () => {
     const state = createState(content, 1);
     const before = hashState(state);
-    for (const key of ['seed', 'tick', 'offset'] as const) {
+    for (const key of ['seed', 'tick', 'offset', 'layer', 'sand', 'gold', 'multiplier'] as const) {
       state[key] += 1;
       expect(hashState(state), key).not.toBe(before);
       state[key] -= 1;
@@ -122,13 +122,6 @@ describe('arrays', () => {
 });
 
 describe('land', () => {
-  // The one number that was changed to suit the wide coast, put back.
-  const { ore } = content.land;
-  const asPrototype: Content = {
-    ...content,
-    land: { ...content.land, ore: { ...ore, vein: { ...ore.vein, sizeX: 8 } } },
-  };
-
   it.each([0, 37])('with seed 0 and the prototype ore size is the prototype, %i rows in', (offset) => {
     const old = prototypeLand(offset);
     const { world } = createState(asPrototype, 0, offset);

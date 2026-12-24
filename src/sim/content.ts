@@ -28,6 +28,121 @@ export interface LandContent {
   };
 }
 
+/** One layer of rock, running the whole length of the coast. */
+export interface RockLayer {
+  readonly id: string;
+  /** How thick it is. */
+  readonly metres: number;
+  /** Relative to the first chalk. */
+  readonly hardness: number;
+}
+
+export interface LayersContent {
+  /** How far each edge between two layers wanders in rows, half of it to each side. */
+  readonly wander: NoiseLayer;
+  /** Ore density is multiplied by a number that rises from `front` to `back` through each layer. */
+  readonly ore: { readonly front: number; readonly back: number };
+  /** From the starting coastline inward. The last one has no end. */
+  readonly list: readonly RockLayer[];
+}
+
+/** A number drawn evenly from `min` up to `min + span`. */
+export interface Draw {
+  readonly min: number;
+  readonly span: number;
+}
+
+/** From `base` to `base + vary`, always the same for the same place in the land. */
+export interface Rough {
+  readonly base: number;
+  readonly vary: number;
+}
+
+export interface CliffContent {
+  /** Hardness varies from place to place inside a layer: `base` plus noise. */
+  readonly grain: { readonly base: number; readonly noise: NoiseLayer };
+  /** Waves at the tide line wear rock until it turns into a notch under a hanging cap. */
+  readonly undercut: {
+    /** Health lost per second to a hit of 1, in rock of hardness 1. */
+    readonly rate: number;
+    readonly luck: Draw;
+    /** Water hits when it is at least this deep, has this energy, and is not `lowest` below `SEA`. */
+    readonly minDepth: number;
+    readonly minEnergy: number;
+    readonly lowest: number;
+    /** A hit is the square of energy / `energyUnit`, times 1 + height above `SEA` / `runUp`. */
+    readonly energyUnit: number;
+    readonly runUp: number;
+    readonly maxHit: number;
+    /** Rows past the average face that waves can cut. */
+    readonly behind: number;
+    /** Whole voxels from `SEA` up to the cap, and down to the bottom of the notch. */
+    readonly capAbove: Rough;
+    readonly notchBelow: Rough;
+    /** Sand a new notch leaves. */
+    readonly yield: number;
+  };
+  /** Moving water planes drowned rock down to the floor. `yield` is the share that becomes sand. */
+  readonly shelf: {
+    readonly rate: number;
+    readonly minDepth: number;
+    readonly maxSand: number;
+    readonly minEnergy: number;
+    readonly yield: number;
+  };
+  readonly slab: {
+    readonly everyTicks: number;
+    /** Rock higher than this above `SEA`, with no notch, holds caps up. */
+    readonly wholeAbove: number;
+    /** Sweeps that measure how far a cap is from whole rock. */
+    readonly passes: number;
+    /** A cap falls when it is further than this from whole rock. One value for each patch. */
+    readonly hang: Rough & { readonly sizeX: number; readonly sizeZ: number };
+    /** Connected caps within this distance fall with it. */
+    readonly radius: number;
+    readonly firstSpeed: Draw;
+    readonly gravity: number;
+    /** Share of the height of a fallen cap that becomes sand. */
+    readonly yield: number;
+    /** Speed toward the deep given to the water where a cap lands and in the two rows in front. */
+    readonly splash: { readonly at: number; readonly front: number; readonly further: number };
+  };
+  /** The land slides one row toward the deep when the average face is `past` rows behind `Z0`. */
+  readonly slide: {
+    readonly past: number;
+    readonly everyTicks: number;
+    /** Rock that slides in front of this row is cleared away, and part of it becomes sand. */
+    readonly clearRows: number;
+    readonly clearYield: number;
+    readonly clearMax: number;
+  };
+}
+
+export interface SandContent {
+  /** Currency for one unit of sand that reaches the deep. */
+  readonly value: number;
+  /** Sand under more water than this is wet. */
+  readonly wetDepth: number;
+  /** Sand slides down slopes steeper than this, and into a notch only this far below its cap. */
+  readonly pile: {
+    readonly drySlope: number;
+    readonly wetSlope: number;
+    readonly rate: number;
+    readonly underCap: number;
+  };
+  /** Water faster than `minSpeed` carries sand, up to `climb` uphill. */
+  readonly carry: {
+    readonly minSpeed: number;
+    readonly rate: number;
+    readonly max: number;
+    /** Push toward the coast, as a share of the pull toward the deep. */
+    readonly towardCoast: number;
+    readonly climb: number;
+    /** Share added for each ×1 of the multiplier over ×1. */
+    readonly perMultiplier: number;
+  };
+}
+
 /** Where the moon goes by itself: `middle`, swaying by `sway` at `rate` radians per second. */
 export interface MoonDrift {
   readonly middle: number;
@@ -39,7 +154,12 @@ export interface MoonDrift {
 
 export interface MoonContent {
   /** The water would rest `height` higher right under the moon, fading over `radius` columns. */
-  readonly pull: { readonly height: number; readonly radius: number };
+  readonly pull: {
+    readonly height: number;
+    readonly radius: number;
+    /** Share of `height` added for each ×1 of the multiplier over ×1. */
+    readonly perMultiplier: number;
+  };
   /** `idle` is above `drift.after`, so a new game drifts until it is touched. */
   readonly start: { readonly z: number; readonly idle: number };
   /** How close to the sides and the deep the moon may go, and how far past `Z0`. */
@@ -70,7 +190,7 @@ export interface WaterContent {
     readonly maxShare: number;
     readonly minDepth: number;
   };
-  /** Pulls the mean height of water deeper than `minDepth` back to `SEA`. */
+  /** Share of the missing water put back each step, where it is deeper than `minDepth`. */
   readonly level: { readonly minDepth: number; readonly rate: number };
   /** Share of the difference with its neighbours that a speed loses, so crests stay readable. */
   readonly smoothing: number;
@@ -102,7 +222,10 @@ export interface BedContent {
 /** All the numbers the simulation plays with. The files are in src/content. */
 export interface Content {
   readonly land: LandContent;
+  readonly layers: LayersContent;
   readonly bed: BedContent;
   readonly moon: MoonContent;
   readonly water: WaterContent;
+  readonly cliff: CliffContent;
+  readonly sand: SandContent;
 }

@@ -1,6 +1,6 @@
 import { N } from './constants';
 import type { Content } from './content';
-import { buildLand } from './land';
+import { buildLand, layerAtDepth } from './land';
 import { resetMoon, type Moon } from './moon';
 import { createRandom, seedRandom } from './random';
 
@@ -48,6 +48,13 @@ export interface GameState {
   tick: number;
   /** Rows the land has slid toward the deep. */
   offset: number;
+  /** The rock layer the average cliff face has reached. */
+  layer: number;
+  /** Sand and gold earned. */
+  sand: number;
+  gold: number;
+  /** What the rhythm multiplies by. It stays 1 until resonance sets it, in session 1.5. */
+  multiplier: number;
   /** State of the random generator. See random.ts. */
   readonly rng: Int32Array;
   readonly moon: Moon;
@@ -61,6 +68,10 @@ export function createState(content: Content, seed: number, offset = 0): GameSta
     seed: 0,
     tick: 0,
     offset: 0,
+    layer: 0,
+    sand: 0,
+    gold: 0,
+    multiplier: 1,
     rng: createRandom(),
     moon: { x: 0, z: 0, speedX: 0, speedZ: 0, targetX: 0, targetZ: 0, idle: 0 },
     world: {
@@ -91,8 +102,12 @@ export function buildWorld(state: GameState, content: Content, seed: number, off
   state.seed = seed >>> 0;
   state.tick = 0;
   state.offset = offset;
+  state.layer = layerAtDepth(content.layers, offset);
+  state.sand = 0;
+  state.gold = 0;
+  state.multiplier = 1;
   seedRandom(state.rng, state.seed);
   resetMoon(state.moon, content.moon);
   for (const array of Object.values(state.world) as (Float32Array | Uint8Array)[]) array.fill(0);
-  buildLand(state.world, content.land, state.seed, offset);
+  buildLand(state.world, content, state.seed, offset);
 }

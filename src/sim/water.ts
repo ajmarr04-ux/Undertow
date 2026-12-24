@@ -12,6 +12,7 @@ import type { World } from './state';
 const WIDTH = NX;
 const ROWS = WATER_END;
 const GRAVITY = G;
+const LEVEL = SEA;
 /** Columns that can hold water. */
 const WET = ROWS * WIDTH;
 
@@ -46,6 +47,7 @@ function crossEdges(
   moon: Moon,
   content: WaterContent,
   pull: MoonContent['pull'],
+  strength: number,
   scratch: WaterScratch,
   alongX: boolean,
   h: number,
@@ -55,7 +57,8 @@ function crossEdges(
   const speeds = alongX ? world.flowX : world.flowZ;
   const out = alongX ? scratch.outX : scratch.outZ;
   const stride = alongX ? 1 : WIDTH;
-  const { height, radius } = pull;
+  const { radius } = pull;
+  const height = pull.height * strength;
   const { dry, maxSpeed } = content;
   const { base, shallow, depth } = content.friction;
   const { slope, rate, maxShare, minDepth } = content.spill;
@@ -123,18 +126,19 @@ function moveWater(water: Float32Array, { outX, outZ }: WaterScratch): void {
   }
 }
 
-/** Pulls the water back toward `SEA`, by the same height everywhere it is deep enough. */
+/**
+ * Pulls all the water in the bay back toward what would lie still in it at `SEA`, by the same height
+ * everywhere it is deep enough.
+ */
 function holdLevel({ bed, water }: World, { minDepth, rate }: WaterContent['level']): void {
-  let sum = 0;
+  let missing = 0;
   let count = 0;
   for (let i = 0; i < WET; i++) {
-    if (water[i]! > minDepth) {
-      sum += bed[i]! + water[i]!;
-      count++;
-    }
+    missing += Math.max(0, LEVEL - bed[i]!) - water[i]!;
+    if (water[i]! > minDepth) count++;
   }
   if (count === 0) return;
-  const lift = (SEA - sum / count) * rate;
+  const lift = (missing / count) * rate;
   for (let i = 0; i < WET; i++) if (water[i]! > minDepth) water[i]! += lift;
 }
 
@@ -172,12 +176,13 @@ function settleFlow(world: World, content: WaterContent): void {
   }
 }
 
-/** Moves the water by one step under a moon that pulls with `pull`. */
+/** Moves the water by one step under a moon that pulls with `pull`, times `strength`. */
 export function stepWater(
   world: World,
   moon: Moon,
   content: WaterContent,
   pull: MoonContent['pull'],
+  strength: number,
   scratch: WaterScratch,
 ): void {
   const { pullX, pullZ } = scratch;
@@ -185,8 +190,8 @@ export function stepWater(
   for (let z = 0; z < NZ; z++) pullZ[z] = Math.exp(-(((z - 0.5 - moon.z) / pull.radius) ** 2));
   const h = DT / content.substeps;
   for (let k = 0; k < content.substeps; k++) {
-    crossEdges(world, moon, content, pull, scratch, true, h);
-    crossEdges(world, moon, content, pull, scratch, false, h);
+    crossEdges(world, moon, content, pull, strength, scratch, true, h);
+    crossEdges(world, moon, content, pull, strength, scratch, false, h);
     limitOutflow(world.water, scratch);
     moveWater(world.water, scratch);
   }

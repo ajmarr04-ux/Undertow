@@ -1,7 +1,7 @@
 import { NX } from '../../src/sim/constants';
 import type { MoonInput } from '../../src/sim/moon';
 import type { World } from '../../src/sim/state';
-import { runPrototype } from './prototype';
+import { runPrototype, WATER_LEVEL } from './prototype';
 
 type Names = 'rk' | 'sd' | 'b' | 'd' | 'u' | 'w' | 'e' | 'foam';
 interface PrototypeWater {
@@ -11,7 +11,10 @@ interface PrototypeWater {
   step(input: MoonInput, chain: number): void;
 }
 
-/** The prototype's moon, water and bed steps on a copy of `world`, as wide as `world`. */
+/**
+ * The prototype's moon, water and bed steps on a copy of `world`, as wide as `world`. Only its rule
+ * for the water level is ours.
+ */
 export function prototypeWater(world: World): PrototypeWater {
   const start = runPrototype<(nx: number, land: World) => PrototypeWater>(
     '// ---------- drawing',
@@ -35,6 +38,7 @@ export function prototypeWater(world: World): PrototypeWater {
         },
       };
     };`,
+    WATER_LEVEL,
   );
   return start(NX, world);
 }

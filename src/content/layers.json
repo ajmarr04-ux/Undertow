@@ -1,0 +1,10 @@
+{
+  "wander": { "amount": 4, "sizeX": 14, "sizeZ": 1, "shiftX": 0, "shiftZ": 60.5 },
+  "ore": { "front": 0.6, "back": 1.4 },
+  "list": [
+    { "id": "chalk", "metres": 80, "hardness": 1 },
+    { "id": "flint-chalk", "metres": 100, "hardness": 1.9 },
+    { "id": "packed-clay", "metres": 100, "hardness": 3.6 },
+    { "id": "ironstone", "metres": 80, "hardness": 7 }
+  ]
+}

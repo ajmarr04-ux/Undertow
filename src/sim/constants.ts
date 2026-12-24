@@ -23,3 +23,8 @@ export const TICKS_PER_SECOND = 60;
 export const DT = 1 / TICKS_PER_SECOND;
 /** Water is only worked out in rows below this one. Waves cut at most 24 rows behind the face. */
 export const WATER_END = Z0 + 26;
+/** Sand and slabs only move in rows below this one. */
+export const LOOSE_END = Z0 + 30;
+/** Rock higher than this is cliff. */
+export const CLIFF_TOP = SEA + 3;
+export const ROWS_PER_METRE = 2;

@@ -1,0 +1,33 @@
+{
+  "grain": {
+    "base": 0.55,
+    "noise": { "amount": 1.1, "sizeX": 13, "sizeZ": 15, "shiftX": 5, "shiftZ": 0 }
+  },
+  "undercut": {
+    "rate": 0.3,
+    "luck": { "min": 0.5, "span": 1 },
+    "minDepth": 0.6,
+    "minEnergy": 4,
+    "energyUnit": 13,
+    "lowest": 6,
+    "runUp": 4,
+    "maxHit": 9,
+    "behind": 24,
+    "capAbove": { "base": 3, "vary": 3 },
+    "notchBelow": { "base": 5, "vary": 3 },
+    "yield": 1
+  },
+  "shelf": { "rate": 0.12, "minDepth": 0.5, "maxSand": 0.6, "minEnergy": 4, "yield": 0.3 },
+  "slab": {
+    "everyTicks": 6,
+    "wholeAbove": 5,
+    "passes": 7,
+    "hang": { "base": 2, "vary": 2.4, "sizeX": 9, "sizeZ": 6 },
+    "radius": 11,
+    "firstSpeed": { "min": 0.5, "span": 2 },
+    "gravity": 95,
+    "yield": 0.22,
+    "splash": { "at": 22, "front": 26, "further": 18 }
+  },
+  "slide": { "past": 5, "everyTicks": 10, "clearRows": 24, "clearYield": 0.2, "clearMax": 2 }
+}
