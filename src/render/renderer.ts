@@ -1,0 +1,386 @@
+import { MOON_Y, NX, NZ, TICKS_PER_SECOND } from '../sim/constants';
+import type { GameState, World } from '../sim/state';
+import type { Camera } from './camera';
+import type { CameraContent } from './content';
+import type { Effects } from './effects';
+import { CUBE_NUMBERS, moonCubes } from './moon-cubes';
+import { COLUMN_FRAGMENT, COLUMN_VERTEX, CUBE_FRAGMENT, CUBE_VERTEX } from './shaders';
+import { CUBE, GOLD, ROCK, SAND, WATER, type Spray } from './spray';
+
+/** Corners of the four faces of a box that can be seen: top, front, right and left. */
+const FACES: readonly (readonly [normal: readonly number[], corners: readonly number[][]])[] = [
+  [[0, 1, 0], [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]]],
+  [[0, 0, 1], [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]]],
+  [[1, 0, 0], [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]]],
+  [[-1, 0, 0], [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]]],
+];
+const BOX_VERTICES = FACES.length * 6;
+const FLOAT = Float32Array.BYTES_PER_ELEMENT;
+
+const TEXTURES = 3;
+/** The surface of a column without water, far below everything. */
+const NO_WATER = -9;
+/** Less water than this is not drawn. */
+const LEAST_WATER = 0.25;
+
+const SPRAY_COLOURS: Readonly<Record<number, readonly [number, number, number]>> = {
+  [WATER]: [0.9, 0.97, 0.95],
+  [SAND]: [0.95, 0.8, 0.55],
+  [GOLD]: [1, 0.8, 0.26],
+  [ROCK]: [0.8, 0.73, 0.72],
+};
+
+const COLUMN_UNIFORMS = [
+  'view', 'moon', 'time', 'glow', 'flash', 'offset', 'wide', 'rows', 'first', 'pass', 'cut',
+  'A', 'B', 'C',
+] as const;
+const CUBE_UNIFORMS = ['view', 'at'] as const;
+
+type Uniforms<Name extends string> = Record<Name, WebGLUniformLocation | null>;
+
+/** Everything that lives on the graphics chip. All of it is lost with the WebGL context. */
+interface Resources {
+  readonly columns: WebGLProgram;
+  readonly columnUniforms: Uniforms<(typeof COLUMN_UNIFORMS)[number]>;
+  readonly cubes: WebGLProgram;
+  readonly cubeUniforms: Uniforms<(typeof CUBE_UNIFORMS)[number]>;
+  readonly columnBox: WebGLVertexArrayObject;
+  readonly moonBoxes: WebGLVertexArrayObject;
+  readonly sprayBoxes: WebGLVertexArrayObject;
+  readonly sprayBuffer: WebGLBuffer;
+  readonly textures: readonly WebGLTexture[];
+}
+
+function createProgram(gl: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram {
+  const program = gl.createProgram();
+  for (const [type, source] of [
+    [gl.VERTEX_SHADER, vertex],
+    [gl.FRAGMENT_SHADER, fragment],
+  ] as const) {
+    const shader = gl.createShader(type)!;
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+    // Asking for the result of each shader would make the browser wait for it.
+    gl.deleteShader(shader);
+  }
+  gl.linkProgram(program);
+  return program;
+}
+
+function checkProgram(gl: WebGL2RenderingContext, program: WebGLProgram): void {
+  if (gl.getProgramParameter(program, gl.LINK_STATUS) || gl.isContextLost()) return;
+  const logs = (gl.getAttachedShaders(program) ?? []).map((s) => gl.getShaderInfoLog(s) ?? '');
+  throw new Error(`Shader: ${gl.getProgramInfoLog(program) ?? ''} ${logs.join(' ')}`);
+}
+
+function findUniforms<Name extends string>(
+  gl: WebGL2RenderingContext,
+  program: WebGLProgram,
+  names: readonly Name[],
+): Uniforms<Name> {
+  const found = names.map((name) => [name, gl.getUniformLocation(program, name)]);
+  return Object.fromEntries(found) as Uniforms<Name>;
+}
+
+/**
+ * Draws the bay as the prototype does: one box for each column, its heights in float textures, and
+ * the nearest water surface blended once over the sea bed. The sky is the page behind the canvas.
+ */
+export class Renderer {
+  private readonly gl: WebGL2RenderingContext;
+  private readonly canvas: HTMLCanvasElement;
+  private readonly content: CameraContent;
+  private resources: Resources | null = null;
+
+  /** Columns in the textures. One more than are shown, because the first and last can be cut. */
+  private readonly wide: number;
+  /** What the textures hold, four numbers for each column. See the shader for which. */
+  private readonly texels: readonly Float32Array[];
+  /** The rows of each texture that changed since it was last sent. */
+  private readonly firstChanged = new Int32Array(TEXTURES);
+  private readonly lastChanged = new Int32Array(TEXTURES);
+  /** Nothing has been sent since the textures were made. */
+  private fresh = true;
+  private readonly sprayNumbers: Float32Array;
+  private readonly moonNumbers = moonCubes();
+
+  /** Returns null where there is no WebGL 2. */
+  static create(
+    canvas: HTMLCanvasElement,
+    content: CameraContent,
+    maxSpray: number,
+  ): Renderer | null {
+    const gl = canvas.getContext('webgl2', {
+      antialias: true, alpha: true, premultipliedAlpha: true,
+    });
+    return gl && new Renderer(gl, canvas, content, maxSpray);
+  }
+
+  private constructor(
+    gl: WebGL2RenderingContext,
+    canvas: HTMLCanvasElement,
+    content: CameraContent,
+    maxSpray: number,
+  ) {
+    this.gl = gl;
+    this.canvas = canvas;
+    this.content = content;
+    this.wide = content.columns + 1;
+    this.texels = Array.from({ length: TEXTURES }, () => new Float32Array(this.wide * NZ * 4));
+    this.sprayNumbers = new Float32Array(maxSpray * CUBE_NUMBERS);
+    this.start();
+  }
+
+  /** Call when the browser says that the context is lost. */
+  stop(): void {
+    this.resources = null;
+  }
+
+  /** Makes everything on the graphics chip, at first and again after a lost context. */
+  start(): void {
+    const { gl } = this;
+    if (gl.isContextLost()) return;
+    const columns = createProgram(gl, COLUMN_VERTEX, COLUMN_FRAGMENT);
+    const cubes = createProgram(gl, CUBE_VERTEX, CUBE_FRAGMENT);
+    checkProgram(gl, columns);
+    checkProgram(gl, cubes);
+
+    const corners = FACES.flatMap(([normal, at]) =>
+      [0, 1, 2, 0, 2, 3].flatMap((k) => [...at[k]!, ...normal]),
+    );
+    const box = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, box);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(corners), gl.STATIC_DRAW);
+    const moonBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, moonBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, this.moonNumbers, gl.STATIC_DRAW);
+    const sprayBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, sprayBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, this.sprayNumbers.byteLength, gl.DYNAMIC_DRAW);
+
+    this.resources = {
+      columns,
+      columnUniforms: findUniforms(gl, columns, COLUMN_UNIFORMS),
+      cubes,
+      cubeUniforms: findUniforms(gl, cubes, CUBE_UNIFORMS),
+      columnBox: this.createBox(box, null),
+      moonBoxes: this.createBox(box, moonBuffer),
+      sprayBoxes: this.createBox(box, sprayBuffer),
+      sprayBuffer,
+      textures: Array.from({ length: TEXTURES }, (_, k) => this.createTexture(k)),
+    };
+    this.fresh = true;
+  }
+
+  private createBox(box: WebGLBuffer, cubes: WebGLBuffer | null): WebGLVertexArrayObject {
+    const { gl } = this;
+    const array = gl.createVertexArray();
+    gl.bindVertexArray(array);
+    const read = (k: number, size: number, numbers: number, from: number): void => {
+      gl.enableVertexAttribArray(k);
+      gl.vertexAttribPointer(k, size, gl.FLOAT, false, numbers * FLOAT, from * FLOAT);
+    };
+    gl.bindBuffer(gl.ARRAY_BUFFER, box);
+    read(0, 3, 6, 0);
+    read(1, 3, 6, 3);
+    if (cubes) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, cubes);
+      read(2, 4, CUBE_NUMBERS, 0);
+      read(3, 3, CUBE_NUMBERS, 4);
+      gl.vertexAttribDivisor(2, 1);
+      gl.vertexAttribDivisor(3, 1);
+    }
+    return array;
+  }
+
+  private createTexture(unit: number): WebGLTexture {
+    const { gl } = this;
+    const texture = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, this.wide, NZ);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return texture;
+  }
+
+  /** Fits the picture to the canvas on the page. */
+  resize(camera: Camera): void {
+    const { canvas } = this;
+    const { clientWidth, clientHeight } = canvas;
+    const ratio = Math.min(this.content.maxPixelRatio, window.devicePixelRatio || 1);
+    const width = Math.max(1, Math.round(clientWidth * ratio));
+    const height = Math.max(1, Math.round(clientHeight * ratio));
+    // Setting a size clears the picture, even when it is the same size.
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    camera.fit(clientWidth, clientHeight);
+  }
+
+  /** Copies the part of the coast from column `first` into `texels`, and notes what changed. */
+  private read(world: World, first: number): void {
+    const { rock, sand, gold, capBottom, capTop, health, floor, ore, bed, water, foam } = world;
+    const { wide, firstChanged, lastChanged } = this;
+    const [a, b, c] = this.texels as [Float32Array, Float32Array, Float32Array];
+    firstChanged.fill(NZ);
+    lastChanged.fill(-1);
+    const from = Math.max(0, -first);
+    const to = Math.min(wide, NX - first);
+    for (let z = 0; z < NZ; z++) {
+      let changedA = false;
+      let changedB = false;
+      let changedC = false;
+      for (let t = from; t < to; t++) {
+        const i = z * NX + first + t;
+        const k = (z * wide + t) * 4;
+        const rockTop = rock[i]!;
+        const pile = Math.round(sand[i]! * 2) / 2;
+        const surface = water[i]! > LEAST_WATER ? Math.fround(bed[i]! + water[i]!) : NO_WATER;
+        const white = foam[i]!;
+        if (a[k] !== rockTop || a[k + 1] !== pile || a[k + 2] !== surface || a[k + 3] !== white) {
+          a[k] = rockTop;
+          a[k + 1] = pile;
+          a[k + 2] = surface;
+          a[k + 3] = white;
+          changedA = true;
+        }
+        if (b[k] !== capBottom[i] || b[k + 1] !== capTop[i] || b[k + 2] !== gold[i]) {
+          b[k] = capBottom[i]!;
+          b[k + 1] = capTop[i]!;
+          b[k + 2] = gold[i]!;
+          changedB = true;
+        }
+        if (c[k] !== floor[i] || c[k + 1] !== ore[i] || c[k + 2] !== health[i]) {
+          c[k] = floor[i]!;
+          c[k + 1] = ore[i]!;
+          c[k + 2] = health[i]!;
+          changedC = true;
+        }
+      }
+      if (changedA) this.noteRow(0, z);
+      if (changedB) this.noteRow(1, z);
+      if (changedC) this.noteRow(2, z);
+    }
+  }
+
+  private noteRow(texture: number, z: number): void {
+    if (this.firstChanged[texture]! > z) this.firstChanged[texture] = z;
+    this.lastChanged[texture] = z;
+  }
+
+  /** Sends the rows that changed. */
+  private send({ textures }: Resources): void {
+    const { gl, wide, fresh } = this;
+    for (let k = 0; k < TEXTURES; k++) {
+      const start = fresh ? 0 : this.firstChanged[k]!;
+      const count = fresh ? NZ : this.lastChanged[k]! + 1 - start;
+      if (count <= 0) continue;
+      gl.activeTexture(gl.TEXTURE0 + k);
+      gl.bindTexture(gl.TEXTURE_2D, textures[k]!);
+      gl.texSubImage2D(
+        gl.TEXTURE_2D, 0, 0, start, wide, count, gl.RGBA, gl.FLOAT, this.texels[k]!,
+        start * wide * 4,
+      );
+    }
+    this.fresh = false;
+  }
+
+  /** Writes the spray for WebGL. Water turns to the colour of the glow. */
+  private readSpray(spray: Spray, glow: number): void {
+    const { sprayNumbers: out } = this;
+    const { cubes, kinds, count } = spray;
+    for (let k = 0; k < count; k++) {
+      const from = k * CUBE;
+      const at = k * CUBE_NUMBERS;
+      const kind = kinds[k]!;
+      const glows = kind === WATER && glow > 0.1;
+      const colour = SPRAY_COLOURS[kind]!;
+      out[at] = cubes[from]!;
+      out[at + 1] = cubes[from + 1]!;
+      out[at + 2] = -cubes[from + 2]!;
+      out[at + 3] = cubes[from + 6]!;
+      out[at + 4] = glows ? 0.9 - 0.4 * glow : colour[0];
+      out[at + 5] = glows ? 0.98 : colour[1];
+      out[at + 6] = glows ? 0.95 - 0.1 * glow : colour[2];
+    }
+  }
+
+  /** Draws the state as it is now. It never changes it. With `still`, light on water stands still. */
+  draw(state: GameState, camera: Camera, effects: Effects, spray: Spray, still: boolean): void {
+    const { gl, canvas, resources, wide } = this;
+    if (!resources || gl.isContextLost()) return;
+    const { columnUniforms: column, cubeUniforms: cube } = resources;
+    const { moon } = state;
+    const first = Math.floor(camera.from);
+    this.read(state.world, first);
+    this.send(resources);
+
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.colorMask(true, true, true, true);
+    gl.depthMask(true);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.CULL_FACE);
+    gl.depthFunc(gl.LEQUAL);
+    gl.disable(gl.BLEND);
+
+    gl.useProgram(resources.columns);
+    gl.bindVertexArray(resources.columnBox);
+    gl.uniformMatrix4fv(column.view, false, camera.matrix);
+    gl.uniform3f(column.moon, moon.x, MOON_Y, -moon.z);
+    gl.uniform1f(column.time, still ? 0 : (state.tick / TICKS_PER_SECOND) % 1000);
+    gl.uniform1f(column.glow, effects.glow);
+    gl.uniform1f(column.flash, effects.flash);
+    gl.uniform1f(column.offset, state.offset);
+    gl.uniform1i(column.wide, wide);
+    gl.uniform1i(column.rows, NZ);
+    gl.uniform1i(column.first, first);
+    gl.uniform2f(
+      column.cut,
+      Math.max(0, camera.from),
+      Math.min(NX, camera.from + this.content.columns),
+    );
+    gl.uniform1i(column.A, 0);
+    gl.uniform1i(column.B, 1);
+    gl.uniform1i(column.C, 2);
+    this.drawColumns(column.pass, 0);
+    this.drawColumns(column.pass, 1);
+
+    gl.useProgram(resources.cubes);
+    gl.uniformMatrix4fv(cube.view, false, camera.matrix);
+    gl.bindVertexArray(resources.moonBoxes);
+    gl.uniform3f(cube.at, moon.x, MOON_Y, -moon.z);
+    const moonSize = this.moonNumbers.length / CUBE_NUMBERS;
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, BOX_VERTICES, moonSize);
+    if (spray.count > 0) {
+      this.readSpray(spray, effects.glow);
+      gl.bindVertexArray(resources.sprayBoxes);
+      gl.uniform3f(cube.at, 0, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, resources.sprayBuffer);
+      const numbers = spray.count * CUBE_NUMBERS;
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.sprayNumbers, 0, numbers);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, BOX_VERTICES, spray.count);
+    }
+
+    // Water: depth first, then only the nearest surface is blended over the sea bed.
+    gl.useProgram(resources.columns);
+    gl.bindVertexArray(resources.columnBox);
+    gl.colorMask(false, false, false, false);
+    this.drawColumns(column.pass, 2);
+    gl.colorMask(true, true, true, true);
+    gl.depthFunc(gl.EQUAL);
+    gl.enable(gl.BLEND);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    this.drawColumns(column.pass, 2);
+  }
+
+  private drawColumns(at: WebGLUniformLocation | null, pass: number): void {
+    const { gl } = this;
+    gl.uniform1i(at, pass);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, BOX_VERTICES, this.wide * NZ);
+  }
+}

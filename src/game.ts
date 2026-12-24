@@ -1,0 +1,133 @@
+import { Clock } from './clock';
+import { content, screen, view } from './content';
+import { Camera } from './render/camera';
+import { Effects } from './render/effects';
+import { Renderer } from './render/renderer';
+import { Spray } from './render/spray';
+import type { MoonInput } from './sim/moon';
+import { Sim, type Command } from './sim/sim';
+import { createState, type GameState } from './sim/state';
+import type { StartOptions } from './start';
+import { Controls } from './ui/controls';
+import { Hud } from './ui/hud';
+
+const NO_COMMANDS: readonly Command[] = [];
+
+/** Ties the simulation, the picture, the player's hands and the clock together. */
+export class Game {
+  readonly state: GameState;
+  readonly camera: Camera;
+  private readonly sim: Sim;
+  private readonly canvas: HTMLCanvasElement;
+  private readonly renderer: Renderer | null;
+  private readonly effects = new Effects(view.effects);
+  private readonly spray: Spray;
+  private readonly controls: Controls;
+  private readonly hud: Hud;
+  private readonly clock = new Clock(screen.loop);
+  private readonly calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  private frame: number | null = null;
+  private paused: boolean;
+  private shaken = false;
+
+  constructor(app: HTMLElement, { seed, resonance, paused }: StartOptions) {
+    this.paused = paused;
+    this.state = createState(content, seed);
+    this.state.resonance.level = resonance;
+    this.sim = new Sim(content, this.state);
+    this.camera = new Camera(view.camera, content.moon.range);
+    this.spray = new Spray(view.spray, content.sand.value, this.state);
+
+    const canvas = document.createElement('canvas');
+    this.canvas = canvas;
+    canvas.tabIndex = 0;
+    canvas.setAttribute('role', 'application');
+    canvas.setAttribute('aria-label', screen.text.bay);
+    app.append(canvas);
+    this.hud = new Hud(app, screen);
+    this.controls = new Controls(
+      canvas,
+      (fromX, fromY, toX, toY, out) => this.camera.drag(fromX, fromY, toX, toY, out),
+      screen.controls,
+    );
+    this.renderer = Renderer.create(canvas, view.camera, view.spray.max);
+    if (!this.renderer) {
+      this.hud.say(screen.text.noWebGL);
+      return;
+    }
+    this.hud.count(this.state);
+    this.resize();
+
+    window.addEventListener('resize', () => this.resize());
+    canvas.addEventListener('webglcontextlost', (event) => {
+      // Without this the browser would never give the context back.
+      event.preventDefault();
+      this.renderer?.stop();
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.renderer?.start();
+      this.draw();
+    });
+    document.addEventListener('visibilitychange', () => {
+      this.controls.release();
+      this.run();
+    });
+    this.run();
+  }
+
+  /** Stops the clock until it is called with false. */
+  pause(paused: boolean): void {
+    this.paused = paused;
+    this.run();
+  }
+
+  /** Starts or stops the loop. In a hidden tab nothing runs at all. */
+  private run(): void {
+    const running = !this.paused && !document.hidden;
+    if (running === (this.frame !== null)) return;
+    if (this.frame !== null) cancelAnimationFrame(this.frame);
+    this.clock.reset();
+    this.frame = running ? requestAnimationFrame(this.onFrame) : null;
+  }
+
+  private readonly onFrame = (now: number): void => {
+    this.frame = requestAnimationFrame(this.onFrame);
+    const steps = this.clock.steps(now);
+    for (let k = 0; k < steps; k++) this.step(this.controls.take());
+    if (steps > 0) this.draw();
+  };
+
+  /** One step of 1/60 s. */
+  step(input: MoonInput): void {
+    const { state, camera } = this;
+    const events = this.sim.step(input, NO_COMMANDS);
+    camera.follow(state.moon.x);
+    const from = camera.from;
+    const to = from + view.camera.columns;
+    this.effects.step(state, events, from, to);
+    this.spray.step(state, from, to);
+    this.hud.step(events);
+    if (state.tick % screen.hud.everyTicks === 0) this.hud.count(state);
+  }
+
+  draw(): void {
+    const { effects, state } = this;
+    const still = this.calm.matches;
+    this.renderer?.draw(state, this.camera, effects, this.spray, still);
+    this.hud.draw(state, still ? 0 : effects.flash * view.effects.flash.grow);
+    this.shake(still ? 0 : effects.shake);
+  }
+
+  private shake(size: number): void {
+    const shaken = size > view.effects.shake.least;
+    if (!shaken && !this.shaken) return;
+    this.shaken = shaken;
+    const by = (): string => `${((Math.random() - 0.5) * size * 2).toFixed(1)}px`;
+    this.canvas.style.transform = shaken ? `translate(${by()}, ${by()})` : '';
+  }
+
+  private resize(): void {
+    this.renderer?.resize(this.camera);
+    this.draw();
+  }
+}

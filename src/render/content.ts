@@ -1,0 +1,101 @@
+import type { Draw } from '../sim/content';
+
+/** How the block is framed in a window of a certain shape. */
+export interface Framing {
+  /** The place in the middle of the picture. `row` counts from the deep. */
+  readonly lookAt: { readonly y: number; readonly row: number };
+  /** How far the corners of the block may reach, 1 being the edge of the window. */
+  readonly across: number;
+  readonly upright: number;
+}
+
+export interface CameraContent {
+  /** Columns of the coast shown at a time. The block is cut off there. */
+  readonly columns: number;
+  /** Middle share of those columns in which the moon can move before the camera follows it. */
+  readonly still: number;
+  /** The picture is never drawn with more pixels per CSS pixel than this. */
+  readonly maxPixelRatio: number;
+  /** Half the angle the window covers from top to bottom, in radians. */
+  readonly halfAngle: number;
+  /** What is drawn, in front of and behind the place looked at. */
+  readonly nearer: number;
+  readonly farther: number;
+  /** Where to search for the distance from which everything fits. */
+  readonly distance: { readonly min: number; readonly max: number; readonly halvings: number };
+  /** The Corner view, in degrees. */
+  readonly corner: { readonly yaw: number; readonly pitch: number };
+  /** Windows with less width than this share of their height are framed as `tall`. */
+  readonly tallBelow: number;
+  readonly wide: Framing;
+  readonly tall: Framing;
+  /** The parts of the block that must fit, as heights and one row, and the room the moon needs. */
+  readonly show: {
+    readonly bottom: number;
+    readonly cliffTop: number;
+    readonly cliffBack: number;
+    readonly moonRadius: number;
+  };
+}
+
+export interface EffectsContent {
+  /** The sea glows fully from `fullAt` steps in the streak. */
+  readonly glow: { readonly fullAt: number; readonly ease: number };
+  /** Each crest that counts flashes the glow, and makes the multiplier `grow` for a moment. */
+  readonly flash: { readonly keep: number; readonly grow: number };
+  /** A slab of more than `minColumns` shakes the picture, by `base` to `base + size` pixels. */
+  readonly shake: {
+    readonly minColumns: number;
+    readonly fullAt: number;
+    readonly base: number;
+    readonly size: number;
+    readonly keep: number;
+    /** Less than this is not shown. */
+    readonly least: number;
+  };
+}
+
+/** Small cubes that are only drawn: spray, bits of rock and falling sand. Speeds are per second. */
+export interface SprayContent {
+  readonly max: number;
+  readonly size: Draw;
+  readonly gravity: { readonly water: number; readonly sand: number };
+  readonly lowest: number;
+  /** Where high, fast water stands against the cliff. */
+  readonly breaker: {
+    readonly minDepth: number;
+    readonly minEnergy: number;
+    readonly minRise: number;
+    readonly chance: number;
+    readonly drops: number;
+    readonly sideways: number;
+    readonly up: Draw & { readonly perRise: number; readonly maxRise: number };
+    readonly out: Draw;
+  };
+  /** From each column of a slab that lands. The first drop is rock, the others water. */
+  readonly slab: {
+    readonly drops: number;
+    readonly above: number;
+    readonly spread: number;
+    readonly sideways: number;
+    readonly up: Draw;
+    readonly out: Draw;
+  };
+  /** Sand that has reached the deep, falling out of the front of the block. */
+  readonly grain: {
+    readonly perSand: number;
+    readonly y: Draw;
+    readonly z: number;
+    readonly up: number;
+    readonly out: number;
+    /** Sand with more gold than this shows golden grains. */
+    readonly goldFrom: number;
+    readonly goldChance: number;
+  };
+}
+
+export interface ViewContent {
+  readonly camera: CameraContent;
+  readonly effects: EffectsContent;
+  readonly spray: SprayContent;
+}

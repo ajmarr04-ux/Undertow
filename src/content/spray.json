@@ -1,0 +1,33 @@
+{
+  "max": 900,
+  "size": { "min": 0.35, "span": 0.5 },
+  "gravity": { "water": 75, "sand": 9 },
+  "lowest": -8,
+  "breaker": {
+    "minDepth": 0.6,
+    "minEnergy": 13,
+    "minRise": 4,
+    "chance": 0.035,
+    "drops": 4,
+    "sideways": 16,
+    "up": { "min": 12, "span": 8, "perRise": 2.6, "maxRise": 8 },
+    "out": { "min": 4, "span": 12 }
+  },
+  "slab": {
+    "drops": 3,
+    "above": 1,
+    "spread": 2,
+    "sideways": 26,
+    "up": { "min": 14, "span": 30 },
+    "out": { "min": 6, "span": 20 }
+  },
+  "grain": {
+    "perSand": 0.5,
+    "y": { "min": 4, "span": 3 },
+    "z": -0.4,
+    "up": 1,
+    "out": 2,
+    "goldFrom": 0.04,
+    "goldChance": 0.4
+  }
+}

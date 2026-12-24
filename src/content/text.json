@@ -1,0 +1,12 @@
+{
+  "bay": "Undertow. Drag to move the moon over the bay, or use the arrow keys.",
+  "sand": "sand",
+  "gold": "gold",
+  "carved": "carved",
+  "multiplier": "Resonance multiplier",
+  "hints": {
+    "drag": "Drag the moon over the bay. The sea follows it.",
+    "back": "Now drag it back. The undertow carries the sand to the deep."
+  },
+  "noWebGL": "This browser can’t draw the bay. It needs WebGL 2."
+}

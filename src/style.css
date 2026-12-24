@@ -1,10 +1,121 @@
-html,
-body {
-  margin: 0;
-  height: 100%;
-  background: #000;
+@font-face {
+  font-family: 'Pixelify Sans';
+  src: url('./ui/fonts/pixelify-sans.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
 }
 
-#app {
+:root {
+  color-scheme: dark;
+  --ink: #fff4dc;
+  --moon: #ffe9b0;
+  --glow: #9ff5e2;
+  --top: max(12px, env(safe-area-inset-top));
+  --left: max(16px, env(safe-area-inset-left));
+  --right: max(16px, env(safe-area-inset-right));
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
   height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The sky. The canvas is clear where there is no bay. */
+body {
+  background: linear-gradient(#181b42, #463a70 34%, #9e6080 66%, #e09a86);
+  color: var(--ink);
+  font: 18px/1.35 'Pixelify Sans', ui-monospace, monospace;
+}
+
+canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  outline: none;
+}
+
+canvas:active {
+  cursor: grabbing;
+}
+
+canvas:focus-visible {
+  outline: 3px solid var(--moon);
+  outline-offset: -3px;
+}
+
+header {
+  position: fixed;
+  inset: 0 0 auto;
+  display: flex;
+  gap: 20px;
+  padding: var(--top) var(--right) 0 var(--left);
+  pointer-events: none;
+  text-shadow: 0 2px 0 #0008;
+}
+
+header div {
+  font-size: 16px;
+  line-height: 1.1;
+}
+
+header b {
+  display: block;
+  font-size: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+#distance {
+  margin-left: auto;
+  text-align: right;
+}
+
+#multiplier {
+  position: fixed;
+  inset: calc(var(--top) + 46px) 0 auto;
+  color: var(--glow);
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1;
+  pointer-events: none;
+  text-align: center;
+  text-shadow: 0 2px 0 #0008;
+}
+
+#hint {
+  position: fixed;
+  inset: auto 16px calc(84px + env(safe-area-inset-bottom));
+  max-width: 22em;
+  margin: 0 auto;
+  pointer-events: none;
+  text-align: center;
+  text-wrap: balance;
+  text-shadow:
+    0 2px 0 #000c,
+    0 0 10px #0008;
+  transition: opacity 0.6s;
+}
+
+#hint.gone {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
 }

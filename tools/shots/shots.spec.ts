@@ -1,22 +1,100 @@
-import { expect, test } from '@playwright/test';
+import { mkdir, readFile } from 'node:fs/promises';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 import { serveBuild } from '../../tests/subfolder';
+import { playGame, playPrototype, type Play } from './play';
 
-// Spec 12 sizes. Views and seas are added here as they are built.
+// Pictures of the game and of the prototype at the same moments, and the two side by side in
+// shots/compare. Views and seas are added here as they are built.
+
+const root = new URL('../../', import.meta.url);
+const prototype = pathToFileURL(fileURLToPath(new URL('prototype/undertow3d.html', root))).href;
+
+// Spec 12 sizes.
 const sizes = [
   { width: 390, height: 760 },
   { width: 1280, height: 800 },
 ];
 
-for (const viewport of sizes) {
-  test(`picture at ${viewport.width}x${viewport.height}`, async ({ page }) => {
-    const server = await serveBuild();
-    try {
-      await page.setViewportSize(viewport);
-      await page.goto(server.url);
-      await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true');
-      await page.screenshot({ path: `shots/start-${viewport.width}x${viewport.height}.png` });
-    } finally {
-      server.close();
-    }
+/** A swell on its way to the coast, and one on its way back to the deep. */
+const moments: Readonly<Record<string, Play>> = {
+  start: { swings: 0, into: 0 },
+  swell: { swings: 30, into: 0.5 },
+  undertow: { swings: 31, into: 0.5 },
+};
+
+/** A line of help fades for 0.6 s after it is done, which is longer where drawing is slow. */
+async function takePicture(page: Page): Promise<Buffer> {
+  await page.waitForTimeout(3000);
+  return page.screenshot();
+}
+
+async function takeGame(page: Page, url: string, play: Play): Promise<Buffer> {
+  await page.goto(`${url}?debug=paused&seed=0${play.swings > 0 ? '&resonance=2' : ''}`);
+  await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true');
+  await page.evaluate(() => document.fonts.ready);
+  await playGame(page, play);
+  return takePicture(page);
+}
+
+async function takePrototype(page: Page, play: Play): Promise<Buffer> {
+  // The same letters, without asking Google for them.
+  const font = await readFile(new URL('src/ui/fonts/pixelify-sans.woff2', root), 'base64');
+  await page.route('https://fonts.googleapis.com/**', (route) =>
+    route.fulfill({
+      contentType: 'text/css',
+      body:
+        "@font-face{font-family:'Pixelify Sans';font-weight:400 700;" +
+        `src:url(data:font/woff2;base64,${font}) format('woff2')}`,
+    }),
+  );
+  await page.addInitScript(() => {
+    (window as unknown as { UNDERTOW_TEST: boolean }).UNDERTOW_TEST = true;
+    let seed = 1;
+    Math.random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
   });
+  await page.goto(prototype);
+  await page.evaluate(() => document.fonts.ready);
+  await playPrototype(page, play);
+  return takePicture(page);
+}
+
+/** The prototype on the left, the game on the right. */
+async function sideBySide(browser: Browser, left: Buffer, right: Buffer, path: string) {
+  const page = await browser.newPage();
+  const image = (picture: Buffer, name: string) =>
+    `<figure><figcaption>${name}</figcaption>` +
+    `<img src="data:image/png;base64,${picture.toString('base64')}"></figure>`;
+  await page.setContent(
+    '<style>body{margin:0;display:inline-flex;gap:8px;background:#000;color:#fff;' +
+      'font:16px sans-serif}figure{margin:0}figcaption{padding:4px 8px}img{display:block}</style>' +
+      image(left, 'Prototype') +
+      image(right, 'Game'),
+  );
+  await page.locator('body').screenshot({ path });
+  await page.close();
+}
+
+test.describe.configure({ timeout: 5 * 60_000 });
+
+for (const viewport of sizes) {
+  for (const [moment, play] of Object.entries(moments)) {
+    const name = `${moment}-${viewport.width}x${viewport.height}.png`;
+    test(name, async ({ browser }) => {
+      const server = await serveBuild();
+      try {
+        await mkdir(new URL('shots/compare/', root), { recursive: true });
+        const ours = await browser.newPage({ viewport });
+        const theirs = await browser.newPage({ viewport });
+        const [game, reference] = await Promise.all([
+          takeGame(ours, server.url, play),
+          takePrototype(theirs, play),
+        ]);
+        await sideBySide(browser, reference, game, `shots/compare/${name}`);
+        await ours.screenshot({ path: `shots/${name}` });
+      } finally {
+        server.close();
+      }
+    });
+  }
 }
