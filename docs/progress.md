@@ -9,3 +9,4 @@
 | 1.5 | 100 unit, 1 e2e passed | bd13eb7 | Best tempo 4.5 times 0.6 and 3.6 times 1.5, mean of 8 coasts with a smooth swing between rows 10 and 50. Wider swings fall below 3 times 1.5, in the prototype too. T climbs to its limit when the moon stays in one deep cove |
 | 1.6 | 114 unit, 1 e2e passed | aa15386 | Step 2.2 ms average, 4.2 ms at the 99th percentile here; GitHub's machine not measured. Sand is the same with sleep in constant play. With rests, single coasts move up to 2.8% and the total 0.5%. Sleep saves nothing in a busy bay |
 | 1.7 | 140 unit, 8 e2e passed | 2bcbe60 | Camera is 45 and 40 degrees as in spec 3.2, not the prototype's angles. Speed and heat on a real phone not measured. Starts at Resonance 0 with no shop; ?resonance=1 to compare |
+| 1.8 | Played by the owner | 85551b6 | Asked for the whole coast in view, now done. Module 1 closed by the owner. No phone model, stutter or heat was reported |

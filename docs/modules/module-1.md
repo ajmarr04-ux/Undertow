@@ -101,5 +101,5 @@ Play for 10 minutes on your phone beside the prototype.
 
 **Look for**
 
-- [ ] It feels at least as good as the prototype
-- [ ] Note any stutter or heat, with your phone model
+- [x] It feels at least as good as the prototype
+- [x] Note any stutter or heat, with your phone model
