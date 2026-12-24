@@ -9,5 +9,25 @@
     "back": "Now drag it back. The undertow carries the sand to the deep."
   },
   "views": { "left": "Turn the view left", "right": "Turn the view right" },
-  "noWebGL": "This browser can’t draw the bay. It needs WebGL 2."
+  "noWebGL": "This browser can’t draw the bay. It needs WebGL 2.",
+  "save": {
+    "button": "Save",
+    "kept": "Your game is saved in this browser.",
+    "notKept": "This browser is not keeping your game. Copy a code.",
+    "newer": "A newer version saved here. Reload. Nothing is saved now.",
+    "broken": "Something is wrong. Your game is not being saved.",
+    "noCode": "No code can be made right now.",
+    "copy": "Copy a save code",
+    "code": "Your save code",
+    "copied": "Copied.",
+    "copyByHand": "Select the code and copy it.",
+    "paste": "Paste a code",
+    "use": "Use code",
+    "again": "This replaces your coast here. Press again.",
+    "used": "Your coast is back.",
+    "wrong": "That code is cut short or has a typo.",
+    "wrongNewer": "That code is from a newer version. Reload first.",
+    "close": "Close",
+    "suggest": "Keep your coast: add to Home Screen, or copy a code."
+  }
 }

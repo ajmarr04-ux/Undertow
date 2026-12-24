@@ -15,6 +15,7 @@ import loop from './loop.json';
 import moon from './moon.json';
 import resonance from './resonance.json';
 import sand from './sand.json';
+import saving from './save.json';
 import seaList from './seas.json';
 import sleep from './sleep.json';
 import spray from './spray.json';
@@ -45,4 +46,4 @@ export const content: Content = seas[0]!;
 export const view: ViewContent = { camera, effects, spray, boulder: boulders.colour, seas: list };
 
 /** Numbers and words of the page around the game. */
-export const screen: ScreenContent = { loop, start, controls, hud, text };
+export const screen: ScreenContent = { loop, start, controls, hud, saving, text };

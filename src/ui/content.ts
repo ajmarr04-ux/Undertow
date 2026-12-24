@@ -1,3 +1,5 @@
+import type { SaveContent } from '../save/content';
+
 export interface ScreenContent {
   readonly loop: {
     /** Most seconds of play made up for in one frame. */
@@ -5,8 +7,9 @@ export interface ScreenContent {
     /** A step may start this many seconds early, because frames never come exactly on time. */
     readonly slack: number;
   };
+  readonly saving: SaveContent;
   readonly start: {
-    /** The coast of a new game, until there are saves. */
+    /** The coast of a new game. */
     readonly seed: number;
     /** Most levels that `?resonance=` gives. */
     readonly maxResonance: number;
@@ -44,5 +47,27 @@ export interface ScreenContent {
     /** Names of the two arrows, for screen readers. */
     readonly views: { readonly left: string; readonly right: string };
     readonly noWebGL: string;
+    /** The save button and its panel. Never more than 12 words in a line. */
+    readonly save: {
+      readonly button: string;
+      readonly kept: string;
+      readonly notKept: string;
+      readonly newer: string;
+      /** The progress makes no sense, so nothing is written over the last good save. */
+      readonly broken: string;
+      readonly noCode: string;
+      readonly copy: string;
+      readonly code: string;
+      readonly copied: string;
+      readonly copyByHand: string;
+      readonly paste: string;
+      readonly use: string;
+      readonly again: string;
+      readonly used: string;
+      readonly wrong: string;
+      readonly wrongNewer: string;
+      readonly close: string;
+      readonly suggest: string;
+    };
   };
 }

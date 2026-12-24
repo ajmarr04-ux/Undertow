@@ -137,6 +137,95 @@ header b {
   outline: 3px solid var(--moon);
 }
 
+/* The system buttons, at the bottom. The first of them saves. */
+#save {
+  position: fixed;
+  right: max(8px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+#save,
+#save-panel button {
+  min-width: 48px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  background: #181b42;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* At the top, so that a keyboard on screen does not cover it. */
+#save-panel {
+  position: fixed;
+  top: calc(var(--top) + 56px);
+  right: max(8px, env(safe-area-inset-right));
+  left: max(8px, env(safe-area-inset-left));
+  max-width: 24em;
+  /* On a short screen it scrolls, by itself and not the page. */
+  max-height: calc(100% - var(--top) - 56px - max(8px, env(safe-area-inset-bottom)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  margin: 0 auto;
+  padding: 10px;
+  background: #181b42;
+  text-align: center;
+}
+
+#save-panel[hidden],
+#save-panel [hidden] {
+  display: none;
+}
+
+#save-panel p {
+  margin: 0 0 8px;
+}
+
+#save-panel > button,
+#save-panel div button {
+  background: #463a70;
+}
+
+#save-panel div {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+#save-panel textarea {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  border: 2px solid var(--ink);
+  padding: 4px 6px;
+  background: #0f1130;
+  color: var(--ink);
+  font: 16px/1.3 ui-monospace, monospace;
+  resize: none;
+  touch-action: auto;
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+}
+
+/* A code has no spaces to break at. */
+#save-code {
+  word-break: break-all;
+}
+
+#save-message {
+  display: block;
+  margin-top: 8px;
+}
+
+#save:focus-visible,
+#save-panel button:focus-visible,
+#save-panel textarea:focus-visible {
+  outline: 3px solid var(--moon);
+}
+
 #hint {
   position: fixed;
   inset: auto 16px calc(84px + env(safe-area-inset-bottom));

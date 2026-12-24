@@ -1,4 +1,6 @@
-// The chosen camera view. Session 2.4 moves this into the save of the game.
+// The camera view under its own key, as it was kept before there were saves. A player's view is now in
+// the save, and this is read once, as version 0 of it. A tester's game has no save and keeps its view
+// here.
 
 const KEY = 'undertow.view';
 

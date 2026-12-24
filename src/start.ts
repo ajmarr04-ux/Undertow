@@ -29,3 +29,12 @@ export function readStartOptions(search: string): StartOptions {
     paused: params.get('debug') === 'paused',
   };
 }
+
+/**
+ * Whether this visit plays the player's own game. What a tester asks for starts its own game, which
+ * never reads or writes the save, unless `?save` asks for that too.
+ */
+export function usesSave(search: string): boolean {
+  const params = new URLSearchParams(search);
+  return params.has('save') || !['seed', 'resonance', 'metres', 'debug'].some((k) => params.has(k));
+}

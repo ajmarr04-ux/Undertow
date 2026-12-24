@@ -1,0 +1,147 @@
+import type { Content } from '../sim/content';
+import type { GameState } from '../sim/state';
+import { crcOfText } from './bytes';
+import { decodeCoast, encodeSoundCoast, type Coast, type CoastData } from './coast';
+import type { SaveContent } from './content';
+import { isObject, newProgress, readProgress, type Progress } from './progress';
+
+// A save is JSON, so that one that was cut off cannot be read at all:
+//   { app, version, view, progress, check, coast: { check, data } }
+// Progress and coast are checked apart, so that a damaged coast leaves the progress whole. Every
+// version to come keeps `app` and `version`, so that an older game knows to leave it alone.
+
+export const VERSION = 1;
+const APP = 'undertow';
+
+/** Enough to read and check a save. */
+export interface SaveContext {
+  readonly seas: readonly Content[];
+  readonly limits: SaveContent;
+  /** The coast that games began with before there were saves. */
+  readonly firstSeed: number;
+}
+
+export interface Save {
+  readonly progress: Progress;
+  /** Name of the chosen camera view. */
+  readonly view: string | null;
+  /** Null when the coast is damaged, or was never saved. */
+  readonly coast: Coast | null;
+}
+
+type Envelope = Record<string, unknown> & { readonly version: number };
+
+/**
+ * One step from each old version to the next. `MIGRATIONS[0]` takes version 0, the time before
+ * saves, when only the camera view was kept, under `undertow.view`.
+ */
+const MIGRATIONS: readonly ((old: Envelope, context: SaveContext) => Envelope)[] = [
+  ({ view }, { firstSeed }) => {
+    const progress = newProgress(firstSeed);
+    return { app: APP, version: 1, view, progress, check: crcOfText(JSON.stringify(progress)) };
+  },
+];
+
+export function migrate(old: Envelope, context: SaveContext): Envelope {
+  let save = old;
+  while (save.version < VERSION) save = MIGRATIONS[save.version]!(save, context);
+  return save;
+}
+
+export type Read =
+  | { readonly kind: 'ok'; readonly save: Save }
+  /** Written by a newer game. It must be left as it is. */
+  | { readonly kind: 'newer' }
+  | { readonly kind: 'damaged' };
+
+const DAMAGED: Read = { kind: 'damaged' };
+
+/** The progress of a save, or null when it does not check or makes no sense. */
+function checkedProgress({ progress, check }: Envelope, context: SaveContext): Progress | null {
+  if (!isObject(progress) || crcOfText(JSON.stringify(progress)) !== check) return null;
+  return readProgress(progress, context.seas, context.limits);
+}
+
+/** Whether progress can be read again once it is written. */
+export function isReadable(progress: Progress, { seas, limits }: SaveContext): boolean {
+  return readProgress(JSON.parse(JSON.stringify(progress)), seas, limits) !== null;
+}
+
+/**
+ * A look at a save that is about to be written, without reading its coast: `whole` if it has one,
+ * `bare` if it has none, and null if its progress could not be read again.
+ */
+export function checkSave(text: string, context: SaveContext): 'whole' | 'bare' | null {
+  try {
+    const value: unknown = JSON.parse(text);
+    if (!isObject(value) || value.app !== APP || value.version !== VERSION) return null;
+    if (!checkedProgress(value as Envelope, context)) return null;
+    return isObject(value.coast) ? 'whole' : 'bare';
+  } catch {
+    return null;
+  }
+}
+
+/** Reads the save in `envelope`, which may be of an old version. */
+function readEnvelope(envelope: Envelope, context: SaveContext): Read {
+  const migrated = migrate(envelope, context);
+  const progress = checkedProgress(migrated, context);
+  if (!progress) return DAMAGED;
+  const { view, coast } = migrated;
+  return {
+    kind: 'ok',
+    save: {
+      progress,
+      view: typeof view === 'string' ? view : null,
+      coast: readCoast(coast, context.seas[progress.sea]!),
+    },
+  };
+}
+
+/** Null for a damaged coast, whatever is wrong with it, so that it never costs the progress. */
+function readCoast(coast: unknown, content: Content): Coast | null {
+  if (!isObject(coast) || typeof coast.data !== 'string' || typeof coast.check !== 'number') {
+    return null;
+  }
+  try {
+    return decodeCoast(coast as unknown as CoastData, content);
+  } catch {
+    return null;
+  }
+}
+
+/** Reads a save from storage. It never throws. */
+export function readSave(text: string, context: SaveContext): Read {
+  try {
+    const value: unknown = JSON.parse(text);
+    if (!isObject(value) || value.app !== APP) return DAMAGED;
+    const { version } = value;
+    if (!Number.isInteger(version) || (version as number) < 1) return DAMAGED;
+    if ((version as number) > VERSION) return { kind: 'newer' };
+    return readEnvelope(value as Envelope, context);
+  } catch {
+    return DAMAGED;
+  }
+}
+
+/** The game before saves, from what it kept. */
+export function readOldGame(view: string, context: SaveContext): Read {
+  return readEnvelope({ version: 0, view }, context);
+}
+
+/** A coast that could not be read again is left out, so that it is never taken for a good one. */
+export function writeSave(
+  state: GameState,
+  progress: Progress,
+  view: string,
+  { seas }: SaveContext,
+): string {
+  return JSON.stringify({
+    app: APP,
+    version: VERSION,
+    view,
+    progress,
+    check: crcOfText(JSON.stringify(progress)),
+    coast: encodeSoundCoast(state, seas[progress.sea] ?? seas[0]!),
+  });
+}

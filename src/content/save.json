@@ -1,0 +1,9 @@
+{
+  "everySeconds": 10,
+  "suggestAfterMinutes": 20,
+  "suggestSeconds": 20,
+  "longestCode": 2000,
+  "mostUpgrades": 48,
+  "longestUpgradeId": 24,
+  "mostKeepsakes": 36
+}

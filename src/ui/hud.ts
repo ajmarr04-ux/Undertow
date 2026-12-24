@@ -47,6 +47,8 @@ export class Hud {
   /** How much the multiplier was grown by when it was last drawn. */
   private grown = 0;
   private slabFell = false;
+  /** Steps for which a line that was said stays, in place of the hints. */
+  private held = 0;
 
   constructor(parent: HTMLElement, content: ScreenContent) {
     this.content = content;
@@ -68,8 +70,22 @@ export class Hud {
     this.hint.classList.remove('gone');
   }
 
+  /** Says one thing and keeps it there for so many steps of the game. */
+  hold(line: string, steps: number): void {
+    this.held = steps;
+    this.say(line);
+  }
+
+  /** For another game in the same page. `played` is whether it is past the first hints. */
+  reset(played: boolean): void {
+    this.slabFell = played;
+    this.held = 0;
+    this.hint.classList.add('gone');
+  }
+
   /** Follows one step of the game. */
   step(events: readonly SimEvent[]): void {
+    if (this.held > 0) this.held--;
     for (const event of events) {
       if (event.type !== 'slab') continue;
       if (event.columns > this.content.hud.backHint.minColumns) this.slabFell = true;
@@ -100,6 +116,7 @@ export class Hud {
     this.sand.set(sand);
     this.gold.set(gold);
     this.distance.set(metresCarved(state), ' m');
+    if (this.held > 0) return;
     if (!this.slabFell) this.showHint(text.hints.drag);
     else if (sand < hud.backHint.untilSand) this.showHint(text.hints.back);
     else this.hint.classList.add('gone');

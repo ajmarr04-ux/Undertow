@@ -1,6 +1,6 @@
 import './style.css';
 import { Game } from './game';
-import { readStartOptions } from './start';
+import { readStartOptions, usesSave } from './start';
 
 declare global {
   interface Window {
@@ -12,7 +12,7 @@ declare global {
 const app = document.querySelector<HTMLElement>('#app');
 if (app) {
   const options = readStartOptions(window.location.search);
-  const game = new Game(app, options);
+  const game = new Game(app, { ...options, saves: usesSave(window.location.search) });
   if (options.debug) window.undertow = game;
   app.dataset.ready = 'true';
 }

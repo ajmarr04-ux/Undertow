@@ -1,0 +1,121 @@
+import { averageFace } from '../sim/coast';
+import { Z0 } from '../sim/constants';
+import type { Content } from '../sim/content';
+import { buildWorld, type GameState } from '../sim/state';
+import { applyCoast, type Coast } from './coast';
+import type { SaveContent } from './content';
+
+/** The upgrade that the state keeps as the level of resonance. */
+export const RESONANCE = 'res.level';
+
+/** What a player has earned and bought. None of it is ever lost to a damaged coast. */
+export interface Progress {
+  /** Seed, sea and distance are all that is needed to build the coast again. */
+  readonly seed: number;
+  /** Counted from 0. */
+  readonly sea: number;
+  /** Rows the coast has been carved: how far it has slid, and how far the face is behind. */
+  readonly distance: number;
+  /** The deepest rock layer the face has reached. */
+  readonly layer: number;
+  readonly sand: number;
+  readonly gold: number;
+  readonly pearls: number;
+  readonly phases: number;
+  /** Level of each upgrade that has been bought, by its ID. */
+  readonly upgrades: Readonly<Record<string, number>>;
+  /** Numbers of the keepsakes found. */
+  readonly keepsakes: readonly number[];
+  /** Steps of the game played, over all visits and coasts. */
+  readonly played: number;
+  /** Whether the game has already said how to keep the coast. */
+  readonly suggested: boolean;
+}
+
+export const newProgress = (seed: number): Progress => ({
+  seed,
+  sea: 0,
+  distance: 0,
+  layer: 0,
+  sand: 0,
+  gold: 0,
+  pearls: 0,
+  phases: 0,
+  upgrades: {},
+  keepsakes: [],
+  played: 0,
+  suggested: false,
+});
+
+const isAmount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+const isCount = (v: unknown, most = Number.MAX_SAFE_INTEGER): v is number =>
+  Number.isSafeInteger(v) && (v as number) >= 0 && (v as number) <= most;
+/** A distance farther than any game reaches, but near enough to build. */
+const FARTHEST = 1e7;
+const ID = /^[a-z][a-z0-9]*(\.[a-z0-9]+)*$/;
+
+export const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** `value` as progress, or null when any part of it is missing or makes no sense. */
+export function readProgress(
+  value: unknown,
+  seas: readonly Content[],
+  limits: SaveContent,
+): Progress | null {
+  if (!isObject(value)) return null;
+  const { seed, sea, distance, layer, sand, gold, pearls, phases, upgrades, keepsakes } = value;
+  const { played, suggested } = value;
+  if (!isCount(seed, 0xffffffff) || !isCount(sea, seas.length - 1)) return null;
+  if (!isCount(distance, FARTHEST) || !isCount(layer, seas[sea]!.layers.list.length - 1)) return null;
+  if (!isAmount(sand) || !isAmount(gold) || !isAmount(pearls) || !isAmount(phases)) return null;
+  if (!isCount(played) || typeof suggested !== 'boolean') return null;
+  if (!isObject(upgrades) || Object.keys(upgrades).length > limits.mostUpgrades) return null;
+  for (const [id, level] of Object.entries(upgrades)) {
+    if (!ID.test(id) || id.length > limits.longestUpgradeId || !isCount(level, 1000)) return null;
+  }
+  if (!Array.isArray(keepsakes) || keepsakes.length > limits.mostKeepsakes) return null;
+  if (!keepsakes.every((k) => isCount(k, limits.mostKeepsakes - 1))) return null;
+  return {
+    seed, sea, distance, layer, sand, gold, pearls, phases, played, suggested,
+    upgrades: { ...(upgrades as Record<string, number>) },
+    keepsakes: [...(keepsakes as number[])],
+  };
+}
+
+/** The progress of a game now. `kept` holds what the state does not know of. */
+export function takeProgress(state: GameState, kept: Progress): Progress {
+  const { level } = state.resonance;
+  return {
+    ...kept,
+    seed: state.seed,
+    distance: Math.max(0, Math.floor(state.offset + averageFace(state.world) - Z0)),
+    layer: state.layer,
+    sand: state.sand,
+    gold: state.gold,
+    upgrades: level > 0 ? { ...kept.upgrades, [RESONANCE]: level } : kept.upgrades,
+  };
+}
+
+/**
+ * Puts a saved game into `state`. Without a coast, one is built again from seed, sea and distance.
+ * The moon and the rhythm then start afresh.
+ */
+export function restoreGame(
+  state: GameState,
+  seas: readonly Content[],
+  progress: Progress,
+  coast: Coast | null,
+  maxResonance: number,
+): void {
+  if (coast) {
+    state.seed = progress.seed;
+    applyCoast(state, coast);
+  } else {
+    buildWorld(state, seas[progress.sea]!, progress.seed, progress.distance);
+    state.layer = Math.max(state.layer, progress.layer);
+  }
+  state.sand = progress.sand;
+  state.gold = progress.gold;
+  state.resonance.level = Math.min(maxResonance, progress.upgrades[RESONANCE] ?? 0);
+}
