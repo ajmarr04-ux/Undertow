@@ -16,6 +16,7 @@ const hashOf = (seed: number, offset = 0) => hashState(createState(content, seed
 function wreck(state: GameState): void {
   for (const [, array] of columns(state)) array.fill(7);
   state.tick = 999;
+  Object.assign(state.moon, { x: 1, z: 2, speedX: 3, speedZ: 4, targetX: 5, targetZ: 6, idle: 7 });
   for (let i = 0; i < 50; i++) nextRandom(state.rng);
 }
 

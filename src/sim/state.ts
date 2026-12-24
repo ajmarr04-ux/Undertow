@@ -1,6 +1,7 @@
 import { N } from './constants';
 import type { Content } from './content';
 import { buildLand } from './land';
+import { resetMoon, type Moon } from './moon';
 import { createRandom, seedRandom } from './random';
 
 /**
@@ -49,6 +50,7 @@ export interface GameState {
   offset: number;
   /** State of the random generator. See random.ts. */
   readonly rng: Int32Array;
+  readonly moon: Moon;
   readonly world: World;
 }
 
@@ -60,6 +62,7 @@ export function createState(content: Content, seed: number, offset = 0): GameSta
     tick: 0,
     offset: 0,
     rng: createRandom(),
+    moon: { x: 0, z: 0, speedX: 0, speedZ: 0, targetX: 0, targetZ: 0, idle: 0 },
     world: {
       floor: column(),
       rock: column(),
@@ -89,6 +92,7 @@ export function buildWorld(state: GameState, content: Content, seed: number, off
   state.tick = 0;
   state.offset = offset;
   seedRandom(state.rng, state.seed);
+  resetMoon(state.moon, content.moon);
   for (const array of Object.values(state.world) as (Float32Array | Uint8Array)[]) array.fill(0);
   buildLand(state.world, content.land, state.seed, offset);
 }

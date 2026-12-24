@@ -1,0 +1,11 @@
+{
+  "pull": { "height": 6, "radius": 14 },
+  "start": { "z": 22, "idle": 9 },
+  "range": { "edge": 3, "pastCliff": 8 },
+  "follow": { "spring": 260, "damping": 31, "maxSpeed": 130 },
+  "drift": {
+    "after": 3,
+    "x": { "middle": 0.5, "sway": 0.3, "rate": 0.21, "ease": 0.02 },
+    "z": { "middle": 28, "sway": 17, "rate": 0.8, "ease": 0.03 }
+  }
+}

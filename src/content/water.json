@@ -1,0 +1,16 @@
+{
+  "substeps": 3,
+  "dry": 0.02,
+  "maxSpeed": 75,
+  "friction": { "base": 0.3, "shallow": 1.6, "depth": 0.5 },
+  "spill": { "slope": 1.3, "rate": 0.1, "maxShare": 0.12, "minDepth": 0.3 },
+  "level": { "minDepth": 3, "rate": 0.02 },
+  "smoothing": 0.03,
+  "energy": { "keep": 0.9, "carry": 0.88 },
+  "foam": {
+    "keep": 0.955,
+    "fade": 0.003,
+    "spill": { "over": 0.5, "gain": 0.05 },
+    "speed": { "from": 21, "span": 26, "max": 0.9, "minDepth": 0.1 }
+  }
+}

@@ -18,3 +18,8 @@ export const DEEP = 3;
 export const MOON_Y = 50;
 /** Gravity, in voxels per second squared. */
 export const G = 180;
+export const TICKS_PER_SECOND = 60;
+/** One step, in seconds. */
+export const DT = 1 / TICKS_PER_SECOND;
+/** Water is only worked out in rows below this one. Waves cut at most 24 rows behind the face. */
+export const WATER_END = Z0 + 26;
