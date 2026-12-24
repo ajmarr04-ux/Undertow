@@ -26,8 +26,8 @@ Follow along x with a still middle zone and soft ends.
 
 **Done when**
 
-- [ ] The moon can reach both ends of the coast in one drag
-- [ ] Camera movement alone never changes the moon's target
+- [x] The moon can reach both ends of the coast in one drag
+- [x] Camera movement alone never changes the moon's target
 
 ## 2.3 Layers and seas as data
 

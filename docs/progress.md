@@ -11,3 +11,4 @@
 | 1.7 | 140 unit, 8 e2e passed | 2bcbe60 | Camera is 45 and 40 degrees as in spec 3.2, not the prototype's angles. Speed and heat on a real phone not measured. Starts at Resonance 0 with no shop; ?resonance=1 to compare |
 | 1.8 | Played by the owner | 85551b6 | Asked for the whole coast in view, now done. Module 1 closed by the owner. No phone model, stutter or heat was reported |
 | 2.1 | 213 unit, 17 e2e passed | 033152a | The view buttons and Q and E work during a drag. Along the coast leaves a strip of sky on the left of wide windows. Facing on a phone shows 65 to 82 columns, not 90. Not tried on a real phone or in Safari |
+| 2.2 | 364 unit, 23 e2e passed | a765e86 | A finger held at the edge of the window carries the moon on along the coast. Edge width 12% and 80 columns a second are first guesses, for 2.6 to judge on a real phone. Facing on a phone has no soft end, because the moon has no room there |
