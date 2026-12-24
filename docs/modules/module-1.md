@@ -13,9 +13,9 @@ Vite, strict TypeScript, Vitest, Playwright, ESLint, folders from section 11, th
 
 **Done when**
 
-- [ ] `npm run check` exits 0 on a fresh clone
-- [ ] The built page loads from a subfolder path, tested with Playwright
-- [ ] A lint rule fails if `src/sim` uses `Math.random`, `Date`, `performance`, `window` or `document`
+- [x] `npm run check` exits 0 on a fresh clone
+- [x] The built page loads from a subfolder path, tested with Playwright
+- [x] A lint rule fails if `src/sim` uses `Math.random`, `Date`, `performance`, `window` or `document`
 
 ## 1.2 World and random numbers
 
