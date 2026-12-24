@@ -42,7 +42,7 @@ export const moonNow = (page: Page): Promise<MoonNow> =>
 export async function playSteps(page: Page, steps: number): Promise<void> {
   const { tick } = await moonNow(page);
   await page.waitForFunction((end) => window.undertow!.state.tick >= end, tick + steps, {
-    timeout: 90_000,
+    timeout: 10 * 60_000,
   });
 }
 

@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { difference, moonNow, playSteps, withGame } from './open';
 
-test.describe.configure({ timeout: 5 * 60_000 });
+// Only there to end a test that hangs. CI draws in software, at a frame or so a second.
+test.describe.configure({ timeout: 20 * 60_000 });
 test.use({ viewport: { width: 640, height: 400 } });
 
 declare global {

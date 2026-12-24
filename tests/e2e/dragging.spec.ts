@@ -6,7 +6,8 @@ const PHONE = { width: 300, height: 585 };
 const WIDE = { width: 640, height: 400 };
 const GAIN = 1.15;
 
-test.describe.configure({ timeout: 5 * 60_000 });
+// Only there to end a test that hangs. CI draws in software, at a frame or so a second.
+test.describe.configure({ timeout: 20 * 60_000 });
 
 interface Hand {
   down(x: number, y: number): Promise<void>;
