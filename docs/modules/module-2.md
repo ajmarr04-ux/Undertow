@@ -13,9 +13,9 @@ Three views, arrows, `Q` and `E`, eased change, saved choice.
 
 **Done when**
 
-- [ ] Dragging toward the cliff moves the moon toward the cliff in all three views, tested
-- [ ] Dragging during a change never makes the moon jump more than 2 columns
-- [ ] Pictures of all three views at both sizes
+- [x] Dragging toward the cliff moves the moon toward the cliff in all three views, tested
+- [x] Dragging during a change never makes the moon jump more than 2 columns
+- [x] Pictures of all three views at both sizes
 
 ## 2.2 Follow camera
 
