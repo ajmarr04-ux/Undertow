@@ -52,9 +52,9 @@ Save, backup, migrations, damaged-coast recovery, save codes.
 
 **Done when**
 
-- [ ] A round trip keeps currencies, upgrades and the coast
-- [ ] A cut-off save falls back to the backup
-- [ ] A code is under 2,000 characters and restores on a clean browser
+- [x] A round trip keeps currencies, upgrades and the coast
+- [x] A cut-off save falls back to the backup
+- [x] A code is under 2,000 characters and restores on a clean browser
 
 ## 2.5 Idle and offline
 
