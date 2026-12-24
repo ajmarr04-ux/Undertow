@@ -11,16 +11,30 @@ export interface NoiseLayer extends NoiseField {
   readonly amount: number;
 }
 
+/**
+ * The shape of a sea bed, before its bumps. It sets the slosh time `T`, so tune this to change that,
+ * and never the rhythm window.
+ */
+export interface SeaBed {
+  /** Height of the rows that collect sand. */
+  readonly deep: number;
+  /** Height where those rows end, and how much higher it is at the resting cliff line. */
+  readonly base: number;
+  readonly rise: number;
+  /** A sand bar along the whole coast, `height` over that slope. A basin where it is negative. */
+  readonly mound: { readonly height: number; readonly row: number; readonly width: number };
+}
+
 export interface LandContent {
-  /** Floor height of the rows that collect sand. */
-  readonly deepFloor: number;
-  /** Sea bed: `base` at the deep, `rise` higher at the resting cliff line, plus bumps. */
-  readonly floor: { readonly base: number; readonly rise: number; readonly bumps: NoiseLayer };
+  readonly floor: { readonly bumps: NoiseLayer };
   /** How far the starting cliff line wanders in rows, half of it to each side of `Z0`. */
   readonly cliffLine: NoiseLayer;
   /** Height of the rock top. */
   readonly rock: { readonly base: number; readonly hills: NoiseLayer; readonly crags: NoiseLayer };
-  /** Ore density is the part of the vein noise above `threshold`, times `richness`. */
+  /**
+   * Ore density is the part of the vein noise above `threshold`, times `richness`. Where the layers
+   * have `belts`, these say where the ore is, and the veins only vary it.
+   */
   readonly ore: {
     readonly vein: NoiseField;
     readonly threshold: number;
@@ -28,13 +42,40 @@ export interface LandContent {
   };
 }
 
-/** One layer of rock, running the whole length of the coast. */
+/** One layer of rock, running the whole length of the coast. With no more than this it falls as chalk. */
 export interface RockLayer {
   readonly id: string;
   /** How thick it is. */
   readonly metres: number;
   /** Relative to the first chalk. */
   readonly hardness: number;
+  /** Its falls leave boulders: one from each patch of so many columns and rows. */
+  readonly boulders?: { readonly everyColumns: number; readonly everyRows: number };
+  /**
+   * It sinks as it wears, instead of hanging over a notch: down to `to` above `SEA`, and then it is
+   * gone. Each voxel that sinks adds `cloud` to the water beside it.
+   */
+  readonly slump?: { readonly to: number; readonly cloud: number };
+  /**
+   * How its slabs differ: caps hang `hang` times as far, those within `radius` fall together, and
+   * each throws the water in `splashRows` rows in front of it, where others throw two.
+   */
+  readonly slab?: { readonly hang: number; readonly radius: number; readonly splashRows: number };
+}
+
+/**
+ * Belts of ore, side by side along the coast. Ore density is the square of a wave of `every` columns,
+ * `wide` high, less one of half that length, `hearts` high. So each belt has two rich hearts with poor
+ * rock between them, and the better place is never far. `wide` must be the larger, or the two part.
+ */
+export interface OreBelts {
+  readonly every: number;
+  readonly wide: number;
+  readonly hearts: number;
+  /** The veins make the ore richer or poorer by up to this share. */
+  readonly vary: number;
+  /** How far the belts wander along the coast from place to place, in shares of `every`. */
+  readonly drift: NoiseLayer;
 }
 
 export interface LayersContent {
@@ -42,6 +83,8 @@ export interface LayersContent {
   readonly wander: NoiseLayer;
   /** Ore density is multiplied by a number that rises from `front` to `back` through each layer. */
   readonly ore: { readonly front: number; readonly back: number };
+  /** Without them, ore lies where the veins are, as in the prototype. */
+  readonly belts?: OreBelts;
   /** From the starting coastline inward. The last one has no end. */
   readonly list: readonly RockLayer[];
 }
@@ -277,11 +320,36 @@ export interface ResonanceContent {
   };
 }
 
-/** All the numbers the simulation plays with. The files are in src/content. */
+/** Boulders lie on the bed, and the water has to go around or over them. */
+export interface BouldersContent {
+  /** Columns along each side. Odd, because a boulder has a column in its middle. */
+  readonly wide: number;
+  readonly high: number;
+  /** There are never more. The oldest breaks up when there is one too many. */
+  readonly most: number;
+  /** A boulder comes to rest at most so many rows in front of where it fell. */
+  readonly search: number;
+}
+
+/** Mud in the water. */
+export interface CloudContent {
+  /** Waves lose this much more energy in water that is fully clouded, as a share. */
+  readonly friction: number;
+  /** Share of the difference with each neighbour that mixes in one step. At most 0.25. */
+  readonly spread: number;
+  /** In this time it settles to about a third, and below `least` it is gone. */
+  readonly settleSeconds: number;
+  readonly least: number;
+}
+
+/** All the numbers the simulation plays with in one sea. The files are in src/content. */
 export interface Content {
+  readonly seaBed: SeaBed;
   readonly land: LandContent;
   readonly layers: LayersContent;
   readonly bed: BedContent;
+  readonly boulders: BouldersContent;
+  readonly cloud: CloudContent;
   readonly moon: MoonContent;
   readonly water: WaterContent;
   readonly cliff: CliffContent;

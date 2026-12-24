@@ -57,6 +57,25 @@ export interface CameraContent {
   };
 }
 
+/** Red, green and blue, from 0 to 1. */
+export type Colour = readonly number[];
+
+/** What one layer of rock looks like. */
+export interface LayerLook {
+  readonly colour: Colour;
+  /** Of the thin bands in it. */
+  readonly band: Colour;
+  /** The light of the sky while the coast is in this layer. */
+  readonly light: Colour;
+}
+
+/** What one sea looks like. */
+export interface SeaLook {
+  /** Of the mud in its water. */
+  readonly cloud: Colour;
+  readonly layers: readonly LayerLook[];
+}
+
 export interface EffectsContent {
   /** The sea glows fully from `fullAt` steps in the streak. */
   readonly glow: { readonly fullAt: number; readonly ease: number };
@@ -72,6 +91,11 @@ export interface EffectsContent {
     /** Less than this is not shown. */
     readonly least: number;
   };
+  /**
+   * When the coast enters a new layer, the light of the sky goes over to that of the layer, and is
+   * brighter by up to `lift` on the way.
+   */
+  readonly newLayer: { readonly ease: number; readonly lift: number; readonly keep: number };
 }
 
 /** Small cubes that are only drawn: spray, bits of rock and falling sand. Speeds are per second. */
@@ -117,4 +141,7 @@ export interface ViewContent {
   readonly camera: CameraContent;
   readonly effects: EffectsContent;
   readonly spray: SprayContent;
+  readonly boulder: Colour;
+  /** From the first sea to the third. */
+  readonly seas: readonly SeaLook[];
 }

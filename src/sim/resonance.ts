@@ -45,13 +45,15 @@ export const multiplierOf = ({ steps }: Resonance, { streak }: ResonanceContent)
 /** Moves `slosh` toward twice the time a wave needs from the deep to the cliff at `column`. */
 function measureSlosh(
   resonance: Resonance,
-  { bed }: World,
+  { bed, boulder }: World,
   column: number,
   slosh: ResonanceContent['slosh'],
 ): void {
   let seconds = 0;
   for (let z = 0; z < NZ; z++) {
-    const depth = SEA - bed[z * NX + column]!;
+    const i = z * NX + column;
+    // The time belongs to the shape of the bay, and not to a boulder that lies in the way.
+    const depth = SEA - (bed[i]! - boulder[i]!);
     if (depth < slosh.minDepth) break;
     seconds += 1 / Math.sqrt(G * depth);
   }
@@ -61,12 +63,16 @@ function measureSlosh(
 }
 
 /** How high the water stands above `SEA` in front of the shore, at the highest place on the coast. */
-function waterAtCoast({ rock, bed, water }: World, crest: ResonanceContent['crest']): number {
+function waterAtCoast({ rock, bed, water, boulder }: World, crest: ResonanceContent['crest']): number {
   const shore = SEA - crest.shoreBelow;
   let highest = 0;
   for (let x = crest.everyColumns; x < NX - crest.everyColumns; x += crest.everyColumns) {
     let z = Z0 - crest.searchFrom;
-    while (z < NZ - 1 && rock[z * NX + x]! < shore && bed[z * NX + x]! < shore) z++;
+    // A boulder is not the shore.
+    for (; z < NZ - 1; z++) {
+      const i = z * NX + x;
+      if (Math.max(rock[i]!, bed[i]!) - boulder[i]! >= shore) break;
+    }
     let mean = 0;
     for (let k = 1; k <= crest.rows; k++) {
       const i = (z - k) * NX + x;

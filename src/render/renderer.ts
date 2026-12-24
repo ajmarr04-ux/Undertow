@@ -1,10 +1,10 @@
 import { MOON_Y, N, NX, NZ, TICKS_PER_SECOND } from '../sim/constants';
 import type { GameState, World } from '../sim/state';
 import type { Camera } from './camera';
-import type { CameraContent } from './content';
+import type { CameraContent, ViewContent } from './content';
 import type { Effects } from './effects';
 import { CUBE_NUMBERS, moonCubes } from './moon-cubes';
-import { COLUMN_FRAGMENT, COLUMN_VERTEX, CUBE_FRAGMENT, CUBE_VERTEX } from './shaders';
+import { BOULDER, COLUMN_FRAGMENT, COLUMN_VERTEX, CUBE_FRAGMENT, CUBE_VERTEX } from './shaders';
 import { CUBE, GOLD, ROCK, SAND, WATER, type Spray } from './spray';
 
 /** Corners of the four faces of a box that can be seen: top, front, right and left. */
@@ -32,6 +32,7 @@ const SPRAY_COLOURS: Readonly<Record<number, readonly [number, number, number]>>
 
 const COLUMN_UNIFORMS = [
   'view', 'moon', 'time', 'glow', 'flash', 'offset', 'wide', 'rows', 'pass', 'A', 'B', 'C',
+  'rockColour', 'bandColour', 'boulderColour', 'mud', 'sky',
 ] as const;
 const CUBE_UNIFORMS = ['view', 'at'] as const;
 
@@ -90,6 +91,11 @@ export class Renderer {
   private readonly gl: WebGL2RenderingContext;
   private readonly canvas: HTMLCanvasElement;
   private readonly content: CameraContent;
+  /** The colours of the layers one after another, and of what they leave behind. */
+  private readonly rockColours: Float32Array;
+  private readonly bandColours: Float32Array;
+  private readonly boulderColour: Float32Array;
+  private readonly mud: Float32Array;
   private resources: Resources | null = null;
 
   /** What the textures hold, four numbers for each column. See the shader for which. */
@@ -102,29 +108,30 @@ export class Renderer {
   private readonly sprayNumbers: Float32Array;
   private readonly moonNumbers = moonCubes();
 
-  /** Returns null where there is no WebGL 2. */
-  static create(
-    canvas: HTMLCanvasElement,
-    content: CameraContent,
-    maxSpray: number,
-  ): Renderer | null {
+  /** `sea` is the one to draw, counted from 0. Returns null where there is no WebGL 2. */
+  static create(canvas: HTMLCanvasElement, view: ViewContent, sea: number): Renderer | null {
     const gl = canvas.getContext('webgl2', {
       antialias: true, alpha: true, premultipliedAlpha: true,
     });
-    return gl && new Renderer(gl, canvas, content, maxSpray);
+    return gl && new Renderer(gl, canvas, view, sea);
   }
 
   private constructor(
     gl: WebGL2RenderingContext,
     canvas: HTMLCanvasElement,
-    content: CameraContent,
-    maxSpray: number,
+    view: ViewContent,
+    sea: number,
   ) {
+    const { cloud, layers } = view.seas[sea]!;
     this.gl = gl;
     this.canvas = canvas;
-    this.content = content;
+    this.content = view.camera;
+    this.rockColours = new Float32Array(layers.flatMap(({ colour }) => [...colour]));
+    this.bandColours = new Float32Array(layers.flatMap(({ band }) => [...band]));
+    this.boulderColour = new Float32Array(view.boulder);
+    this.mud = new Float32Array(cloud);
     this.texels = Array.from({ length: TEXTURES }, () => new Float32Array(N * 4));
-    this.sprayNumbers = new Float32Array(maxSpray * CUBE_NUMBERS);
+    this.sprayNumbers = new Float32Array(view.spray.max * CUBE_NUMBERS);
     this.start();
   }
 
@@ -219,6 +226,7 @@ export class Renderer {
   /** Copies the coast into `texels`, and notes what changed. */
   private read(world: World): void {
     const { rock, sand, gold, capBottom, capTop, health, floor, ore, bed, water, foam } = world;
+    const { cloud, rockType, boulder } = world;
     const { firstChanged, lastChanged } = this;
     const [a, b, c] = this.texels as [Float32Array, Float32Array, Float32Array];
     firstChanged.fill(NZ);
@@ -241,16 +249,25 @@ export class Renderer {
           a[k + 3] = white;
           changedA = true;
         }
-        if (b[k] !== capBottom[i] || b[k + 1] !== capTop[i] || b[k + 2] !== gold[i]) {
+        const mud = cloud[i]!;
+        if (
+          b[k] !== capBottom[i] || b[k + 1] !== capTop[i] || b[k + 2] !== gold[i] ||
+          b[k + 3] !== mud
+        ) {
           b[k] = capBottom[i]!;
           b[k + 1] = capTop[i]!;
           b[k + 2] = gold[i]!;
+          b[k + 3] = mud;
           changedB = true;
         }
-        if (c[k] !== floor[i] || c[k + 1] !== ore[i] || c[k + 2] !== health[i]) {
+        const layer = rockType[i]! + (boulder[i]! > 0 ? BOULDER : 0);
+        if (
+          c[k] !== floor[i] || c[k + 1] !== ore[i] || c[k + 2] !== health[i] || c[k + 3] !== layer
+        ) {
           c[k] = floor[i]!;
           c[k + 1] = ore[i]!;
           c[k + 2] = health[i]!;
+          c[k + 3] = layer;
           changedC = true;
         }
       }
@@ -329,6 +346,11 @@ export class Renderer {
     gl.uniform1f(column.glow, effects.glow);
     gl.uniform1f(column.flash, effects.flash);
     gl.uniform1f(column.offset, state.offset);
+    gl.uniform3fv(column.rockColour, this.rockColours);
+    gl.uniform3fv(column.bandColour, this.bandColours);
+    gl.uniform3fv(column.boulderColour, this.boulderColour);
+    gl.uniform3fv(column.mud, this.mud);
+    gl.uniform3fv(column.sky, effects.light);
     gl.uniform1i(column.wide, NX);
     gl.uniform1i(column.rows, NZ);
     gl.uniform1i(column.A, 0);

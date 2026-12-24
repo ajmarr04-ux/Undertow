@@ -1,6 +1,6 @@
 import { DEEP, N, NX, NZ, ROWS_PER_METRE, SEA, Z0 } from './constants';
-import type { Content, LayersContent, NoiseField } from './content';
-import { mixSeed, noise, noiseAt } from './noise';
+import type { Content, LayersContent, NoiseField, OreBelts, SeaBed } from './content';
+import { latticeHash, mixSeed, noise, noiseAt } from './noise';
 import type { World } from './state';
 
 export const sampleNoise = (mixed: number, field: NoiseField, x: number, z: number): number =>
@@ -57,6 +57,17 @@ function layLayer(
   }
 }
 
+/** Any place far from the coast. The noise there says where the belts of a coast begin. */
+const BELTS_AT = 977;
+
+/** How much ore the belts have at a place, before the veins vary it. Leaves it in `sampled[0]`. */
+function sampleBelts({ every, wide, hearts, drift }: OreBelts, mixed: number, x: number, landZ: number): void {
+  sampleNoiseInto(sampled, mixed, drift, x, landZ);
+  const start = latticeHash(mixed, 0, BELTS_AT) + drift.amount * sampled[0]!;
+  const angle = 2 * Math.PI * (x / every + start);
+  sampled[0] = wide * Math.cos(angle) - hearts * Math.cos(2 * angle);
+}
+
 /** Fills column `i` with whole rock. `landZ` is its row in the land, which slides; not in the grid. */
 export function layRock(
   world: World,
@@ -76,24 +87,37 @@ export function layRock(
   const { front, back } = layers.ore;
   const richness = front + (back - front) * through[0]!;
   sampleNoiseInto(sampled, mixed, land.ore.vein, x, landZ);
-  world.ore[i] =
-    Math.max(0, sampled[0]! - land.ore.threshold) * land.ore.richness * richness;
+  const vein = sampled[0]!;
+  let density = vein - land.ore.threshold;
+  if (layers.belts) {
+    sampleBelts(layers.belts, mixed, x, landZ);
+    // Squared, so that the rock between two hearts is poor.
+    const belt = Math.max(0, sampled[0]!);
+    density = belt * belt * (1 + layers.belts.vary * (2 * vein - 1));
+  }
+  world.ore[i] = Math.max(0, density) * land.ore.richness * richness;
+}
+
+/** Height of the sea bed at row `z`, without its bumps. */
+function slopeAt({ base, rise, mound }: SeaBed, z: number): number {
+  const past = (z - mound.row) / mound.width;
+  return base + rise * Math.min(1, z / Z0) + mound.height * Math.exp(-past * past);
 }
 
 /** Writes the sea bed, the cliff and still water into a world whose arrays are all 0. */
 export function buildLand(world: World, content: Content, seed: number, offset: number): void {
-  const { land } = content;
+  const { land, seaBed } = content;
   const mixed = mixSeed(seed);
   const { floor, rock, bed, water } = world;
-  const { base, rise, bumps } = land.floor;
+  const { bumps } = land.floor;
   for (let z = 0; z < NZ; z++) {
-    const slope = Math.min(1, z / Z0);
+    const slope = slopeAt(seaBed, z);
     for (let x = 0; x < NX; x++) {
       const i = z * NX + x;
       const height =
         z < DEEP
-          ? land.deepFloor
-          : Math.round(base + rise * slope + bumps.amount * sampleNoise(mixed, bumps, x, z));
+          ? seaBed.deep
+          : Math.round(slope + bumps.amount * sampleNoise(mixed, bumps, x, z));
       floor[i] = height;
       rock[i] = height;
       // The cliff line is one wandering row, so it is sampled along x only.

@@ -1,5 +1,6 @@
 import { stepBed } from './bed';
 import { createSlabScratch, stepErosion, stepSlabs, type SlabScratch } from './cliff';
+import { createCloudScratch, stepCloud, type CloudScratch } from './cloud';
 import { stepCoast } from './coast';
 import { NX } from './constants';
 import type { Content } from './content';
@@ -45,6 +46,7 @@ export class Sim {
   readonly state: GameState;
   private readonly content: Content;
   private readonly waterScratch: WaterScratch = createWaterScratch();
+  private readonly cloudScratch: CloudScratch = createCloudScratch();
   private readonly slabScratch: SlabScratch = createSlabScratch();
   private readonly awake: Awake = createAwake();
   private readonly events: SimEvent[] = [];
@@ -73,6 +75,7 @@ export class Sim {
     const { pull } = content.moon;
     const strength = 1 + (state.multiplier - 1) * pull.perMultiplier;
     stepWater(state.world, state.moon, content.water, pull, strength, this.waterScratch, awake);
+    stepCloud(state.world, content.cloud, content.water, this.cloudScratch);
     // All that resonance is told about the moon is the column to measure the slosh time at.
     const column = Math.max(0, Math.min(NX - 1, Math.round(state.moon.x)));
     const beat = stepResonance(resonance, state.world, column, state.tick, content.resonance);

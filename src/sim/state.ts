@@ -1,5 +1,6 @@
 import { N, TILES } from './constants';
 import type { Content } from './content';
+import { clearBoulders, createBoulders, type Boulders } from './boulders';
 import { buildLand, layerAtDepth } from './land';
 import { resetMoon, type Moon } from './moon';
 import { createRandom, seedRandom } from './random';
@@ -28,6 +29,8 @@ export interface World {
   /** Rock type, as a layer number. 0 is the first layer. */
   readonly rockType: Uint8Array;
   readonly ore: Float32Array;
+  /** How much of `rock` is a boulder that lies on it. 0 where there is none. */
+  readonly boulder: Float32Array;
   /** The bed the water feels. It follows `rock + sand`, but smoothly. */
   readonly bed: Float32Array;
   /** Water depth above `bed`. */
@@ -39,6 +42,8 @@ export interface World {
   /** How hard the water has hit here lately. It wears rock. */
   readonly energy: Float32Array;
   readonly foam: Float32Array;
+  /** How much mud is in the water, from 0 to 1. */
+  readonly cloud: Float32Array;
 }
 
 /** Everything the simulation knows. `hashState` covers every field, including ones added later. */
@@ -62,6 +67,7 @@ export interface GameState {
   readonly rng: Int32Array;
   readonly moon: Moon;
   readonly resonance: Resonance;
+  readonly boulders: Boulders;
   readonly world: World;
 }
 
@@ -80,6 +86,7 @@ export function createState(content: Content, seed: number, offset = 0): GameSta
     rng: createRandom(),
     moon: { x: 0, z: 0, speedX: 0, speedZ: 0, targetX: 0, targetZ: 0, idle: 0 },
     resonance: createResonance(),
+    boulders: createBoulders(content.boulders),
     world: {
       floor: column(),
       rock: column(),
@@ -91,12 +98,14 @@ export function createState(content: Content, seed: number, offset = 0): GameSta
       health: column(),
       rockType: new Uint8Array(N),
       ore: column(),
+      boulder: column(),
       bed: column(),
       water: column(),
       flowX: column(),
       flowZ: column(),
       energy: column(),
       foam: column(),
+      cloud: column(),
     },
   };
   buildWorld(state, content, seed, offset);
@@ -116,6 +125,7 @@ export function buildWorld(state: GameState, content: Content, seed: number, off
   seedRandom(state.rng, state.seed);
   resetMoon(state.moon, content.moon);
   resetResonance(state.resonance, content.resonance);
+  clearBoulders(state.boulders);
   for (const array of Object.values(state.world) as (Float32Array | Uint8Array)[]) array.fill(0);
   buildLand(state.world, content, state.seed, offset);
 }

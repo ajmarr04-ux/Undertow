@@ -1,5 +1,6 @@
 import { availableParallelism, cpus } from 'node:os';
 import { setTimeout } from 'node:timers/promises';
+import { content } from '../../src/content';
 import { NX } from '../../src/sim/constants';
 import { Bay } from './bays';
 
@@ -8,7 +9,16 @@ import { Bay } from './bays';
 
 /** Milliseconds a step, from spec 11.1. */
 const BUDGET = { average: 4, p99: 8 };
-const COASTS = [1, 2, 3, 4];
+/** Which coast, and how far it has been carved: four new ones, and one in each later layer. */
+const RUNS = [
+  { coast: 1, metres: 0 },
+  { coast: 2, metres: 0 },
+  { coast: 3, metres: 0 },
+  { coast: 4, metres: 0 },
+  { coast: 1, metres: 100 },
+  { coast: 1, metres: 200 },
+  { coast: 1, metres: 300 },
+];
 const SECONDS = 40;
 /**
  * Coasts that are over budget are played again, in up to so many rounds, with a pause before each.
@@ -69,25 +79,28 @@ console.log(`${cpus()[0]?.model ?? 'unknown processor'}, ${availableParallelism(
 play(new Bay(9, true, true), 30);
 play(new Bay(9, true, false), 10);
 play(new Bay(9, false, true), 10);
+for (const metres of [100, 200, 300]) play(new Bay(9, true, true, metres), 10);
 
 const withinBudget = ({ average, p99 }: Times): boolean =>
   average <= BUDGET.average && p99 <= BUDGET.p99;
 
 const steps = SECONDS * 60;
-const all = new Float64Array(COASTS.length * steps);
-let late: readonly number[] = COASTS;
+const all = new Float64Array(RUNS.length * steps);
+let late: readonly (typeof RUNS)[number][] = RUNS;
 for (let round = 1; round <= ROUNDS && late.length > 0; round++) {
   if (round > 1) await setTimeout(PAUSE_SECONDS * 1000);
   console.log(`step at ${NX} columns, busy bay, ${SECONDS} s on each coast, round ${round} of at most ${ROUNDS}`);
-  late = late.filter((coast) => {
-    const k = COASTS.indexOf(coast);
+  late = late.filter((run) => {
+    const { coast, metres } = run;
+    const k = RUNS.indexOf(run);
     const times = all.subarray(k * steps, (k + 1) * steps);
-    const bay = new Bay(coast, true, true);
+    const bay = new Bay(coast, true, true, metres);
     play(bay, SECONDS, times);
     const result = measure(times);
     const within = withinBudget(result);
     console.log(
-      `  coast ${coast}, ${bay.slabs} slabs, multiplier ${(bay.multiplier / bay.steps).toFixed(1)}: ` +
+      `  coast ${coast} in ${content.layers.list[bay.sim.state.layer]!.id}, ${bay.slabs} slabs, ` +
+        `multiplier ${(bay.multiplier / bay.steps).toFixed(1)}: ` +
         `${show(result)}${within ? '' : ', OVER BUDGET'}`,
     );
     return !within;

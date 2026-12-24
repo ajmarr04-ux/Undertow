@@ -1,3 +1,4 @@
+import { liftBoulders, slideBoulders } from './boulders';
 import { CLIFF_TOP, DEEP, NX, NZ, Z0 } from './constants';
 import type { Content } from './content';
 import { layerAtDepth, layRock } from './land';
@@ -36,6 +37,7 @@ function slideRow(state: GameState, content: Content): void {
   const { clearRows, clearYield, clearMax } = content.cliff.slide;
   const mixed = mixSeed(state.seed);
   state.offset++;
+  liftBoulders(state, content.boulders);
   for (let z = FIRST; z < ROWS - 1; z++) {
     for (let x = 0; x < WIDTH; x++) {
       const i = z * WIDTH + x;
@@ -70,6 +72,7 @@ function slideRow(state: GameState, content: Content): void {
     capSpeed[i] = 0;
     layRock(world, content, mixed, i, x, ROWS - 1 + state.offset);
   }
+  slideBoulders(state, content);
 }
 
 /**

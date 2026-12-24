@@ -1,10 +1,10 @@
 {
   "wander": { "amount": 4, "sizeX": 14, "sizeZ": 1, "shiftX": 0, "shiftZ": 60.5 },
-  "ore": { "front": 0.6, "back": 1.4 },
-  "list": [
-    { "id": "chalk", "metres": 80, "hardness": 1 },
-    { "id": "flint-chalk", "metres": 100, "hardness": 1.9 },
-    { "id": "packed-clay", "metres": 100, "hardness": 3.6 },
-    { "id": "ironstone", "metres": 80, "hardness": 7 }
-  ]
+  "belts": {
+    "every": 45,
+    "wide": 0.6,
+    "hearts": 0.59,
+    "vary": 0.4,
+    "drift": { "amount": 0.45, "sizeX": 50, "sizeZ": 40, "shiftX": 0.5, "shiftZ": 90 }
+  }
 }

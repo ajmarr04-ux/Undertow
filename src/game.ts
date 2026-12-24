@@ -5,6 +5,7 @@ import { Effects } from './render/effects';
 import { Renderer } from './render/renderer';
 import { Spray } from './render/spray';
 import { loadView, saveView } from './save/view';
+import { ROWS_PER_METRE } from './sim/constants';
 import type { MoonInput } from './sim/moon';
 import { Sim, type Command } from './sim/sim';
 import { createState, type GameState } from './sim/state';
@@ -14,6 +15,8 @@ import { Hud } from './ui/hud';
 import { ViewArrows, type Side } from './ui/view-arrows';
 
 const NO_COMMANDS: readonly Command[] = [];
+/** The first sea. Session 4.7 crosses to the next. */
+const SEA = 0;
 
 /** Ties the simulation, the picture, the player's hands and the clock together. */
 export class Game {
@@ -21,7 +24,7 @@ export class Game {
   readonly camera: Camera;
   private readonly sim: Sim;
   private readonly renderer: Renderer | null;
-  private readonly effects = new Effects(view.effects);
+  private readonly effects: Effects;
   private readonly spray: Spray;
   private readonly controls: Controls;
   private readonly hud: Hud;
@@ -31,11 +34,12 @@ export class Game {
   private frame: number | null = null;
   private paused: boolean;
 
-  constructor(app: HTMLElement, { seed, resonance, paused }: StartOptions) {
+  constructor(app: HTMLElement, { seed, resonance, metres = 0, paused }: StartOptions) {
     this.paused = paused;
-    this.state = createState(content, seed);
+    this.state = createState(content, seed, metres * ROWS_PER_METRE);
     this.state.resonance.level = resonance;
     this.sim = new Sim(content, this.state);
+    this.effects = new Effects(view.effects, view.seas[SEA]!, this.state.layer);
     this.camera = new Camera(view.camera, content.moon.range);
     this.camera.show(loadView() ?? view.camera.firstView);
     this.spray = new Spray(view.spray, content.sand.value, this.state);
@@ -49,7 +53,7 @@ export class Game {
     this.controls = new Controls(canvas, this.camera, screen.controls);
     this.arrows = new ViewArrows(app, screen.text.views, (side) => this.turn(side));
     this.arrows.show((side) => this.camera.canTurn(side));
-    this.renderer = Renderer.create(canvas, view.camera, view.spray.max);
+    this.renderer = Renderer.create(canvas, view, SEA);
     if (!this.renderer) {
       this.hud.say(screen.text.noWebGL);
       return;

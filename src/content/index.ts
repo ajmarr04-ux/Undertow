@@ -1,9 +1,11 @@
-import type { ViewContent } from '../render/content';
-import type { Content } from '../sim/content';
+import type { SeaLook, ViewContent } from '../render/content';
+import type { Content, RockLayer, SeaBed } from '../sim/content';
 import type { ScreenContent } from '../ui/content';
 import bed from './bed.json';
+import boulders from './boulders.json';
 import camera from './camera.json';
 import cliff from './cliff.json';
+import cloud from './cloud.json';
 import controls from './controls.json';
 import effects from './effects.json';
 import hud from './hud.json';
@@ -13,16 +15,34 @@ import loop from './loop.json';
 import moon from './moon.json';
 import resonance from './resonance.json';
 import sand from './sand.json';
+import seaList from './seas.json';
 import sleep from './sleep.json';
 import spray from './spray.json';
 import start from './start.json';
 import text from './text.json';
 import water from './water.json';
 
-export const content: Content = { land, layers, bed, moon, water, cliff, sand, resonance, sleep };
+/** One sea as it is written in seas.json: all that makes it different from the others. */
+interface Sea extends SeaLook {
+  readonly id: string;
+  readonly bed: SeaBed;
+  readonly ore: Content['layers']['ore'];
+  readonly layers: readonly (RockLayer & SeaLook['layers'][number])[];
+}
+const list: readonly Sea[] = seaList;
+
+/** The numbers of each sea, from the first to the third. Most are the same in all of them. */
+export const seas: readonly Content[] = list.map((sea) => ({
+  seaBed: sea.bed,
+  layers: { ...layers, ore: sea.ore, list: sea.layers },
+  land, bed, boulders, cloud, moon, water, cliff, sand, resonance, sleep,
+}));
+
+/** The first sea, where a new game begins. */
+export const content: Content = seas[0]!;
 
 /** Numbers that only change what is drawn. */
-export const view: ViewContent = { camera, effects, spray };
+export const view: ViewContent = { camera, effects, spray, boulder: boulders.colour, seas: list };
 
 /** Numbers and words of the page around the game. */
 export const screen: ScreenContent = { loop, start, controls, hud, text };

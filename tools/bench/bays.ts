@@ -1,6 +1,7 @@
 import { content } from '../../src/content';
-import { NX, TILES } from '../../src/sim/constants';
+import { NX, ROWS_PER_METRE, TILES } from '../../src/sim/constants';
 import type { Content } from '../../src/sim/content';
+import { layerAtDepth } from '../../src/sim/land';
 import { Sim } from '../../src/sim/sim';
 import { createAwake, wakeTiles } from '../../src/sim/sleep';
 import { createState } from '../../src/sim/state';
@@ -10,7 +11,7 @@ const MASS = 1 + 10 * 0.05;
 /** A streak of up to 16 steps, which is a multiplier of up to ×5. */
 const RESONANCE = 4;
 
-const { moon, sleep } = content;
+const { cliff, layers, moon, sleep } = content;
 const UPGRADED = { ...moon, pull: { ...moon.pull, height: moon.pull.height * MASS } };
 
 /**
@@ -31,13 +32,21 @@ export class Bay {
   private toCoast = false;
   private turnAt = 0;
 
-  constructor(coast: number, busy: boolean, sleeping: boolean) {
+  /**
+   * `metres` is how far the coast has been carved. The rock there wears as fast as the first chalk
+   * does, as it will for a player with the upgrades of that time, so that it falls and slumps.
+   */
+  constructor(coast: number, busy: boolean, sleeping: boolean, metres = 0) {
+    const rows = metres * ROWS_PER_METRE;
+    const { undercut } = cliff;
+    const { hardness } = layers.list[layerAtDepth(layers, rows)]!;
     const numbers: Content = {
       ...content,
+      cliff: { ...cliff, undercut: { ...undercut, rate: undercut.rate * hardness } },
       moon: busy ? UPGRADED : moon,
       sleep: { ...sleep, enabled: sleeping },
     };
-    this.sim = new Sim(numbers, createState(numbers, coast));
+    this.sim = new Sim(numbers, createState(numbers, coast, rows));
     this.sim.state.resonance.level = busy ? RESONANCE : 0;
     this.busy = busy;
   }

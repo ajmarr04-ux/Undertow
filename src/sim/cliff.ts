@@ -1,5 +1,7 @@
+import { leaveBoulder } from './boulders';
+import { addCloud } from './cloud';
 import { CLIFF_TOP, DEEP, DT, LOOSE_END, N, NX, NZ, SEA, TILE_Z, WATER_END } from './constants';
-import type { CliffContent, Content, Draw } from './content';
+import type { CliffContent, Content, Draw, RockLayer } from './content';
 import { averageFace } from './coast';
 import { sampleNoiseInto } from './land';
 import { latticeHash, mixSeed } from './noise';
@@ -43,11 +45,38 @@ export function createSlabScratch(): SlabScratch {
 
 const draw = (rng: Int32Array, { min, span }: Draw): number => min + nextRandom(rng) * span;
 
+/** Voxels that just sank, and the mud they make. */
+const sunk = new Float64Array(1);
+
+/**
+ * Lets column `i` of soft rock sink as far as it has worn since its health was `sunk[0]`. What sinks
+ * becomes as much sand as a falling cap would, and clouds the water.
+ */
+function sink(
+  world: World,
+  { cliff, water }: Content,
+  slump: NonNullable<RockLayer['slump']>,
+  i: number,
+): void {
+  const { rock, health, ore } = world;
+  const top = rock[i]!;
+  const lowest = LEVEL + slump.to;
+  if (top <= lowest) return;
+  const left = (top - lowest) * (Math.max(0, health[i]!) / sunk[0]!);
+  rock[i] = lowest + left;
+  sunk[0] = top - lowest - left;
+  load[0] = sunk[0]! * cliff.slab.yield;
+  addSand(world, i, ore, i);
+  sunk[0]! *= slump.cloud;
+  addCloud(world, i, sunk, water.dry);
+}
+
 /** Wears rock at the tide line, and planes the drowned shelf. */
 export function stepErosion(state: GameState, content: Content, awake: Awake = ALL_AWAKE): void {
   const { count, from, to, perRow } = awake.runs;
   const { world, rng, offset } = state;
-  const { floor, rock, sand, capBottom, capTop, health, rockType, ore, bed, water, energy } = world;
+  const { floor, rock, sand, capBottom, capTop, health, rockType, ore, boulder, bed, water, energy } =
+    world;
   const { grain, undercut, shelf } = content.cliff;
   const { minDepth, minEnergy, energyUnit, runUp } = undercut;
   const lowest = LEVEL - undercut.lowest;
@@ -78,15 +107,19 @@ export function stepErosion(state: GameState, content: Content, awake: Awake = A
           if (hit === 0) continue;
           const landZ = z + offset;
           sampleNoiseInto(sampled, mixed, grain.noise, x, landZ);
-          const hardness =
-            (grain.base + grain.noise.amount * sampled[0]!) * layers[rockType[i]!]!.hardness;
+          const { hardness: hard, slump } = layers[rockType[i]!]!;
+          const hardness = (grain.base + grain.noise.amount * sampled[0]!) * hard;
           const force = strength * Math.min(hit, undercut.maxHit);
+          if (slump) sunk[0] = health[i]!;
           health[i]! -= (force * draw(rng, undercut.luck)) / hardness;
+          if (slump) sink(world, content, slump, i);
           if (health[i]! > 0) continue;
           const { capAbove, notchBelow } = undercut;
-          capTop[i] = top;
-          capBottom[i] =
-            LEVEL + capAbove.base + Math.round(capAbove.vary * latticeHash(mixed, x, landZ));
+          if (!slump) {
+            capTop[i] = top;
+            capBottom[i] =
+              LEVEL + capAbove.base + Math.round(capAbove.vary * latticeHash(mixed, x, landZ));
+          }
           const notch =
             LEVEL - notchBelow.base - Math.round(notchBelow.vary * latticeHash(mixed, landZ, x));
           rock[i] = Math.max(floor[i]!, notch);
@@ -94,6 +127,7 @@ export function stepErosion(state: GameState, content: Content, awake: Awake = A
           addSand(world, i, ore, i);
         } else if (
           top > floor[i]! &&
+          boulder[i] === 0 &&
           water[i]! > shelf.minDepth &&
           sand[i]! < shelf.maxSand &&
           energy[i]! > shelf.minEnergy
@@ -143,18 +177,20 @@ function measureCaps(world: World, slab: CliffContent['slab'], scratch: SlabScra
 
 /** The first cap that hangs too far from whole rock, or -1. */
 function findLooseCap(
-  { seed, offset }: GameState,
-  { hang }: CliffContent['slab'],
+  { seed, offset, world: { rockType } }: GameState,
+  { cliff, layers }: Content,
   { reach, caps }: SlabScratch,
   count: number,
 ): number {
+  const { hang } = cliff.slab;
   const mixed = mixSeed(seed);
   for (let c = 0; c < count; c++) {
     const i = caps[c]!;
     const landZ = Math.floor(i / WIDTH) + offset;
     const patchX = Math.floor((i % WIDTH) / hang.sizeX);
     const patchZ = Math.floor(landZ / hang.sizeZ);
-    if (reach[i]! > hang.base + hang.vary * latticeHash(mixed, patchX, patchZ)) return i;
+    const most = hang.base + hang.vary * latticeHash(mixed, patchX, patchZ);
+    if (reach[i]! > most * (layers.list[rockType[i]!]!.slab?.hang ?? 1)) return i;
   }
   return -1;
 }
@@ -170,10 +206,12 @@ function fallsWith(reach: Uint8Array, start: number, radius: number, j: number):
 /** Lets go of the cap at `start` and the caps connected to it. Returns how many. */
 function dropSlab(
   { world, rng }: GameState,
-  { radius, firstSpeed }: CliffContent['slab'],
+  { cliff, layers }: Content,
   { reach, stack, group }: SlabScratch,
   start: number,
 ): number {
+  const { firstSpeed } = cliff.slab;
+  const radius = layers.list[world.rockType[start]!]!.slab?.radius ?? cliff.slab.radius;
   // A cap that is taken gets reach 0, which is not needed any more, so it is not taken twice.
   reach[start] = 0;
   group[0] = start;
@@ -196,11 +234,32 @@ function dropSlab(
   return size;
 }
 
+/** Whether the fall of the cap at column `i` leaves a boulder: one column in each patch of land does. */
+function holdsBoulder(
+  { seed, offset }: GameState,
+  { everyColumns, everyRows }: NonNullable<RockLayer['boulders']>,
+  i: number,
+): boolean {
+  const mixed = mixSeed(seed);
+  const x = i % WIDTH;
+  const landZ = Math.floor(i / WIDTH) + offset;
+  const patchX = Math.floor(x / everyColumns);
+  const patchZ = Math.floor(landZ / everyRows);
+  return (
+    x - patchX * everyColumns === Math.floor(latticeHash(mixed, patchX, patchZ) * everyColumns) &&
+    landZ - patchZ * everyRows === Math.floor(latticeHash(mixed, patchZ, patchX) * everyRows)
+  );
+}
+
 /**
- * Moves falling caps. Where one lands it becomes sand and throws the water toward the deep, never
- * faster than `maxSpeed`.
+ * Moves falling caps. Where one lands it becomes sand, and a boulder in some places, and throws the
+ * water toward the deep, never faster than `maxSpeed`.
  */
-function fallCaps(world: World, slab: CliffContent['slab'], maxSpeed: number): void {
+function fallCaps(state: GameState, content: Content): void {
+  const { world } = state;
+  const { slab } = content.cliff;
+  const { maxSpeed } = content.water;
+  const { rockType } = world;
   const { rock, sand, capBottom, capTop, capSpeed, health, ore, flowZ, foam } = world;
   for (let i = 0; i < LOOSE; i++) {
     if (capSpeed[i] === 0) continue;
@@ -210,6 +269,7 @@ function fallCaps(world: World, slab: CliffContent['slab'], maxSpeed: number): v
     capBottom[i]! -= fall;
     capTop[i]! -= fall;
     if (capBottom[i]! > ground) continue;
+    const layer = content.layers.list[rockType[i]!]!;
     const height = capTop[i]! - capBottom[i]!;
     capTop[i] = 0;
     capBottom[i] = 0;
@@ -221,10 +281,16 @@ function fallCaps(world: World, slab: CliffContent['slab'], maxSpeed: number): v
       const { at, front, further } = slab.splash;
       flowZ[i] = Math.max(-maxSpeed, flowZ[i]! - at);
       flowZ[i - WIDTH] = Math.max(-maxSpeed, flowZ[i - WIDTH]! - front);
-      flowZ[i - 2 * WIDTH] = Math.max(-maxSpeed, flowZ[i - 2 * WIDTH]! - further);
+      const last = Math.max(0, Math.floor(i / WIDTH) - (layer.slab?.splashRows ?? 2));
+      for (let j = i - 2 * WIDTH; j >= last * WIDTH; j -= WIDTH) {
+        flowZ[j] = Math.max(-maxSpeed, flowZ[j]! - further);
+      }
     }
     foam[i] = 1;
     if (i >= WIDTH) foam[i - WIDTH] = 1;
+    if (layer.boulders && holdsBoulder(state, layer.boulders, i)) {
+      leaveBoulder(state, content, i % WIDTH, Math.floor(i / WIDTH));
+    }
   }
 }
 
@@ -237,9 +303,9 @@ export function stepSlabs(state: GameState, content: Content, scratch: SlabScrat
   let size = 0;
   if (state.tick % slab.everyTicks === 0) {
     const count = measureCaps(state.world, slab, scratch);
-    const start = findLooseCap(state, slab, scratch, count);
-    if (start >= 0) size = dropSlab(state, slab, scratch, start);
+    const start = findLooseCap(state, content, scratch, count);
+    if (start >= 0) size = dropSlab(state, content, scratch, start);
   }
-  fallCaps(state.world, slab, content.water.maxSpeed);
+  fallCaps(state, content);
   return size;
 }

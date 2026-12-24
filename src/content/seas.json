@@ -1,0 +1,125 @@
+[
+  {
+    "id": "chalk-sea",
+    "bed": { "deep": -4, "base": 2, "rise": 7, "mound": { "height": 0, "row": 26, "width": 10 } },
+    "ore": { "front": 0.6, "back": 1.4 },
+    "cloud": [0.7, 0.5, 0.38],
+    "layers": [
+      {
+        "id": "chalk",
+        "metres": 80,
+        "hardness": 1,
+        "colour": [0.82, 0.76, 0.77],
+        "band": [0.56, 0.46, 0.57],
+        "light": [0.66, 0.62, 0.86]
+      },
+      {
+        "id": "flint-chalk",
+        "metres": 100,
+        "hardness": 1.9,
+        "boulders": { "everyColumns": 12, "everyRows": 8 },
+        "colour": [0.58, 0.66, 0.72],
+        "band": [0.2, 0.23, 0.32],
+        "light": [0.58, 0.66, 0.92]
+      },
+      {
+        "id": "packed-clay",
+        "metres": 100,
+        "hardness": 3.6,
+        "slump": { "to": 4, "cloud": 0.3 },
+        "colour": [0.7, 0.43, 0.31],
+        "band": [0.52, 0.29, 0.24],
+        "light": [0.8, 0.62, 0.74]
+      },
+      {
+        "id": "ironstone",
+        "metres": 80,
+        "hardness": 7,
+        "slab": { "hang": 1.5, "radius": 18, "splashRows": 12 },
+        "colour": [0.34, 0.29, 0.36],
+        "band": [0.62, 0.3, 0.17],
+        "light": [0.74, 0.54, 0.7]
+      }
+    ]
+  },
+  {
+    "id": "harbour-sea",
+    "bed": { "deep": -4, "base": 2, "rise": 7, "mound": { "height": 6, "row": 26, "width": 11 } },
+    "ore": { "front": 0.6, "back": 1.4 },
+    "cloud": [0.62, 0.5, 0.36],
+    "layers": [
+      {
+        "id": "sandstone",
+        "metres": 100,
+        "hardness": 13,
+        "colour": [0.76, 0.6, 0.46],
+        "band": [0.6, 0.42, 0.33],
+        "light": [0.5, 0.52, 0.8]
+      },
+      {
+        "id": "slate",
+        "metres": 120,
+        "hardness": 25,
+        "colour": [0.36, 0.43, 0.54],
+        "band": [0.24, 0.28, 0.38],
+        "light": [0.46, 0.54, 0.84]
+      },
+      {
+        "id": "basalt",
+        "metres": 130,
+        "hardness": 47,
+        "colour": [0.2, 0.2, 0.25],
+        "band": [0.32, 0.31, 0.37],
+        "light": [0.44, 0.48, 0.88]
+      },
+      {
+        "id": "coral-stone",
+        "metres": 100,
+        "hardness": 90,
+        "colour": [0.86, 0.52, 0.5],
+        "band": [0.94, 0.74, 0.66],
+        "light": [0.56, 0.5, 0.82]
+      }
+    ]
+  },
+  {
+    "id": "moored-sea",
+    "bed": { "deep": -7, "base": 2, "rise": 7, "mound": { "height": -12, "row": 26, "width": 30 } },
+    "ore": { "front": 0.6, "back": 1.4 },
+    "cloud": [0.4, 0.42, 0.44],
+    "layers": [
+      {
+        "id": "granite",
+        "metres": 130,
+        "hardness": 170,
+        "colour": [0.58, 0.55, 0.6],
+        "band": [0.42, 0.38, 0.46],
+        "light": [0.46, 0.62, 0.78]
+      },
+      {
+        "id": "singing-glass",
+        "metres": 160,
+        "hardness": 320,
+        "colour": [0.36, 0.7, 0.68],
+        "band": [0.22, 0.5, 0.56],
+        "light": [0.42, 0.72, 0.78]
+      },
+      {
+        "id": "old-foundations",
+        "metres": 160,
+        "hardness": 610,
+        "colour": [0.46, 0.4, 0.33],
+        "band": [0.28, 0.24, 0.24],
+        "light": [0.6, 0.6, 0.74]
+      },
+      {
+        "id": "the-mooring",
+        "metres": 150,
+        "hardness": 1150,
+        "colour": [0.15, 0.19, 0.26],
+        "band": [0.3, 0.5, 0.56],
+        "light": [0.72, 0.66, 0.78]
+      }
+    ]
+  }
+]

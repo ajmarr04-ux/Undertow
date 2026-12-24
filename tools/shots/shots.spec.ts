@@ -24,6 +24,27 @@ const moments: Readonly<Record<string, Play>> = {
   undertow: { swings: 31, into: 0.5 },
 };
 
+/**
+ * The layers of the first sea, spec 3.3. The cove is the one that spec 3.1 asks for: 10 rows ahead of
+ * a coast that stands just before the second layer, so its face shows the next colour.
+ */
+const layers: Readonly<Record<string, { metres: number; view: string; play: Play }>> = {
+  cove: {
+    metres: 76, view: 'facing',
+    play: { swings: 5, into: 0.5, cove: { from: 100, to: 140, rows: 10 } },
+  },
+  'cove-corner': {
+    metres: 76, view: 'corner',
+    play: { swings: 5, into: 0.5, cove: { from: 100, to: 140, rows: 10 } },
+  },
+  flint: { metres: 100, view: 'facing', play: { swings: 41, into: 0.5, health: 0.5 } },
+  clay: { metres: 200, view: 'facing', play: { swings: 31, into: 0.5, health: 0.28 } },
+  ironstone: {
+    metres: 300, view: 'facing',
+    play: { swings: 10, into: 0.5, health: 0.14, slab: { columns: 60, after: 22 } },
+  },
+};
+
 /** Spec 3.2, taken at the moment `swell`. The pictures of moments use the view of a new game. */
 const views = ['along', 'corner', 'facing'];
 
@@ -33,8 +54,8 @@ async function takePicture(page: Page): Promise<Buffer> {
   return page.screenshot();
 }
 
-async function takeGame(page: Page, url: string, play: Play): Promise<Buffer> {
-  await page.goto(`${url}?debug=paused&seed=0${play.swings > 0 ? '&resonance=2' : ''}`);
+async function takeGame(page: Page, url: string, play: Play, metres = 0): Promise<Buffer> {
+  await page.goto(`${url}?debug=paused&seed=0&metres=${metres}${play.swings > 0 ? '&resonance=2' : ''}`);
   await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true');
   await page.evaluate(() => document.fonts.ready);
   await playGame(page, play);
@@ -115,6 +136,20 @@ for (const viewport of sizes) {
             () => (window as unknown as { undertow: Game }).undertow.camera.view,
           ),
         ).toBe(view);
+        await page.screenshot({ path: `shots/${name}` });
+      } finally {
+        server.close();
+      }
+    });
+  }
+  for (const [layer, { metres, view, play }] of Object.entries(layers)) {
+    const name = `layer-${layer}-${viewport.width}x${viewport.height}.png`;
+    test(name, async ({ page }) => {
+      const server = await serveBuild();
+      try {
+        await page.setViewportSize(viewport);
+        await page.addInitScript((view) => localStorage.setItem('undertow.view', view), view);
+        await takeGame(page, server.url, play, metres);
         await page.screenshot({ path: `shots/${name}` });
       } finally {
         server.close();

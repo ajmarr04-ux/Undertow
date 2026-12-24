@@ -4,6 +4,8 @@ import { screen } from './content';
 export interface StartOptions {
   readonly seed: number;
   readonly resonance: number;
+  /** How far the coast has already been carved. Left out for a new coast. */
+  readonly metres?: number;
   /** Puts the game at `window.undertow`. */
   readonly debug: boolean;
   /** The clock does not run until the game is told to. */
@@ -14,13 +16,15 @@ function wholeNumber(text: string | null, otherwise: number): number {
   return text !== null && /^\d{1,9}$/.test(text) ? Number(text) : otherwise;
 }
 
-/** Reads `?seed=`, `?resonance=`, `?debug` and `?debug=paused`. What makes no sense is left out. */
+/** Reads `?seed=`, `?resonance=`, `?metres=`, `?debug` and `?debug=paused`. What makes no sense is left out. */
 export function readStartOptions(search: string): StartOptions {
   const params = new URLSearchParams(search);
   const { seed, maxResonance } = screen.start;
+  const metres = wholeNumber(params.get('metres'), 0);
   return {
     seed: wholeNumber(params.get('seed'), seed),
     resonance: Math.min(maxResonance, wholeNumber(params.get('resonance'), 0)),
+    ...(metres > 0 && { metres }),
     debug: params.has('debug'),
     paused: params.get('debug') === 'paused',
   };
