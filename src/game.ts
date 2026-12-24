@@ -4,12 +4,14 @@ import { Camera } from './render/camera';
 import { Effects } from './render/effects';
 import { Renderer } from './render/renderer';
 import { Spray } from './render/spray';
+import { loadView, saveView } from './save/view';
 import type { MoonInput } from './sim/moon';
 import { Sim, type Command } from './sim/sim';
 import { createState, type GameState } from './sim/state';
 import type { StartOptions } from './start';
 import { Controls } from './ui/controls';
 import { Hud } from './ui/hud';
+import { ViewArrows, type Side } from './ui/view-arrows';
 
 const NO_COMMANDS: readonly Command[] = [];
 
@@ -23,6 +25,7 @@ export class Game {
   private readonly spray: Spray;
   private readonly controls: Controls;
   private readonly hud: Hud;
+  private readonly arrows: ViewArrows;
   private readonly clock = new Clock(screen.loop);
   private readonly calm = window.matchMedia('(prefers-reduced-motion: reduce)');
   private frame: number | null = null;
@@ -34,6 +37,7 @@ export class Game {
     this.state.resonance.level = resonance;
     this.sim = new Sim(content, this.state);
     this.camera = new Camera(view.camera, content.moon.range);
+    this.camera.show(loadView() ?? view.camera.firstView);
     this.spray = new Spray(view.spray, content.sand.value, this.state);
 
     const canvas = document.createElement('canvas');
@@ -47,6 +51,8 @@ export class Game {
       (fromX, fromY, toX, toY, out) => this.camera.drag(fromX, fromY, toX, toY, out),
       screen.controls,
     );
+    this.arrows = new ViewArrows(app, screen.text.views, (side) => this.turn(side));
+    this.arrows.show((side) => this.camera.canTurn(side));
     this.renderer = Renderer.create(canvas, view.camera, view.spray.max);
     if (!this.renderer) {
       this.hud.say(screen.text.noWebGL);
@@ -100,6 +106,7 @@ export class Game {
   step(input: MoonInput): void {
     const { state, camera } = this;
     const events = this.sim.step(input, NO_COMMANDS);
+    camera.step();
     camera.follow(state.moon.x);
     const from = camera.from;
     const to = from + view.camera.columns;
@@ -115,6 +122,15 @@ export class Game {
     this.shake(still ? 0 : effects.shake);
     this.renderer?.draw(state, this.camera, effects, this.spray, still);
     this.hud.draw(state, still ? 0 : effects.flash * view.effects.flash.grow);
+  }
+
+  /** Turns to the next view on that side, if there is one, and remembers it. */
+  private turn(side: Side): void {
+    const { camera } = this;
+    if (!camera.canTurn(side)) return;
+    camera.turn(side, this.calm.matches);
+    saveView(camera.view);
+    this.arrows.show((side) => camera.canTurn(side));
   }
 
   private shake(size: number): void {

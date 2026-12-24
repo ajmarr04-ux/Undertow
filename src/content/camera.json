@@ -7,7 +7,24 @@
   "farther": 260,
   "distance": { "min": 40, "max": 1500, "halvings": 24 },
   "tallBelow": 0.8,
-  "wide": { "yaw": 45, "pitch": 40, "lookAt": { "y": 13, "row": 43 }, "across": 0.98, "upright": 0.86 },
-  "tall": { "yaw": 65, "pitch": 38, "lookAt": { "y": 13, "row": 31 }, "across": 1.6, "upright": 0.8 },
+  "views": [
+    {
+      "name": "along",
+      "wide": { "yaw": 90, "pitch": 35, "lookAt": { "y": 24, "row": 48 }, "aside": -48, "across": 1.6, "upright": 1.2 },
+      "tall": { "yaw": 90, "pitch": 35, "lookAt": { "y": 18, "row": 42 }, "aside": -42, "across": 1.8, "upright": 1.1 }
+    },
+    {
+      "name": "corner",
+      "wide": { "yaw": 45, "pitch": 40, "lookAt": { "y": 13, "row": 43 }, "aside": 0, "across": 0.98, "upright": 0.86 },
+      "tall": { "yaw": 65, "pitch": 38, "lookAt": { "y": 13, "row": 31 }, "aside": 0, "across": 1.6, "upright": 0.8 }
+    },
+    {
+      "name": "facing",
+      "wide": { "yaw": 0, "pitch": 41, "lookAt": { "y": 20, "row": 43 }, "aside": 0, "across": 0.98, "upright": 0.9 },
+      "tall": { "yaw": 0, "pitch": 41, "lookAt": { "y": 13, "row": 40 }, "aside": 0, "across": 2.4, "upright": 0.9 }
+    }
+  ],
+  "firstView": "corner",
+  "changeSeconds": 0.45,
   "show": { "bottom": -5, "cliffTop": 38, "cliffBack": 80, "moonRadius": 5 }
 }

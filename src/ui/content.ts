@@ -30,6 +30,8 @@ export interface ScreenContent {
     readonly multiplier: string;
     /** Never more than 12 words. */
     readonly hints: { readonly drag: string; readonly back: string };
+    /** Names of the two arrows, for screen readers. */
+    readonly views: { readonly left: string; readonly right: string };
     readonly noWebGL: string;
   };
 }

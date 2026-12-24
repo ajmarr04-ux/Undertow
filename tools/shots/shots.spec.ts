@@ -1,6 +1,7 @@
 import { mkdir, readFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import type { Game } from '../../src/game';
 import { serveBuild } from '../../tests/subfolder';
 import { playGame, playPrototype, type Play } from './play';
 
@@ -22,6 +23,9 @@ const moments: Readonly<Record<string, Play>> = {
   swell: { swings: 30, into: 0.5 },
   undertow: { swings: 31, into: 0.5 },
 };
+
+/** Spec 3.2, taken at the moment `swell`. The pictures of moments use the view of a new game. */
+const views = ['along', 'corner', 'facing'];
 
 /** A line of help fades for 0.6 s after it is done, which is longer where drawing is slow. */
 async function takePicture(page: Page): Promise<Buffer> {
@@ -92,6 +96,26 @@ for (const viewport of sizes) {
         ]);
         await sideBySide(browser, reference, game, `shots/compare/${name}`);
         await ours.screenshot({ path: `shots/${name}` });
+      } finally {
+        server.close();
+      }
+    });
+  }
+  for (const view of views) {
+    const name = `view-${view}-${viewport.width}x${viewport.height}.png`;
+    test(name, async ({ page }) => {
+      const server = await serveBuild();
+      try {
+        await page.setViewportSize(viewport);
+        // As a player who chose this view last time.
+        await page.addInitScript((view) => localStorage.setItem('undertow.view', view), view);
+        await takeGame(page, server.url, moments.swell!);
+        expect(
+          await page.evaluate(
+            () => (window as unknown as { undertow: Game }).undertow.camera.view,
+          ),
+        ).toBe(view);
+        await page.screenshot({ path: `shots/${name}` });
       } finally {
         server.close();
       }

@@ -96,6 +96,47 @@ header b {
   text-shadow: 0 2px 0 #0008;
 }
 
+/* At thumb height, and above the hint. */
+.turn {
+  position: fixed;
+  bottom: 30%;
+  width: 48px;
+  height: 48px;
+  padding: 10px;
+  border: 0;
+  border-radius: 0;
+  background: #181b42a6;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.turn.left {
+  left: max(8px, env(safe-area-inset-left));
+}
+
+.turn.right {
+  right: max(8px, env(safe-area-inset-right));
+}
+
+.turn svg {
+  display: block;
+  fill: currentColor;
+  shape-rendering: crispEdges;
+}
+
+.turn.right svg {
+  transform: scaleX(-1);
+}
+
+.turn[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.turn:focus-visible {
+  outline: 3px solid var(--moon);
+}
+
 #hint {
   position: fixed;
   inset: auto 16px calc(84px + env(safe-area-inset-bottom));

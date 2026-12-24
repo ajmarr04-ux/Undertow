@@ -1,13 +1,18 @@
 import type { Draw } from '../sim/content';
 
-/** How the coast is framed in a window of a certain shape. */
+/** How the coast is framed in one view, in a window of a certain shape. */
 export interface Framing {
-  /** How the Corner view turns and tilts, in degrees. */
+  /** How the view turns and tilts, in degrees. */
   readonly yaw: number;
   readonly pitch: number;
   /** The place in the middle of the picture. `row` counts from the deep. */
   readonly lookAt: { readonly y: number; readonly row: number };
-  /** How far the corners of those columns may reach, 1 being the edge of the window. */
+  /**
+   * How far the eye stands to the right of straight behind that place, in columns. Off to the side
+   * of the sea it never sees the back of a column, which is not drawn.
+   */
+  readonly aside: number;
+  /** How far the corners of the nearby columns may reach, 1 being the edge of the window. */
   readonly across: number;
   readonly upright: number;
 }
@@ -28,8 +33,16 @@ export interface CameraContent {
   readonly distance: { readonly min: number; readonly max: number; readonly halvings: number };
   /** Windows with less width than this share of their height are framed as `tall`. */
   readonly tallBelow: number;
-  readonly wide: Framing;
-  readonly tall: Framing;
+  /** From left to right, as the arrows step through them. */
+  readonly views: readonly {
+    readonly name: string;
+    readonly wide: Framing;
+    readonly tall: Framing;
+  }[];
+  /** The view of a player who has not chosen one. */
+  readonly firstView: string;
+  /** How long a change of view takes. */
+  readonly changeSeconds: number;
   /** The parts of those columns that must fit, as heights and one row, and the room the moon needs. */
   readonly show: {
     readonly bottom: number;

@@ -1,4 +1,4 @@
-import { MOON_Y, NX, SEA, Z0 } from '../sim/constants';
+import { DT, MOON_Y, NX, SEA, Z0 } from '../sim/constants';
 import type { MoonContent } from '../sim/content';
 import type { CameraContent, Framing } from './content';
 
@@ -10,7 +10,30 @@ type Vector = readonly [x: number, y: number, z: number];
 const dot = (a: Vector, b: Vector): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const radians = (degrees: number): number => (degrees * Math.PI) / 180;
 
-/** The Corner view. The shape of the window sets how it turns. It only ever slides along the coast. */
+/** The directions of the picture: right, up, and back to the eye. */
+const axes = (yaw: number, pitch: number): readonly [right: Vector, up: Vector, back: Vector] => [
+  [Math.cos(yaw), 0, -Math.sin(yaw)],
+  [-Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), -Math.cos(yaw) * Math.sin(pitch)],
+  [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)],
+];
+
+/** A framing on the way from one to another. */
+const between = (a: Framing, b: Framing, share: number): Framing => {
+  const mix = (from: number, to: number): number => from + (to - from) * share;
+  return {
+    yaw: mix(a.yaw, b.yaw),
+    pitch: mix(a.pitch, b.pitch),
+    lookAt: { y: mix(a.lookAt.y, b.lookAt.y), row: mix(a.lookAt.row, b.lookAt.row) },
+    aside: mix(a.aside, b.aside),
+    across: mix(a.across, b.across),
+    upright: mix(a.upright, b.upright),
+  };
+};
+
+/**
+ * One of a few fixed views, or the way from one to the next. The shape of the window sets how each
+ * is framed. Apart from a change of view, the camera only ever slides along the coast.
+ */
 export class Camera {
   /** Turns a place in the bay into a place in the picture. For WebGL, by columns. */
   readonly matrix = new Float32Array(16);
@@ -25,19 +48,25 @@ export class Camera {
   /** How far the whole picture is pushed aside, in CSS pixels. */
   private pushX = 0;
   private pushY = 0;
-  /** From the place looked at to the eye. */
+  /** The chosen view, as its place in the list. During a change, the one it turns to. */
+  private chosen: number;
+  /** How the coast is framed now. During a change it lies between two views. */
+  private framing: Framing;
+  /** From the place looked at to the eye, without the step aside. */
   private distance = 1;
-  private lookAt: Framing['lookAt'];
   private right: Vector = [1, 0, 0];
   private up: Vector = [0, 1, 0];
   private back: Vector = [0, 0, 1];
+  /** A change of view, or null when there is none. `done` goes from 0 to 1. */
+  private change: { readonly from: Framing; done: number } | null = null;
   private readonly content: CameraContent;
   private readonly range: MoonContent['range'];
 
   constructor(content: CameraContent, range: MoonContent['range']) {
     this.content = content;
     this.range = range;
-    this.lookAt = content.wide.lookAt;
+    this.chosen = content.views.findIndex(({ name }) => name === content.firstView);
+    this.framing = this.target;
     this.fit(1, 1);
   }
 
@@ -46,57 +75,113 @@ export class Camera {
     return this.middle - this.content.columns / 2;
   }
 
+  /** Name of the chosen view. */
+  get view(): string {
+    return this.content.views[this.chosen]!.name;
+  }
+
+  /** Whether there is another view on that side of the chosen one. */
+  canTurn(by: -1 | 1): boolean {
+    return this.content.views[this.chosen + by] !== undefined;
+  }
+
+  /** Goes to the view of that name at once. A name that is not known changes nothing. */
+  show(name: string): void {
+    const index = this.content.views.findIndex((view) => view.name === name);
+    if (index < 0) return;
+    this.chosen = index;
+    this.change = null;
+    this.frame();
+  }
+
+  /** Starts to turn to the next view on that side, or turns at once. Stops at each end. */
+  turn(by: -1 | 1, atOnce: boolean): void {
+    if (!this.canTurn(by)) return;
+    this.chosen += by;
+    this.change = atOnce ? null : { from: this.framing, done: 0 };
+    this.frame();
+  }
+
+  /** Goes on with a change of view, by one step of the game. */
+  step(): void {
+    const { change } = this;
+    if (!change) return;
+    change.done += DT / this.content.changeSeconds;
+    // Steps of 1/60 s do not add up to exactly 1.
+    if (change.done > 1 - 1e-9) this.change = null;
+    this.frame();
+  }
+
+  /** How the chosen view frames the coast in a window of this shape. */
+  private get target(): Framing {
+    const { tall, wide } = this.content.views[this.chosen]!;
+    return this.width / this.height < this.content.tallBelow ? tall : wide;
+  }
+
   /** The moon can be this far from the middle before the camera follows it. */
   private get slack(): number {
     return (this.content.columns / 2) * this.content.still;
   }
 
-  /** Turns to the coast, and backs off until the nearby columns and every place the moon can be without moving the view fit. */
+  /** Fits the picture to a window. */
   fit(width: number, height: number): void {
-    const { halfAngle, tallBelow, tall, wide, distance, show, columns } = this.content;
     this.width = Math.max(1, width);
     this.height = Math.max(1, height);
-    const shape = this.width / this.height;
-    const framing = shape < tallBelow ? tall : wide;
-    this.lookAt = framing.lookAt;
-    const yaw = radians(framing.yaw);
-    const pitch = radians(framing.pitch);
-    this.right = [Math.cos(yaw), 0, -Math.sin(yaw)];
-    this.up = [-Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), -Math.cos(yaw) * Math.sin(pitch)];
-    this.back = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
-    this.tanY = Math.tan(halfAngle);
-    this.tanX = this.tanY * shape;
+    this.tanY = Math.tan(this.content.halfAngle);
+    this.tanX = (this.tanY * this.width) / this.height;
+    this.frame();
+  }
 
-    const fits = (x: number, y: number, row: number, across: number, upright: number): boolean => {
-      const place: Vector = [x, y - this.lookAt.y, this.lookAt.row - row];
-      const depth = this.distance - dot(place, this.back);
+  /**
+   * Turns to the coast, and backs off until the nearby columns and every place the moon can be
+   * without moving the view fit. So the moon stays in the window during a change too.
+   */
+  private frame(): void {
+    const { target, change } = this;
+    // Eases in and out.
+    this.framing = change
+      ? between(change.from, target, change.done * change.done * (3 - 2 * change.done))
+      : target;
+    const { distance, show, columns } = this.content;
+    const { framing, tanX, tanY } = this;
+    const { lookAt, aside, across, upright } = framing;
+    const [right, up, back] = axes(radians(framing.yaw), radians(framing.pitch));
+
+    const fits = (
+      far: number, x: number, y: number, row: number, across: number, upright: number,
+    ): boolean => {
+      const place: Vector = [x, y - lookAt.y, lookAt.row - row];
+      const depth = far - dot(place, back);
       return (
-        Math.abs(dot(place, this.right)) <= across * depth * this.tanX &&
-        Math.abs(dot(place, this.up)) <= upright * depth * this.tanY
+        Math.abs(dot(place, right) - aside + (aside / far) * depth) <= across * depth * tanX &&
+        Math.abs(dot(place, up)) <= upright * depth * tanY
       );
     };
-    const everythingFits = (): boolean => {
+    const everythingFits = (far: number): boolean => {
       for (const side of [-1, 1]) {
         const edge = (side * columns) / 2;
-        const { across, upright } = framing;
-        if (!fits(edge, show.bottom, 0, across, upright)) return false;
-        if (!fits(edge, SEA, 0, across, upright)) return false;
-        if (!fits(edge, show.cliffTop, show.cliffBack, across, upright)) return false;
-        if (!fits(edge, MOON_Y, Z0, across, upright)) return false;
+        if (!fits(far, edge, show.bottom, 0, across, upright)) return false;
+        if (!fits(far, edge, SEA, 0, across, upright)) return false;
+        if (!fits(far, edge, show.cliffTop, show.cliffBack, across, upright)) return false;
+        if (!fits(far, edge, MOON_Y, Z0, across, upright)) return false;
         const x = side * (this.slack + show.moonRadius);
-        if (!fits(x, MOON_Y, this.range.edge - show.moonRadius, 1, 1)) return false;
-        if (!fits(x, MOON_Y, Z0 + this.range.pastCliff + show.moonRadius, 1, 1)) return false;
+        if (!fits(far, x, MOON_Y, this.range.edge - show.moonRadius, 1, 1)) return false;
+        const last = Z0 + this.range.pastCliff + show.moonRadius;
+        if (!fits(far, x, MOON_Y, last, 1, 1)) return false;
       }
       return true;
     };
     let near = distance.min;
     let far = distance.max;
     for (let k = 0; k < distance.halvings; k++) {
-      this.distance = (near + far) / 2;
-      if (everythingFits()) far = this.distance;
-      else near = this.distance;
+      const middle = (near + far) / 2;
+      if (everythingFits(middle)) far = middle;
+      else near = middle;
     }
     this.distance = far;
+    this.right = right;
+    this.up = up;
+    this.back = back;
     this.place();
   }
 
@@ -118,12 +203,15 @@ export class Camera {
 
   /** Writes `matrix`. */
   private place(): void {
-    const { right, up, back, matrix, distance, tanX, tanY, lookAt } = this;
+    const { right, up, back, matrix, distance, tanX, tanY } = this;
+    const { aside, lookAt } = this.framing;
+    // The eye stands aside, and the window moves the other way, so the middle stays the middle.
+    const lean = aside / distance;
     const near = Math.max(1, distance - this.content.nearer);
     const far = distance + this.content.farther;
     const depth = -(far + near) / (far - near);
     for (let k = 0; k < 3; k++) {
-      matrix[k * 4] = right[k]! / tanX;
+      matrix[k * 4] = (right[k]! - lean * back[k]!) / tanX;
       matrix[k * 4 + 1] = up[k]! / tanY;
       matrix[k * 4 + 2] = depth * back[k]!;
       matrix[k * 4 + 3] = -back[k]!;
@@ -135,7 +223,7 @@ export class Camera {
     const across = right[0] * x + right[1] * y + right[2] * z;
     const upright = up[0] * x + up[1] * y + up[2] * z;
     const toward = back[0] * x + back[1] * y + back[2] * z + distance;
-    matrix[12] = -across / tanX;
+    matrix[12] = (lean * toward - across - aside) / tanX;
     matrix[13] = -upright / tanY;
     matrix[14] = -depth * toward - (2 * far * near) / (far - near);
     matrix[15] = toward;
@@ -147,8 +235,8 @@ export class Camera {
 
   /**
    * How far the moon must move, in columns and rows, for a finger that moves between two places in
-   * the window. The moon's own height is used, so it stays under the finger. Sliding the camera
-   * does not change the answer.
+   * the window. The moon's own height is used, so it stays under the finger. Only how
+   * the camera stands now counts, so sliding or turning it never moves the moon.
    */
   drag(fromX: number, fromY: number, toX: number, toY: number, out: Float64Array): void {
     this.pick(toX, toY, out);
@@ -161,15 +249,16 @@ export class Camera {
 
   /** The column and row that a place in the window shows, at the height of the moon. */
   private pick(px: number, py: number, out: Float64Array): void {
-    const { right, up, back, distance, lookAt } = this;
-    const x = ((px / this.width) * 2 - 1) * this.tanX;
+    const { right, up, back, distance } = this;
+    const { aside, lookAt } = this.framing;
+    const x = ((px / this.width) * 2 - 1) * this.tanX - aside / distance;
     const y = (1 - (py / this.height) * 2) * this.tanY;
     const rayX = right[0] * x + up[0] * y - back[0];
     const rayY = right[1] * x + up[1] * y - back[1];
     const rayZ = right[2] * x + up[2] * y - back[2];
     const far = (MOON_Y - lookAt.y - back[1] * distance) / rayY;
-    out[0] = this.middle + back[0] * distance + rayX * far;
-    out[1] = lookAt.row - back[2] * distance - rayZ * far;
+    out[0] = this.middle + back[0] * distance + right[0] * aside + rayX * far;
+    out[1] = lookAt.row - back[2] * distance - right[2] * aside - rayZ * far;
   }
 
   /** Where in the window, in CSS pixels, a place in the bay is seen. */
