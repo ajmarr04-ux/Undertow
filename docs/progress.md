@@ -7,3 +7,4 @@
 | 1.3 | 64 unit, 1 e2e passed | 9ecafb6 | Volume dips up to 4.5% with the widest moon at the strongest pull; cap it when moon.reach is added |
 | 1.4 | 85 unit, 1 e2e passed | 20e4f63 | First slab 18 of 20 coasts in 5 to 12 s, all within 25%. Even coast gain 34% on average, single coasts 15 to 53%. Result depends on where the staying bot stands |
 | 1.5 | 100 unit, 1 e2e passed | bd13eb7 | Best tempo 4.5 times 0.6 and 3.6 times 1.5, mean of 8 coasts with a smooth swing between rows 10 and 50. Wider swings fall below 3 times 1.5, in the prototype too. T climbs to its limit when the moon stays in one deep cove |
+| 1.6 | 114 unit, 1 e2e passed | aa15386 | Step 2.2 ms average, 4.2 ms at the 99th percentile here; GitHub's machine not measured. Sand is the same with sleep in constant play. With rests, single coasts move up to 2.8% and the total 0.5%. Sleep saves nothing in a busy bay |

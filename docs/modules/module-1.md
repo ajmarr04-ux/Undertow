@@ -77,8 +77,8 @@ Sleeping tiles, no allocation in `step`, and a benchmark in `npm run check`.
 
 **Done when**
 
-- [ ] Average and 99th percentile are within budget at 240 columns, and the numbers are printed
-- [ ] Results with and without sleeping tiles differ by less than 2% in sand after 2 minutes
+- [x] Average and 99th percentile are within budget at 240 columns, and the numbers are printed
+- [x] Results with and without sleeping tiles differ by less than 2% in sand after 2 minutes
 
 ## 1.7 Renderer and input
 
