@@ -9,10 +9,23 @@ import { multiplierOf, stepResonance, type Beat } from './resonance';
 import { stepSand } from './sand';
 import { countCalm, createAwake, wakeTiles, type Awake } from './sleep';
 import type { GameState } from './state';
+import { buy, levelOf } from './upgrades';
 import { createWaterScratch, stepWater, type WaterScratch } from './water';
 
-/** Something the player buys or places. There is nothing yet. */
-export type Command = never;
+/** Something the player does. `buy` takes one level of the upgrade `id`, if it can be paid for. */
+export interface BuyCommand {
+  readonly type: 'buy';
+  readonly id: string;
+}
+
+export type Command = BuyCommand;
+
+/** One level of the upgrade `id` has been bought, and it now has `level`. */
+export interface BuyEvent {
+  readonly type: 'bought';
+  readonly id: string;
+  readonly level: number;
+}
 
 /** A slab of `columns` columns has let go of the cliff. It started at column `x`, row `z`. */
 export interface SlabEvent {
@@ -38,7 +51,7 @@ export interface RhythmEvent {
 }
 
 /** Something that happened, for the UI, audio and hints. */
-export type SimEvent = SlabEvent | LayerEvent | RhythmEvent;
+export type SimEvent = BuyEvent | SlabEvent | LayerEvent | RhythmEvent;
 
 type Writable<T> = { -readonly [K in keyof T]: T[K] };
 
@@ -54,10 +67,13 @@ export class Sim {
   private readonly slabEvent: Writable<SlabEvent> = { type: 'slab', columns: 0, x: 0, z: 0 };
   private readonly layerEvent: Writable<LayerEvent> = { type: 'layer', layer: 0 };
   private readonly rhythmEvent: Writable<RhythmEvent> = { type: 'hit', steps: 0 };
+  // One for each upgrade, as several can be bought in a step.
+  private readonly buyEvents: readonly Writable<BuyEvent>[];
 
   constructor(content: Content, state: GameState) {
     this.content = content;
     this.state = state;
+    this.buyEvents = content.upgrades.list.map(({ id }) => ({ type: 'bought', id, level: 0 }));
   }
 
   /**
@@ -65,11 +81,12 @@ export class Sim {
    * the next step.
    */
   step(input: MoonInput, commands: readonly Command[]): readonly SimEvent[] {
-    void commands;
     const { content, state, awake, events, slabEvent, layerEvent, rhythmEvent } = this;
     const { resonance } = state;
     events.length = 0;
     state.tick++;
+    // First, so that what is bought counts from this step on.
+    for (let k = 0; k < commands.length; k++) this.purchase(commands[k]!.id);
     wakeTiles(state, content.sleep, awake);
     stepMoon(state.moon, content.moon, input, state.tick);
     const { pull } = content.moon;
@@ -102,5 +119,15 @@ export class Sim {
     }
     countCalm(state, content, this.waterScratch, awake);
     return events;
+  }
+
+  private purchase(id: string): void {
+    const { state, events } = this;
+    const { upgrades } = this.content;
+    const row = buy(state, upgrades, id);
+    if (row < 0) return;
+    const event = this.buyEvents[row]!;
+    event.level = levelOf(state, id);
+    events.push(event);
   }
 }

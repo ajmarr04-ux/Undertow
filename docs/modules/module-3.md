@@ -13,9 +13,9 @@ JSON format with checks, costs, effects as add or multiply on named stats, purch
 
 **Done when**
 
-- [ ] A bad content file fails the build with a clear message
-- [ ] Every row in section 7 loads
-- [ ] Buying never takes a currency below 0
+- [x] A bad content file fails the build with a clear message
+- [x] Every row in section 7 loads
+- [x] Buying never takes a currency below 0
 
 ## 3.2 Shop
 

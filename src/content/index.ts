@@ -1,5 +1,5 @@
 import type { SeaLook, ViewContent } from '../render/content';
-import type { Content, RockLayer, SeaBed } from '../sim/content';
+import type { Content, RockLayer, SeaBed, UpgradesContent } from '../sim/content';
 import type { IdleContent } from '../sim/idle';
 import type { ScreenContent } from '../ui/content';
 import bed from './bed.json';
@@ -23,6 +23,7 @@ import sleep from './sleep.json';
 import spray from './spray.json';
 import start from './start.json';
 import text from './text.json';
+import upgradeRows from './upgrades.json';
 import water from './water.json';
 
 /** One sea as it is written in seas.json: all that makes it different from the others. */
@@ -33,12 +34,14 @@ interface Sea extends SeaLook {
   readonly layers: readonly (RockLayer & SeaLook['layers'][number])[];
 }
 const list: readonly Sea[] = seaList;
+// The build checks the file, so the currencies in it are known ones. See tools/content/check.ts.
+const upgrades = upgradeRows as UpgradesContent;
 
 /** The numbers of each sea, from the first to the third. Most are the same in all of them. */
 export const seas: readonly Content[] = list.map((sea) => ({
   seaBed: sea.bed,
   layers: { ...layers, ore: sea.ore, list: sea.layers },
-  land, bed, boulders, cloud, moon, water, cliff, sand, resonance, sleep,
+  land, bed, boulders, cloud, moon, water, cliff, sand, resonance, sleep, upgrades,
 }));
 
 /** The first sea, where a new game begins. */

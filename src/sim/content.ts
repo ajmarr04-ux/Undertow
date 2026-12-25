@@ -366,6 +366,38 @@ export interface CloudContent {
   readonly least: number;
 }
 
+/** What an upgrade is paid in. Each is a number in the state. */
+export type Currency = 'sand' | 'gold' | 'pearls' | 'phases';
+
+/** The first level costs `base`, and each next one `growth` times as much. Or a price for each level. */
+export type Cost =
+  | { readonly base: number; readonly growth: number }
+  | { readonly levels: readonly number[] };
+
+/** What each level does to a stat: adds `add` to it, or multiplies it by `multiply`. */
+export type Effect =
+  | { readonly stat: string; readonly add: number }
+  | { readonly stat: string; readonly multiply: number };
+
+export interface Upgrade {
+  readonly id: string;
+  readonly name: string;
+  readonly currency: Currency;
+  /** The highest level. */
+  readonly max: number;
+  readonly cost: Cost;
+  readonly effects: readonly Effect[];
+}
+
+export interface UpgradesContent {
+  /**
+   * Every stat an effect may name, and its value with nothing bought. A stat is a change to a number
+   * in the other files: 1 for one that is scaled, 0 for one that is added to.
+   */
+  readonly stats: Readonly<Record<string, number>>;
+  readonly list: readonly Upgrade[];
+}
+
 /** All the numbers the simulation plays with in one sea. The files are in src/content. */
 export interface Content {
   readonly seaBed: SeaBed;
@@ -380,4 +412,6 @@ export interface Content {
   readonly sand: SandContent;
   readonly resonance: ResonanceContent;
   readonly sleep: SleepContent;
+  /** The same in every sea. */
+  readonly upgrades: UpgradesContent;
 }

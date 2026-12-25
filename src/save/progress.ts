@@ -1,12 +1,10 @@
 import { averageFace } from '../sim/coast';
 import { Z0 } from '../sim/constants';
 import type { Content } from '../sim/content';
+import { boughtLevels, RESONANCE, setLevels } from '../sim/upgrades';
 import { buildWorld, type GameState } from '../sim/state';
 import { applyCoast, type Coast } from './coast';
 import type { SaveContent } from './content';
-
-/** The upgrade that the state keeps as the level of resonance. */
-export const RESONANCE = 'res.level';
 
 /** What a player has earned and bought. None of it is ever lost to a damaged coast. */
 export interface Progress {
@@ -83,9 +81,14 @@ export function readProgress(
   };
 }
 
-/** The progress of a game now. `kept` holds what the state does not know of. */
+/**
+ * The progress of a game now. `kept` holds what the state does not know of, such as an upgrade that
+ * no row has. A level is never taken away.
+ */
 export function takeProgress(state: GameState, kept: Progress): Progress {
   const { level } = state.resonance;
+  const upgrades = { ...kept.upgrades, ...boughtLevels(state) };
+  if (level > 0) upgrades[RESONANCE] = level;
   return {
     ...kept,
     seed: state.seed,
@@ -93,7 +96,9 @@ export function takeProgress(state: GameState, kept: Progress): Progress {
     layer: state.layer,
     sand: state.sand,
     gold: state.gold,
-    upgrades: level > 0 ? { ...kept.upgrades, [RESONANCE]: level } : kept.upgrades,
+    pearls: state.pearls,
+    phases: state.phases,
+    upgrades,
   };
 }
 
@@ -117,5 +122,8 @@ export function restoreGame(
   }
   state.sand = progress.sand;
   state.gold = progress.gold;
+  state.pearls = progress.pearls;
+  state.phases = progress.phases;
+  setLevels(state, progress.upgrades);
   state.resonance.level = Math.min(maxResonance, progress.upgrades[RESONANCE] ?? 0);
 }

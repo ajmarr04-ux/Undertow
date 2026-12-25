@@ -5,6 +5,7 @@ import { buildLand, layerAtDepth } from './land';
 import { resetMoon, type Moon } from './moon';
 import { createRandom, seedRandom } from './random';
 import { createResonance, resetResonance, type Resonance } from './resonance';
+import { createLevels, setLevels } from './upgrades';
 
 /**
  * One value per column, at index `z * NX + x`, so neighbours along the coast sit side by side in
@@ -59,6 +60,11 @@ export interface GameState {
   /** Sand and gold earned. */
   sand: number;
   gold: number;
+  /** Nothing earns these yet. */
+  pearls: number;
+  phases: number;
+  /** Level of each upgrade, by its ID. See upgrades.ts. */
+  readonly upgrades: Record<string, number>;
   /** What the rhythm multiplies by. Resonance sets it in every step. */
   multiplier: number;
   /** For how many steps each tile has been calm, up to `sleep.after`. See sleep.ts. */
@@ -81,6 +87,9 @@ export function createState(content: Content, seed: number, offset = 0): GameSta
     layer: 0,
     sand: 0,
     gold: 0,
+    pearls: 0,
+    phases: 0,
+    upgrades: createLevels(content.upgrades),
     multiplier: 1,
     calm: new Uint8Array(TILES),
     rng: createRandom(),
@@ -120,6 +129,9 @@ export function buildWorld(state: GameState, content: Content, seed: number, off
   state.layer = layerAtDepth(content.layers, offset);
   state.sand = 0;
   state.gold = 0;
+  state.pearls = 0;
+  state.phases = 0;
+  setLevels(state, {});
   state.multiplier = 1;
   state.calm.fill(0);
   seedRandom(state.rng, state.seed);

@@ -30,18 +30,26 @@ let written: string;
 let carved: GameState;
 
 beforeAll(() => {
-  state = playedGame(7, 1500);
+  state = own(playedGame(7, 1500));
   state.sand = 1234.56789;
   state.gold = 8.25;
   progress = takeProgress(state, bought);
   written = writeSave(state, progress, 'facing', context);
   // Flint chalk, worn soft, with boulders on the bed, mud in the water and slabs coming down.
-  carved = playedGame(7, 0, 100, 0.05);
+  carved = own(playedGame(7, 0, 100, 0.05));
   for (let x = 20; x < 220; x += 25) leaveBoulder(carved, content, x, 40);
   play(carved, 8, 1500);
   for (let x = 0; x < NX; x++) carved.world.cloud[30 * NX + x] = 0.5;
   play(carved, 9, 60);
 }, 10 * 60_000);
+
+/** Puts into a game what `bought` says was bought, as a game that had bought it would hold it. */
+const own = (game: GameState): GameState => {
+  game.pearls = bought.pearls;
+  game.phases = bought.phases;
+  Object.assign(game.upgrades, bought.upgrades);
+  return game;
+};
 
 const ok = (text: string): Save => {
   const read = readSave(text, context);
@@ -118,7 +126,7 @@ describe('a save', () => {
       expect(hashState(back)).toBe(hashState(on));
     }
     // One that was never saved, against one that stopped halfway.
-    const straight = playedGame(11, 900);
+    const straight = own(playedGame(11, 900));
     const stopped = restored(ok(writeSave(straight, takeProgress(straight, bought), 'corner', context)));
     play(straight, 5, 900);
     play(stopped, 5, 900);
@@ -242,5 +250,22 @@ describe('version 0, the game before saves', () => {
       kind: 'ok',
       save: { view: 'along', progress: newProgress(screen.start.seed), coast: null },
     });
+  });
+});
+
+describe('what has been bought', () => {
+  it('comes back into the game from a save, and stays when it is saved again', () => {
+    const save = ok(writeSave(state, { ...progress, upgrades: { ...progress.upgrades, 'old.thing': 2 } }, 'corner', context));
+    const back = restored(save);
+    expect([back.pearls, back.phases]).toEqual([12, 3]);
+    expect([back.upgrades['moon.mass'], back.upgrades['crab.count']]).toEqual([4, 9]);
+    back.pearls = 2;
+    back.upgrades['moon.mass'] = 5;
+    const again = takeProgress(back, save.progress);
+    expect(again.pearls).toBe(2);
+    expect(again.upgrades).toEqual({ 'moon.mass': 5, 'crab.count': 9, 'res.level': 3, 'old.thing': 2 });
+    // A game without them takes them away from the state, not the other way round.
+    restoreGame(back, seas, newProgress(1), null, MOST);
+    expect([back.pearls, back.upgrades['moon.mass']]).toEqual([0, 0]);
   });
 });
