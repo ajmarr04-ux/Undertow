@@ -76,6 +76,6 @@ Try all three views on a phone and a computer.
 
 **Look for**
 
-- [ ] Which view do you use most? Should it be the default?
+- [x] Which view do you use most? Should it be the default?
 - [ ] Can you tell where the coast is uneven just by looking?
 - [ ] Do you want to go and level it?
