@@ -21,8 +21,8 @@
     },
     {
       "name": "facing",
-      "wide": { "yaw": 0, "pitch": 41, "lookAt": { "y": 20, "row": 43 }, "aside": 0, "across": 0.98, "upright": 0.9 },
-      "tall": { "yaw": 0, "pitch": 41, "lookAt": { "y": 13, "row": 40 }, "aside": 0, "across": 2.4, "upright": 0.9 }
+      "wide": { "yaw": 0, "pitch": 47, "lookAt": { "y": 20, "row": 43 }, "aside": 0, "across": 0.98, "upright": 0.9 },
+      "tall": { "yaw": 0, "pitch": 47, "lookAt": { "y": 13, "row": 40 }, "aside": 0, "across": 2.4, "upright": 0.9 }
     }
   ],
   "firstView": "corner",

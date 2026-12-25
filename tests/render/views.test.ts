@@ -61,7 +61,8 @@ describe('the three views', () => {
     const [along, corner, facing] = views as [(typeof views)[0], (typeof views)[0], (typeof views)[0]];
     for (const shape of ['wide', 'tall'] as const) {
       expect(along[shape]).toMatchObject({ yaw: 90, pitch: 35 });
-      expect(facing[shape]).toMatchObject({ yaw: 0, pitch: 41 });
+      // The owner's choice after playing, docs/decisions.md 2.6.
+      expect(facing[shape]).toMatchObject({ yaw: 0, pitch: 47 });
     }
     expect(corner.wide).toMatchObject({ yaw: 45, pitch: 40 });
     // The owner's choice for tall windows, docs/decisions.md 1.8.

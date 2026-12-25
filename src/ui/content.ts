@@ -23,12 +23,17 @@ export interface ScreenContent {
     readonly edge: {
       /** How far in the edge reaches, as a share of the shorter side of the window. */
       readonly width: number;
-      /** Columns per second at the very edge. It falls to 0 where the edge ends. */
-      readonly speed: number;
+      /** The outermost share of that, where the moon is carried at full speed. */
+      readonly full: number;
+      /**
+       * How fast the coast slides past the moon on screen at full speed, in shorter sides of the
+       * window per second. It is the same in every view. It falls to 0 where the edge ends.
+       */
+      readonly slide: number;
+      /** Never more columns per second than this. The moon itself cannot go much faster. */
+      readonly fastest: number;
       /** The way the finger goes is measured over this many CSS pixels. */
       readonly lead: number;
-      /** The coast must run at least this steeply out of that side, 1 being straight out. */
-      readonly outward: number;
     };
   };
   readonly hud: {

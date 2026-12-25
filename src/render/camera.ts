@@ -312,11 +312,33 @@ export class Camera {
 
   /** Which way the coast runs on screen at a place in the window, toward the right end. Length 1. */
   coast(px: number, py: number, out: Float64Array): void {
+    this.way(px, py, 1, 0, out);
+  }
+
+  /** Which way it is to the cliff on screen, from a place in the window. Length 1. */
+  cliff(px: number, py: number, out: Float64Array): void {
+    this.way(px, py, 0, 1, out);
+  }
+
+  /**
+   * How many CSS pixels of the coast slide past the moon for each column, when it is carried to that
+   * side. The camera then goes with it, so the moon stays at that end of the still zone.
+   */
+  slide(side: -1 | 1): number {
+    const { edge, pastCliff } = this.range;
+    const row = (edge + Z0 + pastCliff) / 2;
+    const x = this.middle + side * this.slack;
+    const from = this.project(x - 0.5, MOON_Y, row);
+    const to = this.project(x + 0.5, MOON_Y, row);
+    return Math.hypot(to.x - from.x, to.y - from.y);
+  }
+
+  private way(px: number, py: number, columns: number, rows: number, out: Float64Array): void {
     this.pick(px, py, out);
     const column = out[0]!;
     const row = out[1]!;
     const from = this.project(column, MOON_Y, row);
-    const to = this.project(column + 1, MOON_Y, row);
+    const to = this.project(column + columns, MOON_Y, row + rows);
     const length = Math.hypot(to.x - from.x, to.y - from.y);
     out[0] = (to.x - from.x) / length;
     out[1] = (to.y - from.y) / length;

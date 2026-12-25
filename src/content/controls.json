@@ -1,5 +1,5 @@
 {
   "dragGain": 1.15,
   "keySpeed": 55,
-  "edge": { "width": 0.12, "speed": 80, "lead": 24, "outward": 0.3 }
+  "edge": { "width": 0.12, "full": 0.25, "slide": 0.7, "fastest": 110, "lead": 24 }
 }

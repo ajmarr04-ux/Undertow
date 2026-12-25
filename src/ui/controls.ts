@@ -8,6 +8,10 @@ export interface Sight {
   drag(fromX: number, fromY: number, toX: number, toY: number, out: Float64Array): void;
   /** Which way the coast runs on screen at a place in the window, toward the right end. */
   coast(x: number, y: number, out: Float64Array): void;
+  /** Which way it is to the cliff on screen, from a place in the window. */
+  cliff(x: number, y: number, out: Float64Array): void;
+  /** How many pixels of the coast slide past a moon that is carried to that side, for each column. */
+  slide(side: -1 | 1): number;
 }
 
 /**
@@ -117,27 +121,35 @@ export class Controls {
     this.towedY = this.lastY - (y * lead) / length;
   }
 
-  /** How fast the moon goes on along the coast for a finger that is held where it is now. */
+  /**
+   * How fast the moon goes on along the coast for a finger that is held where it is now, in columns
+   * per second. All of it is judged on screen, so that it feels the same in every view.
+   */
   private findCarry(): number {
     const { moved, lastX, lastY, towedX, towedY } = this;
-    const { width, speed, lead, outward } = this.content.edge;
-    if (Math.hypot(lastX - towedX, lastY - towedY) < lead / 2) return 0;
+    const { width, full, slide, fastest, lead } = this.content.edge;
+    const x = lastX - towedX;
+    const y = lastY - towedY;
+    if (Math.hypot(x, y) < lead / 2) return 0;
     // A swing between the deep and the cliff can reach the edge too. It does not carry the moon.
-    this.sight.drag(towedX, towedY, lastX, lastY, moved);
-    if (Math.abs(moved[0]!) <= Math.abs(moved[1]!)) return 0;
-    const side = Math.sign(moved[0]!);
+    this.sight.cliff(lastX, lastY, moved);
+    const swing = x * moved[0]! + y * moved[1]!;
     this.sight.coast(lastX, lastY, moved);
+    const along = x * moved[0]! + y * moved[1]!;
+    if (Math.abs(along) <= Math.abs(swing)) return 0;
+    const side = along < 0 ? -1 : 1;
+    // How far the finger could still go along the coast before it left the window.
+    const { clientWidth, clientHeight } = this.canvas;
     const wayX = moved[0]! * side;
     const wayY = moved[1]! * side;
-    const { clientWidth, clientHeight } = this.canvas;
-    const reach = width * Math.min(clientWidth, clientHeight);
-    // Only the sides of the window where the coast runs out of it count.
-    let nearest = reach;
-    if (wayX < -outward) nearest = Math.min(nearest, lastX);
-    if (wayX > outward) nearest = Math.min(nearest, clientWidth - lastX);
-    if (wayY < -outward) nearest = Math.min(nearest, lastY);
-    if (wayY > outward) nearest = Math.min(nearest, clientHeight - lastY);
-    return side * speed * (1 - Math.max(0, nearest) / reach);
+    const left = Math.max(0, Math.min(
+      wayX === 0 ? Infinity : (wayX < 0 ? lastX : clientWidth - lastX) / Math.abs(wayX),
+      wayY === 0 ? Infinity : (wayY < 0 ? lastY : clientHeight - lastY) / Math.abs(wayY),
+    ));
+    const shorter = Math.min(clientWidth, clientHeight);
+    const share = Math.min(1, (1 - left / (width * shorter)) / (1 - full));
+    if (share <= 0) return 0;
+    return side * share * Math.min(fastest, (slide * shorter) / this.sight.slide(side));
   }
 
   private setKey(key: string, down: boolean): boolean {

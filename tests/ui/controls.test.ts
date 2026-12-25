@@ -132,7 +132,7 @@ describe('a finger that drags along the coast', () => {
       bay.move(...bay.end(side, 2));
       const most = speed() * side;
       expect(most).toBeGreaterThan(half);
-      expect(most).toBeLessThanOrEqual(screen.controls.edge.speed);
+      expect(most).toBeLessThanOrEqual(screen.controls.edge.fastest);
       // A little way back is enough to stop.
       bay.move(...bay.end(side, reach + 2));
       expect(speed()).toBe(0);
@@ -170,6 +170,78 @@ describe('a finger that drags along the coast', () => {
       while (inside(far + 1)) far++;
       bay.move(w / 2 + side * wayX * far, h / 2 + side * wayY * far);
       still();
+    }
+  });
+});
+
+describe('the speed of a moon that is carried', () => {
+  /** How fast the coast slides past the moon on screen, in pixels per second, and in columns. */
+  const carried = (name: string, w: number, h: number, side: -1 | 1) => {
+    const bay = new Bay(name, w, h);
+    bay.send('pointerdown', w / 2, h / 2);
+    bay.move(...bay.end(side, 3));
+    bay.controls.take();
+    const carry = bay.controls.take().moveX * 60;
+    // The stroke itself is not measured, only the hold. It gets the whole coast, from the other end.
+    bay.moon.x = bay.moon.targetX = NX / 2 - side * (NX / 2 - edge);
+    bay.moon.speedX = 0;
+    bay.camera.follow(bay.moon.x);
+    const start = bay.camera.middle;
+    const settled = (): boolean =>
+      Math.abs(bay.moon.speedX - carry) < Math.abs(carry) / 50 &&
+      Math.abs(bay.camera.middle - start) > 5;
+    for (let t = 0; t < 180 && !settled(); t++) bay.step();
+    expect(settled(), `${name}, ${side}: goes evenly`).toBe(true);
+    const { x, z } = bay.moon;
+    const { middle } = bay.camera;
+    const before = bay.camera.project(x, MOON_Y, z);
+    bay.step();
+    const after = bay.camera.project(x, MOON_Y, z);
+    expect(bay.camera.middle).not.toBe(middle);
+    return {
+      pixels: Math.hypot(after.x - before.x, after.y - before.y) * 60,
+      columns: Math.abs(carry),
+    };
+  };
+
+  it.each(SIZES)('looks the same in every view and to both sides, at %i x %i', (w, h) => {
+    const { slide, fastest } = screen.controls.edge;
+    const wanted = slide * Math.min(w, h);
+    for (const name of VIEWS) {
+      for (const side of [-1, 1] as const) {
+        const { pixels, columns } = carried(name, w, h, side);
+        const at = `${name}, ${side}: ${pixels.toFixed(0)} of ${wanted.toFixed(0)} px, ${columns.toFixed(0)} columns`;
+        expect(pixels, at).toBeLessThan(wanted * 1.2);
+        // Where the coast is small on screen, the moon is as fast as it can be.
+        if (columns < fastest - 1e-6) expect(pixels, at).toBeGreaterThan(wanted * 0.8);
+        else expect(pixels, at).toBeGreaterThan(wanted * 0.45);
+      }
+    }
+  });
+
+  it.each(EVERY)('%s: starts for a drag nearer to the coast than to the cliff on screen, at %i x %i', (name, w, h) => {
+    const way = new Float64Array(2);
+    const angle = (): number => Math.atan2(way[1]!, way[0]!);
+    for (const side of [-1, 1] as const) {
+      const bay = new Bay(name, w, h);
+      const [x, y] = bay.end(side, 4);
+      bay.camera.coast(x, y, way);
+      const coast = angle();
+      bay.camera.cliff(x, y, way);
+      const cliff = angle();
+      for (const [share, carries] of [[0, true], [0.4, true], [0.6, false], [1, false]] as const) {
+        // A short stroke that ends there, on a line between the two.
+        const line = coast + (cliff - coast) * share;
+        const [backX, backY] = [side * Math.cos(line) * 40, side * Math.sin(line) * 40];
+        const from = [x - backX, y - backY] as const;
+        if (Math.min(...from, w - from[0], h - from[1]) < 0) continue;
+        bay.send('pointerdown', ...from);
+        bay.move(x, y);
+        bay.controls.take();
+        const { moveX } = bay.controls.take();
+        expect(moveX * side > 0, `${share} of the way to the cliff, side ${side}`).toBe(carries);
+        bay.send('pointerup');
+      }
     }
   });
 });
