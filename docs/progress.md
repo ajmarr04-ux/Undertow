@@ -22,3 +22,4 @@
 | 3.2 | 544 unit, 52 e2e passed | ec0a201 | Ten rows can open, each at about half its first price, which is a guess for 3.5 and 4.8. Rows other than Resonance do nothing until 3.3. The font’s 2 and 5 are easily read as other signs in small prices, for the owner to judge in 3.7. If prices are lowered later, a row that was open but never bought can close again |
 | 3.3 | 568 unit, 52 e2e passed | bbdcad4 | Pull and rock wear have safe limits; moon.grip and cliff.weight earn little so far |
 | 3.4 | 586 unit, 52 e2e passed | d32338d | No sand ever lies dry by itself, so crabs also loosen the cliff top into real sand; the owner should confirm. Gold comes in far faster than crabs cost. Saves are now version 3 |
+| 3.5 | 592 unit, 52 e2e passed | 9e44b10 | the owner accepted: the hour is estimated, milestones judged on the middle of 8 exact games; hamlet not in the game yet |
