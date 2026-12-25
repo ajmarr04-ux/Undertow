@@ -3,18 +3,22 @@ import { content } from '../../src/content';
 import { SEA } from '../../src/sim/constants';
 import type { Content } from '../../src/sim/content';
 import { Sim } from '../../src/sim/sim';
-import { createState } from '../../src/sim/state';
+import { createState, type GameState } from '../../src/sim/state';
 import { randomInput } from './random-input';
+
+/** No limit, so that the water feels the whole of a pull. */
+const UNLIMITED = { from: Infinity, to: Infinity };
 
 /** The game's numbers, with another moon. */
 export const withPull = (height: number, radius = content.moon.pull.radius): Content => ({
   ...content,
-  moon: { ...content.moon, pull: { ...content.moon.pull, height, radius } },
+  moon: { ...content.moon, pull: { ...content.moon.pull, height, radius, safe: UNLIMITED } },
 });
 
 /**
  * The strongest pull in the game: `moon.mass` at level 20 is +5% of the base for each level, and
  * Resonance 6 caps the streak at 24 steps, a multiplier of ×7, which adds 10% for each ×1 over ×1.
+ * The game itself keeps the pull under `moon.pull.safe`, so the water bears more than it ever gets.
  */
 export const STRONGEST = content.moon.pull.height * (1 + 20 * 0.05) * (1 + (7 - 1) * 0.1);
 /** `moon.reach` at level 6. */
@@ -52,9 +56,14 @@ function checkNumbers({ state }: Sim, tick: number): void {
 /**
  * Plays random input on the whole bay and checks every number each second. Returns the least and
  * the most water there was after any step, as a share of still water in the same bay, and the rows the
- * land slid.
+ * land slid. `prepare` is called with the state before each step.
  */
-export function playRandomly(numbers: Content, minutes: number, seed: number) {
+export function playRandomly(
+  numbers: Content,
+  minutes: number,
+  seed: number,
+  prepare: (state: GameState) => void = () => {},
+) {
   const sim = new Sim(numbers, createState(numbers, seed));
   const { water, bed } = sim.state.world;
   const input = randomInput(seed);
@@ -62,6 +71,7 @@ export function playRandomly(numbers: Content, minutes: number, seed: number) {
   let least = 1;
   let most = 1;
   for (let t = 1; t <= ticks; t++) {
+    prepare(sim.state);
     sim.step(input(sim.state.moon, t), []);
     const share = total(water) / stillWater(bed);
     if (!Number.isFinite(share)) throw new Error(`water is not finite at step ${t}`);
@@ -71,6 +81,22 @@ export function playRandomly(numbers: Content, minutes: number, seed: number) {
   }
   expect(sim.state.tick).toBe(ticks);
   return { least, most, slid: sim.state.offset };
+}
+
+/** What a save can hold of every upgrade: more levels than any row has. */
+const EVERY_LEVEL = 1000;
+
+/** Gives the player the most of every upgrade that a save can hold. */
+export function buyEverything(state: GameState): void {
+  for (const id in state.upgrades) state.upgrades[id] = EVERY_LEVEL;
+  state.resonance.level = 6;
+}
+
+/** Keeps the streak at its longest, which random input never does. The pull reads it in the step. */
+export function holdStreak(state: GameState): void {
+  const { stepsPerLevel, perStep } = content.resonance.streak;
+  state.resonance.steps = stepsPerLevel * state.resonance.level;
+  state.multiplier = 1 + state.resonance.steps * perStep;
 }
 
 export function expectVolumeHeld(name: string, { least, most }: { least: number; most: number }) {

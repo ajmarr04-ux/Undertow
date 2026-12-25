@@ -109,17 +109,19 @@ export interface TempoResult {
 
 /**
  * The player of the tempo table in spec 4.1: Resonance 2 on a new coast, the moon swung smoothly in
- * front of the middle, each half swing taking `half` seconds, whatever the water does.
+ * front of the middle, each half swing taking `half` seconds, whatever the water does. `ear` is the
+ * level of `res.ear`, which widens the window of the rhythm.
  *
  * The spec does not say between which rows. Rows 10 to 50 are what the prototype's own code, 62
  * columns wide, gives the table back with, measured there and not on our coast. See
  * docs/decisions.md, 1.5.
  */
-export function playTempo(seed: number, half: number, seconds = 40): TempoResult {
+export function playTempo(seed: number, half: number, ear = 0, seconds = 40): TempoResult {
   const sim = new Sim(content, createState(content, seed));
   const { state } = sim;
   const { moon } = state;
   state.resonance.level = 2;
+  state.upgrades['res.ear'] = ear;
   const ticks = seconds * 60;
   let multiplier = 0;
   for (let t = 0; t < ticks; t++) {

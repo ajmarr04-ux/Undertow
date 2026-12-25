@@ -7,11 +7,11 @@ const TEMPOS = [0.6, 0.85, 1.05, 1.25, 1.5, 1.9] as const;
 const COASTS = [1, 2, 3, 4, 5, 6, 7, 8];
 
 // The feel guard of spec section 12. It is on the mean over the coasts, because what one coast earns
-// at 1.5 hangs on a few crests.
-it('keeps the shape of the tempo table', async () => {
+// at 1.5 hangs on a few crests. The widest window that `res.ear` opens must not let a wrong tempo in.
+it.each([0, 4])('keeps the shape of the tempo table, with res.ear at level %i', async (ear) => {
   const played = await inThreads<TempoResult[]>(
     './tempo.ts',
-    COASTS.map((seed) => ({ seed, tempos: TEMPOS })),
+    COASTS.map((seed) => ({ seed, tempos: TEMPOS, ear })),
   );
   const mean = (of: (result: TempoResult) => number, k: number) =>
     played.reduce((sum, coast) => sum + of(coast[k]!), 0) / played.length;

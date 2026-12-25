@@ -1,5 +1,5 @@
 {
-  "pull": { "height": 6, "radius": 14, "perMultiplier": 0.1 },
+  "pull": { "height": 6, "radius": 14, "perMultiplier": 0.1, "safe": { "from": 12, "to": 16 } },
   "start": { "z": 22, "idle": 9 },
   "range": { "edge": 3, "pastCliff": 8 },
   "follow": { "spring": 260, "damping": 31, "maxSpeed": 130 },

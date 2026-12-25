@@ -5,6 +5,8 @@
   },
   "undercut": {
     "rate": 0.3,
+    "damage": 1,
+    "safe": { "from": 2.5, "to": 3.5 },
     "luck": { "min": 0.5, "span": 1 },
     "minDepth": 0.6,
     "minEnergy": 4,
@@ -22,12 +24,12 @@
     "everyTicks": 6,
     "wholeAbove": 5,
     "passes": 7,
-    "hang": { "base": 2, "vary": 2.4, "sizeX": 9, "sizeZ": 6 },
+    "hang": { "base": 2, "vary": 2.4, "further": 0, "sizeX": 9, "sizeZ": 6 },
     "radius": 11,
     "firstSpeed": { "min": 0.5, "span": 2 },
     "gravity": 95,
     "yield": 0.22,
-    "splash": { "at": 22, "front": 26, "further": 18 }
+    "splash": { "at": 22, "front": 26, "further": 18, "size": 1 }
   },
   "slide": { "past": 5, "everyTicks": 10, "clearRows": 24, "clearYield": 0.2, "clearMax": 2 }
 }

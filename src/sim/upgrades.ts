@@ -53,18 +53,19 @@ export function buy(state: GameState, content: UpgradesContent, id: string): num
 
 /**
  * A stat as the levels bought have made it: its value with nothing bought, plus all that is added,
- * times all that multiplies. Each level adds or multiplies once more. It allocates nothing.
+ * times all that multiplies. Each level adds or multiplies once more, up to the most the row has: a
+ * save can hold higher ones. It allocates nothing.
  */
 export function statOf(state: GameState, content: UpgradesContent, stat: string): number {
   let sum = content.stats[stat];
   if (sum === undefined) throw new Error(`there is no stat named ${stat}`);
   let times = 1;
   for (let row = 0; row < content.list.length; row++) {
-    const { id, effects } = content.list[row]!;
+    const { id, max, effects } = content.list[row]!;
     for (let k = 0; k < effects.length; k++) {
       const effect = effects[k]!;
       if (effect.stat !== stat) continue;
-      const level = levelOf(state, id);
+      const level = Math.min(max, levelOf(state, id));
       if ('add' in effect) sum += effect.add * level;
       else times *= effect.multiply ** level;
     }

@@ -9,6 +9,6 @@
     "searchFrom": 14,
     "shoreBelow": 1
   },
-  "beat": { "ignoreUnder": 0.5, "from": 0.72, "to": 1.32 },
+  "beat": { "ignoreUnder": 0.5, "from": 0.72, "to": 1.32, "halfTime": false },
   "streak": { "stepsPerLevel": 4, "perStep": 0.25, "holds": 1.6, "fadesEvery": 0.5 }
 }

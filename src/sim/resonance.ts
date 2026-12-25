@@ -120,8 +120,11 @@ export function stepResonance(
   if (crestEnds(resonance, world, crest)) {
     const gap = (tick - resonance.lastCrest) / resonance.slosh;
     if (gap > beat.ignoreUnder) {
+      const inTime = gap > beat.from && gap < beat.to;
+      // The next crest is then still measured from the last one on the beat.
+      if (hasStreak && beat.halfTime && !inTime && gap < beat.to / 2) return null;
       resonance.lastCrest = tick;
-      if (hasStreak && gap > beat.from && gap < beat.to) {
+      if (hasStreak && inTime) {
         resonance.steps = Math.min(streak.stepsPerLevel * resonance.level, resonance.steps + 1);
         return 'hit';
       }

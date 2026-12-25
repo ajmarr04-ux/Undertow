@@ -51,7 +51,7 @@
   ],
   "list": [
     { "id": "moon.mass", "name": "Heavier moon", "currency": "sand", "max": 20, "cost": { "base": 60, "growth": 1.7 }, "effects": [{ "stat": "moon.pull", "add": 0.05 }],
-      "shop": { "system": "moon", "touches": ["moon"], "line": "The moon pulls harder on the water.", "label": "Pull", "value": "+{}%", "scale": 100, "opens": { "earned": { "sand": 30 } } } },
+      "shop": { "system": "moon", "touches": ["moon"], "line": "The moon pulls harder, up to a safe limit.", "label": "Pull", "value": "+{}%", "scale": 100, "opens": { "earned": { "sand": 30 } } } },
     { "id": "moon.reach", "name": "Wider moon", "currency": "sand", "max": 6, "cost": { "base": 400, "growth": 2.4 }, "effects": [{ "stat": "moon.radius", "add": 1 }],
       "shop": { "system": "moon", "touches": ["moon"], "line": "A wider moon raises broader, slower swells.", "label": "Width", "value": "+{}", "opens": { "earned": { "sand": 200 } } } },
     { "id": "moon.grip", "name": "Undertow", "currency": "sand", "max": 10, "cost": { "base": 90, "growth": 1.75 }, "effects": [{ "stat": "sand.carry", "add": 0.15 }],
@@ -64,7 +64,7 @@
       "shop": { "system": "resonance", "touches": ["resonance"], "line": "The rhythm lasts longer when you pause.", "label": "Lasts", "value": "+{} swings", "opens": { "earned": { "sand": 3000 }, "levels": { "res.level": 1 } } } },
     { "id": "res.harmonic", "name": "Harmonics", "currency": "pearls", "max": 1, "cost": { "base": 60, "growth": 1 }, "effects": [{ "stat": "res.harmonic", "add": 1 }] },
     { "id": "cliff.salt", "name": "Salt cracks", "currency": "sand", "max": 40, "cost": { "base": 120, "growth": 1.8 }, "effects": [{ "stat": "cliff.damage", "multiply": 1.2 }],
-      "shop": { "system": "cliff", "touches": ["cliff", "sand"], "line": "Waves at the tide line wear rock faster.", "label": "Wear", "value": "×{}", "opens": { "earned": { "sand": 60 } } } },
+      "shop": { "system": "cliff", "touches": ["cliff", "sand"], "line": "Waves wear rock faster. Soft rock has a limit.", "label": "Wear", "value": "×{}", "opens": { "earned": { "sand": 60 } } } },
     { "id": "cliff.weight", "name": "Long overhangs", "currency": "sand", "max": 5, "cost": { "base": 3000, "growth": 3 }, "effects": [{ "stat": "cliff.hang", "add": 0.5 }],
       "shop": { "system": "cliff", "touches": ["cliff"], "line": "Overhangs reach farther before they fall.", "label": "Reach", "value": "+{}", "opens": { "earned": { "sand": 1500 } } } },
     { "id": "cliff.splash", "name": "Falling thunder", "currency": "gold", "max": 5, "cost": { "base": 25, "growth": 2.4 }, "effects": [{ "stat": "cliff.splash", "add": 0.25 }],

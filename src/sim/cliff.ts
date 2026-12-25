@@ -4,6 +4,7 @@ import { CLIFF_TOP, DEEP, DT, LOOSE_END, N, NX, NZ, SEA, TILE_Z, WATER_END } fro
 import type { CliffContent, Content, Draw, RockLayer } from './content';
 import { averageFace } from './coast';
 import { sampleNoiseInto } from './land';
+import { limited } from './limit';
 import { latticeHash, mixSeed } from './noise';
 import { nextRandom } from './random';
 import { addSand, load } from './sand';
@@ -71,6 +72,26 @@ function sink(
   addCloud(world, i, sunk, water.dry);
 }
 
+/** How many times as fast upgrades let the rock of each layer wear, in this step. */
+const faster = new Float64Array(256);
+
+/**
+ * Works out `faster`. A coast that falls faster than the sea can fill it leaves the bay with too little
+ * water or too much, so there is a limit to how fast upgrades and the streak, which wears rock `rhythm`
+ * times as fast, can bring soft rock down. The streak alone is never held back.
+ */
+function measureDamage(
+  { damage, safe }: CliffContent['undercut'],
+  layers: readonly RockLayer[],
+  rhythm: number,
+): void {
+  for (let k = 0; k < layers.length; k++) {
+    // How fast this layer wears by the streak alone, next to rock of hardness 1.
+    const alone = rhythm / layers[k]!.hardness;
+    faster[k] = damage === 1 ? 1 : Math.max(1, limited(damage * alone, safe) / alone);
+  }
+}
+
 /** Wears rock at the tide line, and planes the drowned shelf. */
 export function stepErosion(state: GameState, content: Content, awake: Awake = ALL_AWAKE): void {
   const { count, from, to, perRow } = awake.runs;
@@ -82,7 +103,9 @@ export function stepErosion(state: GameState, content: Content, awake: Awake = A
   const lowest = LEVEL - undercut.lowest;
   const layers = content.layers.list;
   const mixed = mixSeed(state.seed);
-  const strength = undercut.rate * DT * Math.sqrt(state.multiplier);
+  const rhythm = Math.sqrt(state.multiplier);
+  measureDamage(undercut, layers, rhythm);
+  const strength = undercut.rate * DT * rhythm;
   const reach = Math.floor(averageFace(world) + undercut.behind) + 1;
   const end = Math.min(NZ - 1, WATER_END, reach);
 
@@ -109,7 +132,7 @@ export function stepErosion(state: GameState, content: Content, awake: Awake = A
           sampleNoiseInto(sampled, mixed, grain.noise, x, landZ);
           const { hardness: hard, slump } = layers[rockType[i]!]!;
           const hardness = (grain.base + grain.noise.amount * sampled[0]!) * hard;
-          const force = strength * Math.min(hit, undercut.maxHit);
+          const force = strength * Math.min(hit, undercut.maxHit) * faster[rockType[i]!]!;
           if (slump) sunk[0] = health[i]!;
           health[i]! -= (force * draw(rng, undercut.luck)) / hardness;
           if (slump) sink(world, content, slump, i);
@@ -150,6 +173,8 @@ function reachFrom({ rock, capTop }: World, reach: Uint8Array, whole: number, j:
 
 /** Finds how far each hanging cap is from whole rock. Returns how many caps there are. */
 function measureCaps(world: World, slab: CliffContent['slab'], scratch: SlabScratch): number {
+  // Each sweep sees one column further, and caps may hang so much further out.
+  const passes = slab.passes + Math.ceil(slab.hang.further);
   const { capTop, capSpeed } = world;
   const { reach, caps } = scratch;
   const whole = LEVEL + slab.wholeAbove;
@@ -159,7 +184,7 @@ function measureCaps(world: World, slab: CliffContent['slab'], scratch: SlabScra
     reach[i] = hangs ? FAR : 0;
     if (hangs) caps[count++] = i;
   }
-  for (let pass = 0; pass < slab.passes; pass++) {
+  for (let pass = 0; pass < passes; pass++) {
     for (let c = 0; c < count; c++) {
       const i = caps[c]!;
       const x = i % WIDTH;
@@ -190,7 +215,7 @@ function findLooseCap(
     const patchX = Math.floor((i % WIDTH) / hang.sizeX);
     const patchZ = Math.floor(landZ / hang.sizeZ);
     const most = hang.base + hang.vary * latticeHash(mixed, patchX, patchZ);
-    if (reach[i]! > most * (layers.list[rockType[i]!]!.slab?.hang ?? 1)) return i;
+    if (reach[i]! > most * (layers.list[rockType[i]!]!.slab?.hang ?? 1) + hang.further) return i;
   }
   return -1;
 }
@@ -251,6 +276,31 @@ function holdsBoulder(
   );
 }
 
+/** Throws the water toward the deep where a cap lands, at `i`, and in `rows` rows in front of it. */
+function throwWater(
+  { flowZ, water }: World,
+  { at, front, further, size }: CliffContent['slab']['splash'],
+  rows: number,
+  maxSpeed: number,
+  i: number,
+): void {
+  const last = Math.max(0, Math.floor(i / WIDTH) - rows) * WIDTH;
+  let thrown = 0;
+  let j = i;
+  for (; j >= last; j -= WIDTH) {
+    const push = j === i ? at : j === i - WIDTH ? front : further;
+    flowZ[j] = Math.max(-maxSpeed, flowZ[j]! - push);
+    thrown += push * water[j]!;
+  }
+  // A bigger splash is a longer wave. Each row in front takes as much as it can.
+  let more = thrown * (size - 1);
+  for (; more > 0 && j >= WIDTH; j -= WIDTH) {
+    const was = flowZ[j]!;
+    flowZ[j] = Math.max(-maxSpeed, was - Math.min(further, more / water[j]!));
+    more -= (was - flowZ[j]!) * water[j]!;
+  }
+}
+
 /**
  * Moves falling caps. Where one lands it becomes sand, and a boulder in some places, and throws the
  * water toward the deep, never faster than `maxSpeed`.
@@ -260,7 +310,7 @@ function fallCaps(state: GameState, content: Content): void {
   const { slab } = content.cliff;
   const { maxSpeed } = content.water;
   const { rockType } = world;
-  const { rock, sand, capBottom, capTop, capSpeed, health, ore, flowZ, foam } = world;
+  const { rock, sand, capBottom, capTop, capSpeed, health, ore, foam } = world;
   for (let i = 0; i < LOOSE; i++) {
     if (capSpeed[i] === 0) continue;
     capSpeed[i]! += slab.gravity * DT;
@@ -277,15 +327,7 @@ function fallCaps(state: GameState, content: Content): void {
     health[i] = 0;
     load[0] = height * slab.yield;
     addSand(world, i, ore, i);
-    if (i >= 2 * WIDTH) {
-      const { at, front, further } = slab.splash;
-      flowZ[i] = Math.max(-maxSpeed, flowZ[i]! - at);
-      flowZ[i - WIDTH] = Math.max(-maxSpeed, flowZ[i - WIDTH]! - front);
-      const last = Math.max(0, Math.floor(i / WIDTH) - (layer.slab?.splashRows ?? 2));
-      for (let j = i - 2 * WIDTH; j >= last * WIDTH; j -= WIDTH) {
-        flowZ[j] = Math.max(-maxSpeed, flowZ[j]! - further);
-      }
-    }
+    if (i >= 2 * WIDTH) throwWater(world, slab.splash, layer.slab?.splashRows ?? 2, maxSpeed, i);
     foam[i] = 1;
     if (i >= WIDTH) foam[i - WIDTH] = 1;
     if (layer.boulders && holdsBoulder(state, layer.boulders, i)) {

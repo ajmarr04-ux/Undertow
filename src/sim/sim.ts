@@ -4,11 +4,12 @@ import { createCloudScratch, stepCloud, type CloudScratch } from './cloud';
 import { stepCoast } from './coast';
 import { NX } from './constants';
 import type { Content } from './content';
-import { stepMoon, type MoonInput } from './moon';
+import { stepMoon, strengthOf, type MoonInput } from './moon';
 import { multiplierOf, stepResonance, type Beat } from './resonance';
 import { stepSand } from './sand';
 import { countCalm, createAwake, wakeTiles, type Awake } from './sleep';
 import type { GameState } from './state';
+import { createTuning, type Tuning } from './tuning';
 import { buy, levelOf } from './upgrades';
 import { createWaterScratch, stepWater, type WaterScratch } from './water';
 
@@ -58,6 +59,7 @@ type Writable<T> = { -readonly [K in keyof T]: T[K] };
 export class Sim {
   readonly state: GameState;
   private readonly content: Content;
+  private readonly tuning: Tuning;
   private readonly waterScratch: WaterScratch = createWaterScratch();
   private readonly cloudScratch: CloudScratch = createCloudScratch();
   private readonly slabScratch: SlabScratch = createSlabScratch();
@@ -72,6 +74,7 @@ export class Sim {
 
   constructor(content: Content, state: GameState) {
     this.content = content;
+    this.tuning = createTuning(content);
     this.state = state;
     this.buyEvents = content.upgrades.list.map(({ id }) => ({ type: 'bought', id, level: 0 }));
   }
@@ -81,16 +84,18 @@ export class Sim {
    * the next step.
    */
   step(input: MoonInput, commands: readonly Command[]): readonly SimEvent[] {
-    const { content, state, awake, events, slabEvent, layerEvent, rhythmEvent } = this;
+    const { tuning, state, awake, events, slabEvent, layerEvent, rhythmEvent } = this;
     const { resonance } = state;
     events.length = 0;
     state.tick++;
     // First, so that what is bought counts from this step on.
     for (let k = 0; k < commands.length; k++) this.purchase(commands[k]!.id);
+    tuning.follow(state);
+    const content = tuning.numbers;
     wakeTiles(state, content.sleep, awake);
     stepMoon(state.moon, content.moon, input, state.tick);
     const { pull } = content.moon;
-    const strength = 1 + (state.multiplier - 1) * pull.perMultiplier;
+    const strength = strengthOf(pull, state.multiplier);
     stepWater(state.world, state.moon, content.water, pull, strength, this.waterScratch, awake);
     stepCloud(state.world, content.cloud, content.water, this.cloudScratch);
     // All that resonance is told about the moon is the column to measure the slosh time at.

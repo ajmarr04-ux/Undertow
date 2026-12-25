@@ -1,5 +1,6 @@
 {
   "value": 0.2,
+  "goldValue": 0.2,
   "wetDepth": 0.5,
   "pile": { "drySlope": 1.15, "wetSlope": 0.7, "rate": 0.22, "underCap": 1 },
   "carry": {
@@ -7,6 +8,7 @@
     "rate": 3.2,
     "max": 1.2,
     "towardCoast": 0.4,
+    "towardDeep": 1,
     "climb": 1.5,
     "perMultiplier": 0.2
   }

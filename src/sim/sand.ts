@@ -89,7 +89,7 @@ export function stepSand(state: GameState, content: SandContent, awake: Awake = 
           if (axis === 1 && (x + step < 0 || x + step >= WIDTH)) continue;
           const j = axis === 1 ? i + step : along > 0 ? i + WIDTH : i - WIDTH;
           if (rock[j]! + sand[j]! >= height + climb) continue;
-          const share = axis === 0 && along > 0 ? carry.towardCoast : 1;
+          const share = axis === 1 ? 1 : along > 0 ? carry.towardCoast : carry.towardDeep;
           load[0] = ((n * Math.abs(along)) / speed) * share;
           moveSand(world, i, j);
         }
@@ -101,7 +101,7 @@ export function stepSand(state: GameState, content: SandContent, awake: Awake = 
     const n = sand[i]!;
     if (n <= 0) continue;
     state.sand += n * multiplier * content.value;
-    state.gold += n * world.gold[i]! * content.value;
+    state.gold += n * world.gold[i]! * content.goldValue;
     sand[i] = 0;
   }
 }

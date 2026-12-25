@@ -6,13 +6,12 @@ import { Sim } from '../../src/sim/sim';
 import { createAwake, wakeTiles } from '../../src/sim/sleep';
 import { createState } from '../../src/sim/state';
 
-/** `moon.mass` at level 10: 5% more pull for each level. */
-const MASS = 1 + 10 * 0.05;
+/** Levels of a player with several upgrades. */
+const LEVELS = { 'moon.mass': 10 };
 /** A streak of up to 16 steps, which is a multiplier of up to ×5. */
 const RESONANCE = 4;
 
 const { cliff, layers, moon, sleep } = content;
-const UPGRADED = { ...moon, pull: { ...moon.pull, height: moon.pull.height * MASS } };
 
 /**
  * A bay to time. A busy one belongs to a player with several upgrades, on the beat in front of the
@@ -43,11 +42,11 @@ export class Bay {
     const numbers: Content = {
       ...content,
       cliff: { ...cliff, undercut: { ...undercut, rate: undercut.rate * hardness } },
-      moon: busy ? UPGRADED : moon,
       sleep: { ...sleep, enabled: sleeping },
     };
     this.sim = new Sim(numbers, createState(numbers, coast, rows));
     this.sim.state.resonance.level = busy ? RESONANCE : 0;
+    if (busy) Object.assign(this.sim.state.upgrades, LEVELS);
     this.busy = busy;
   }
 

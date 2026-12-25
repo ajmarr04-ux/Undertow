@@ -39,8 +39,8 @@ Wire up moon, resonance, cliff and sand upgrades.
 
 **Done when**
 
-- [ ] Each upgrade has a test that its effect shows in the sim
-- [ ] At maximum pull the stability check still passes
+- [x] Each upgrade has a test that its effect shows in the sim
+- [x] At maximum pull the stability check still passes
 
 ## 3.4 Crabs
 

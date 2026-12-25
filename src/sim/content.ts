@@ -89,6 +89,15 @@ export interface LayersContent {
   readonly list: readonly RockLayer[];
 }
 
+/**
+ * How far upgrades can take a number. Up to `from` they count in full. Past it each bit more adds
+ * less, and it never reaches `to`. See limit.ts.
+ */
+export interface Limit {
+  readonly from: number;
+  readonly to: number;
+}
+
 /** A number drawn evenly from `min` up to `min + span`. */
 export interface Draw {
   readonly min: number;
@@ -108,6 +117,10 @@ export interface CliffContent {
   readonly undercut: {
     /** Health lost per second to a hit of 1, in rock of hardness 1. */
     readonly rate: number;
+    /** Rock wears so many times as fast. Only upgrades change it. */
+    readonly damage: number;
+    /** The most that `damage` and the streak together do to a layer, over its hardness. */
+    readonly safe: Limit;
     readonly luck: Draw;
     /** Water hits when it is at least this deep, has this energy, and is not `lowest` below `SEA`. */
     readonly minDepth: number;
@@ -139,16 +152,32 @@ export interface CliffContent {
     readonly wholeAbove: number;
     /** Sweeps that measure how far a cap is from whole rock. */
     readonly passes: number;
-    /** A cap falls when it is further than this from whole rock. One value for each patch. */
-    readonly hang: Rough & { readonly sizeX: number; readonly sizeZ: number };
+    /**
+     * A cap falls when it is further than this from whole rock. One value for each patch. `further`
+     * is added to it in every layer alike.
+     */
+    readonly hang: Rough & {
+      readonly further: number;
+      readonly sizeX: number;
+      readonly sizeZ: number;
+    };
     /** Connected caps within this distance fall with it. */
     readonly radius: number;
     readonly firstSpeed: Draw;
     readonly gravity: number;
     /** Share of the height of a fallen cap that becomes sand. */
     readonly yield: number;
-    /** Speed toward the deep given to the water where a cap lands and in the two rows in front. */
-    readonly splash: { readonly at: number; readonly front: number; readonly further: number };
+    /**
+     * Speed toward the deep given to the water where a cap lands and in the rows in front. A `size`
+     * over 1 pushes so many times as much water. What it adds goes into the rows in front of those,
+     * which are near the speed limit already.
+     */
+    readonly splash: {
+      readonly at: number;
+      readonly front: number;
+      readonly further: number;
+      readonly size: number;
+    };
   };
   /** The land slides one row toward the deep when the average face is `past` rows behind `Z0`. */
   readonly slide: {
@@ -164,6 +193,8 @@ export interface CliffContent {
 export interface SandContent {
   /** Currency for one unit of sand that reaches the deep. */
   readonly value: number;
+  /** Gold for one unit of gold in that sand. */
+  readonly goldValue: number;
   /** Sand under more water than this is wet. */
   readonly wetDepth: number;
   /** Sand slides down slopes steeper than this, and into a notch only this far below its cap. */
@@ -178,8 +209,9 @@ export interface SandContent {
     readonly minSpeed: number;
     readonly rate: number;
     readonly max: number;
-    /** Push toward the coast, as a share of the pull toward the deep. */
+    /** Push toward the coast and pull toward the deep, as shares of what goes along the coast. */
     readonly towardCoast: number;
+    readonly towardDeep: number;
     readonly climb: number;
     /** Share added for each ×1 of the multiplier over ×1. */
     readonly perMultiplier: number;
@@ -221,6 +253,8 @@ export interface MoonContent {
     readonly radius: number;
     /** Share of `height` added for each ×1 of the multiplier over ×1. */
     readonly perMultiplier: number;
+    /** The most that upgrades and the streak together make of `height`. */
+    readonly safe: Limit;
   };
   /** `idle` is above `drift.after`, so a new game drifts until it is touched. */
   readonly start: { readonly z: number; readonly idle: number };
@@ -333,6 +367,8 @@ export interface ResonanceContent {
     readonly ignoreUnder: number;
     readonly from: number;
     readonly to: number;
+    /** Whether one that comes at half that time leaves the streak and the beat as they are. */
+    readonly halfTime: boolean;
   };
   readonly streak: {
     readonly stepsPerLevel: number;

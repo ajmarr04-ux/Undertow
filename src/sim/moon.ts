@@ -1,5 +1,6 @@
 import { DT, NX, TICKS_PER_SECOND, Z0 } from './constants';
 import type { MoonContent, MoonDrift, MoonSwing, MoonWork } from './content';
+import { limited } from './limit';
 
 export interface Moon {
   x: number;
@@ -50,6 +51,16 @@ export function isWorking(idle: number, { after, first, on, off }: MoonWork): bo
   const since = idle - after;
   if (since <= 0) return false;
   return since < first || (since - first) % (off + on) >= off;
+}
+
+/** What the pull is multiplied by at that multiplier, so that it stays safe for the water. */
+export function strengthOf(
+  { height, perMultiplier, safe }: MoonContent['pull'],
+  multiplier: number,
+): number {
+  const strength = 1 + (multiplier - 1) * perMultiplier;
+  const full = height * strength;
+  return full > safe.from ? limited(full, safe) / height : strength;
 }
 
 /** Moves the moon after its target. `tick` only times the drift of a moon nobody touches. */

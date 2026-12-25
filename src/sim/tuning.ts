@@ -1,0 +1,64 @@
+import type { Content } from './content';
+import type { GameState } from './state';
+import { levelOf, statOf } from './upgrades';
+
+// What the upgrades bought do to the numbers a sea is played with. Each stat of
+// src/content/upgrades.json changes one of them, and the rest of the simulation only reads `numbers`.
+
+export interface Tuning {
+  /** The numbers of the sea as the levels have made them. */
+  readonly numbers: Content;
+  /** Brings `numbers` up to date with the levels in `state`. It allocates nothing. */
+  readonly follow: (state: GameState) => void;
+}
+
+/** Call `follow` before `numbers` is read. With nothing bought they are exactly those of `content`. */
+export function createTuning(content: Content): Tuning {
+  const { upgrades } = content;
+  const { list } = upgrades;
+  const { undercut: rock, slab: cap } = content.cliff;
+  const pull = { ...content.moon.pull };
+  const beat = { ...content.resonance.beat };
+  const streak = { ...content.resonance.streak };
+  const undercut = { ...rock };
+  const hang = { ...cap.hang };
+  const splash = { ...cap.splash };
+  const carry = { ...content.sand.carry };
+  const sand = { ...content.sand, carry };
+  const numbers: Content = {
+    ...content,
+    moon: { ...content.moon, pull },
+    resonance: { ...content.resonance, beat, streak },
+    cliff: { ...content.cliff, undercut, slab: { ...cap, hang, splash } },
+    sand,
+  };
+  /** The level of each row that `numbers` was last worked out for. None yet. */
+  const levels = new Float64Array(list.length).fill(-1);
+
+  const follow = (state: GameState): void => {
+    // Looked at in every step, because a save, a new coast or a test sets levels without buying.
+    let same = true;
+    for (let row = 0; row < list.length; row++) {
+      const level = levelOf(state, list[row]!.id);
+      if (level === levels[row]) continue;
+      levels[row] = level;
+      same = false;
+    }
+    if (same) return;
+    const stat = (name: string): number => statOf(state, upgrades, name);
+    pull.height = content.moon.pull.height * stat('moon.pull');
+    pull.radius = content.moon.pull.radius + stat('moon.radius');
+    const leeway = stat('res.window');
+    // A share of each edge. As a share of the slosh time it would let in swings twice as fast.
+    beat.from = content.resonance.beat.from * (1 - leeway);
+    beat.to = content.resonance.beat.to * (1 + leeway);
+    beat.halfTime = stat('res.harmonic') > 0;
+    streak.holds = content.resonance.streak.holds + stat('res.echo');
+    undercut.damage = rock.damage * stat('cliff.damage');
+    hang.further = cap.hang.further + stat('cliff.hang');
+    splash.size = cap.splash.size * stat('cliff.splash');
+    carry.towardDeep = content.sand.carry.towardDeep * stat('sand.carry');
+    sand.goldValue = content.sand.goldValue * stat('sand.gold');
+  };
+  return { numbers, follow };
+}
