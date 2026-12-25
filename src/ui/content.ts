@@ -1,4 +1,6 @@
 import type { SaveContent } from '../save/content';
+import type { Lesson } from '../save/learned';
+import type { HintNumbers } from './hints';
 
 export interface ScreenContent {
   readonly loop: {
@@ -40,8 +42,7 @@ export interface ScreenContent {
     readonly everyTicks: number;
     /** New rows and earnings are said to screen readers at most this often. */
     readonly announceSeconds: number;
-    /** The second hint shows from the first slab of more than `minColumns`, until there is sand. */
-    readonly backHint: { readonly minColumns: number; readonly untilSand: number };
+    readonly hints: HintNumbers;
   };
   readonly text: {
     readonly bay: string;
@@ -50,7 +51,7 @@ export interface ScreenContent {
     readonly carved: string;
     readonly multiplier: string;
     /** Never more than 12 words. */
-    readonly hints: { readonly drag: string; readonly back: string };
+    readonly hints: Readonly<Record<Lesson, string>>;
     /** Names of the two arrows, for screen readers. */
     readonly views: { readonly left: string; readonly right: string };
     /** What the sea brought in while nobody was there. Never more than 12 words in a line. */

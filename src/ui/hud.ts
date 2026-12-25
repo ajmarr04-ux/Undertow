@@ -1,9 +1,11 @@
 import { averageFace } from '../sim/coast';
 import { ROWS_PER_METRE, Z0 } from '../sim/constants';
+import type { MoonInput } from '../sim/moon';
 import type { SimEvent } from '../sim/sim';
 import type { GameState } from '../sim/state';
 import type { ScreenContent } from './content';
 import { formatBalance } from './format';
+import { Hints, type HintWorld } from './hints';
 
 /** Metres carved: how far the average cliff face is behind where the coast began. */
 export const metresCarved = (state: GameState): number =>
@@ -47,12 +49,13 @@ export class Hud {
   private shownMultiplier = 1;
   /** How much the multiplier was grown by when it was last drawn. */
   private grown = 0;
-  private slabFell = false;
+  private readonly hints: Hints;
   /** Steps for which a line that was said stays, in place of the hints. */
   private held = 0;
 
   constructor(parent: HTMLElement, content: ScreenContent) {
     this.content = content;
+    this.hints = new Hints(content.hud.hints);
     const { text } = content;
     const header = document.createElement('header');
     this.sand = new Counter(header, 'sand', text.sand);
@@ -77,24 +80,34 @@ export class Hud {
     this.say(line);
   }
 
-  /** For another game in the same page. `played` is whether it is past the first hints. */
-  reset(played: boolean): void {
-    this.slabFell = played;
+  /** For another game in the same page. `learned` is what needs no more hints. */
+  reset(learned: readonly string[]): void {
+    this.hints.reset(learned);
     this.held = 0;
     this.hint.classList.add('gone');
   }
 
-  /**
-   * Follows one step of the game. `played` is whether the player has touched the moon: a slab that
-   * the free moon brings down teaches nothing.
-   */
-  step(events: readonly SimEvent[], played: boolean): void {
+  /** What needs no more hints, to be saved. */
+  learned(): string[] {
+    return this.hints.learned();
+  }
+
+  /** The player has opened the shop. */
+  openedShop(): void {
+    this.hints.learn('shop');
+  }
+
+  /** Follows one step of the game. See `Hints.step`. `covered` is whether a panel hides the line. */
+  step(
+    input: MoonInput,
+    movedX: number,
+    movedZ: number,
+    events: readonly SimEvent[],
+    covered: boolean,
+  ): void {
+    const visible = !covered && this.held === 0;
     if (this.held > 0) this.held--;
-    if (!played) return;
-    for (const event of events) {
-      if (event.type !== 'slab') continue;
-      if (event.columns > this.content.hud.backHint.minColumns) this.slabFell = true;
-    }
+    this.hints.step(input, movedX, movedZ, events, visible);
   }
 
   /** `grow` is how much larger the multiplier is drawn, from 0. */
@@ -112,8 +125,12 @@ export class Hud {
   }
 
   /** The slow part, which needs to be right only a few times a second. */
-  count(state: GameState, earned: { readonly sand: number; readonly gold: number }): void {
-    const { hud, text } = this.content;
+  count(
+    state: GameState,
+    earned: { readonly sand: number; readonly gold: number },
+    world: HintWorld,
+  ): void {
+    const { text } = this.content;
     const sand = Math.floor(state.sand);
     // Hidden until first earned, and not again when it is all spent.
     this.sand.hidden = Math.floor(earned.sand) === 0;
@@ -122,12 +139,13 @@ export class Hud {
     this.gold.set(Math.floor(state.gold));
     this.distance.set(metresCarved(state), ' m');
     if (this.held > 0) return;
-    if (!this.slabFell) this.showHint(text.hints.drag);
-    else if (earned.sand < hud.backHint.untilSand) this.showHint(text.hints.back);
+    const lesson = this.hints.choose(world);
+    if (lesson) this.showHint(text.hints[lesson]);
     else this.hint.classList.add('gone');
   }
 
   private showHint(line: string): void {
-    if (this.hint.textContent !== line) this.say(line);
+    // Also when the same line comes back after it had gone.
+    if (this.hint.textContent !== line || this.hint.classList.contains('gone')) this.say(line);
   }
 }

@@ -35,6 +35,10 @@ export class AwayScreen {
     parent.append(panel);
   }
 
+  get isOpen(): boolean {
+    return !this.panel.hidden;
+  }
+
   /**
    * Shows what came in, on top of what is still showing. Less than a whole grain is not shown.
    * `focus` asks for the keyboard.

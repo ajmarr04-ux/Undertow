@@ -163,6 +163,10 @@ export class Shop {
     return { entry, item, level, value, spoken, buy };
   }
 
+  get isOpen(): boolean {
+    return this.shown !== null;
+  }
+
   /** Shows what is open and what can be bought now. */
   update(offers: readonly Offer[]): void {
     this.offers = offers;

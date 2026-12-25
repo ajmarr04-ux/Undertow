@@ -1,1 +1,14 @@
-{ "everyTicks": 6, "announceSeconds": 5, "backHint": { "minColumns": 8, "untilSand": 80 } }
+{
+  "everyTicks": 6,
+  "announceSeconds": 5,
+  "hints": {
+    "seconds": 30,
+    "slabColumns": 8,
+    "dragDistance": 6,
+    "swingRows": 8,
+    "swingSeconds": 4,
+    "hits": 3,
+    "travelColumns": 45,
+    "travelAfterSeconds": 120
+  }
+}

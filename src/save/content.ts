@@ -11,4 +11,6 @@ export interface SaveContent {
   readonly longestUpgradeId: number;
   /** Keepsakes are numbered from 0 up to one less than this. */
   readonly mostKeepsakes: number;
+  /** A game from before hints were kept, with this much sand, has learned to swing back. */
+  readonly knownSand: number;
 }

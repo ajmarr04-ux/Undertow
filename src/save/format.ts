@@ -5,15 +5,17 @@ import { crcOfText } from './bytes';
 import { decodeCoast, encodeSoundCoast, type Coast, type CoastData } from './coast';
 import type { SaveContent } from './content';
 import { isSoundCrabs, takeCrabs } from './crabs';
+import { knownFrom, readLearned } from './learned';
 import { isObject, newProgress, readProgress, type Progress } from './progress';
 
 // A save is JSON, so that one that was cut off cannot be read at all:
-//   { app, version, view, progress, check, away, awayCheck, coast: { check, data }, crabs, crabsCheck }
-// Progress, coast, crabs and what is kept for the time away are checked apart, so that damage to one of
-// the others leaves the progress whole. Every version to come keeps `app` and `version`, so that an
+//   { app, version, view, progress, check, away, awayCheck, coast: { check, data }, crabs, crabsCheck,
+//     learned, learnedCheck }
+// Progress, coast, crabs, what is kept for the time away and what has been learned are checked apart,
+// so that damage to one of the others leaves the progress whole. Every version to come keeps `app` and `version`, so that an
 // older game knows to leave it alone.
 
-export const VERSION = 3;
+export const VERSION = 4;
 const APP = 'undertow';
 
 /** Enough to read and check a save. */
@@ -32,6 +34,8 @@ export interface Save {
   readonly coast: Coast | null;
   /** Left out before version 2, and when it is damaged. */
   readonly away?: Away;
+  /** What needs no more hints. Worked out from the progress before version 4, or when damaged. */
+  readonly learned: readonly string[];
 }
 
 type Envelope = Record<string, unknown> & { readonly version: number };
@@ -49,6 +53,8 @@ const MIGRATIONS: readonly ((old: Envelope, context: SaveContext) => Envelope)[]
   (old) => ({ ...old, version: 2 }),
   // Version 3 added `crabs`. Nobody could buy any before, so there are none to bring along.
   (old) => ({ ...old, version: 3 }),
+  // Version 4 added `learned`. Without it, `readEnvelope` works it out.
+  (old) => ({ ...old, version: 4 }),
 ];
 
 export function migrate(old: Envelope, context: SaveContext): Envelope {
@@ -97,6 +103,7 @@ function readEnvelope(envelope: Envelope, context: SaveContext): Read {
   const progress = checkedProgress(migrated, context);
   if (!progress) return DAMAGED;
   const { view, coast, away, awayCheck, crabs, crabsCheck } = migrated;
+  const { learned, learnedCheck } = migrated;
   const content = context.seas[progress.sea]!;
   const land = readCoast(coast, content);
   // Without its coast a crab would stand in the air.
@@ -106,13 +113,18 @@ function readEnvelope(envelope: Envelope, context: SaveContext): Read {
     crcOfText(JSON.stringify(crabs)) === crabsCheck &&
     isSoundCrabs(crabs, content.crabs);
   const kept = away !== undefined && crcOfText(JSON.stringify(away)) === awayCheck;
+  const told = learned !== undefined && crcOfText(JSON.stringify(learned)) === learnedCheck;
+  const before = kept ? readAway(away) : undefined;
   return {
     kind: 'ok',
     save: {
       progress,
+      learned:
+        (told ? readLearned(learned) : null) ??
+        knownFrom(progress, before?.touched ?? progress.sand > 0, context.limits),
       view: typeof view === 'string' ? view : null,
       coast: walked ? { ...land, crabs } : land,
-      ...(kept && { away: readAway(away) }),
+      ...(before && { away: before }),
     },
   };
 }
@@ -166,6 +178,7 @@ export function writeSave(
   view: string,
   { seas }: SaveContext,
   away?: Away,
+  learned?: readonly string[],
 ): string {
   const kept = away && isSoundAway(away) ? away : undefined;
   const content = seas[progress.sea] ?? seas[0]!;
@@ -182,5 +195,7 @@ export function writeSave(
     coast: encodeSoundCoast(state, content),
     crabs,
     crabsCheck: crabs && crcOfText(JSON.stringify(crabs)),
+    learned,
+    learnedCheck: learned && crcOfText(JSON.stringify(learned)),
   });
 }

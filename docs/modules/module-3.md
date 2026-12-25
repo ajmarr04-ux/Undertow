@@ -77,8 +77,8 @@ One-line hints shown when needed, including after unlocks.
 
 **Done when**
 
-- [ ] No hint is over 12 words
-- [ ] A hint never shows once the player has done what it teaches
+- [x] No hint is over 12 words
+- [x] A hint never shows once the player has done what it teaches
 
 ## 3.7 Play it
 

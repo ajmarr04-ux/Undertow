@@ -7,6 +7,7 @@ import { Renderer } from './render/renderer';
 import { Spray } from './render/spray';
 import { markTime, secondsSince } from './save/away';
 import { makeCode, readCode } from './save/code';
+import { knownFrom } from './save/learned';
 import { isReadable, writeSave, type SaveContext } from './save/format';
 import { newProgress, restoreGame, takeProgress, type Progress } from './save/progress';
 import { browserStorage, SaveStore } from './save/store';
@@ -21,6 +22,7 @@ import type { StartOptions } from './start';
 import { Announcer, type Earned } from './ui/announcer';
 import { AwayScreen } from './ui/away-screen';
 import { Controls } from './ui/controls';
+import { worldOf } from './ui/hints';
 import { Hud } from './ui/hud';
 import { SavePanel } from './ui/save-panel';
 import { Shop, type ShopEntry } from './ui/shop';
@@ -112,7 +114,10 @@ export class Game {
     this.shop = new Shop(app, screen.text.shop, content.upgrades.systems, SHOP_ROWS, {
       buy: (id) => this.buy(id),
       pulse: (system) => this.pulse.start(system),
-      opening: () => savePanel.hide(),
+      opening: () => {
+        this.hud.openedShop();
+        savePanel.hide();
+      },
     });
     const savePanel = new SavePanel(app, screen.text.save, {
       status: () => this.status(),
@@ -134,7 +139,7 @@ export class Game {
       this.hud.say(screen.text.noWebGL);
       return;
     }
-    this.hud.reset(this.earned().sand > 0 && this.touched);
+    this.hud.reset(saved?.learned ?? []);
     this.announcer.reset(offersOf(this.state, content.upgrades), this.earned());
     this.refresh();
     this.resize();
@@ -219,7 +224,10 @@ export class Game {
     if (!this.store) return false;
     this.kept = this.progress();
     const away = { ...this.meter.rates(), at: this.at, touched: this.touched };
-    return this.store.write(writeSave(this.state, this.kept, this.camera.view, SAVES, away));
+    const learned = this.hud.learned();
+    return this.store.write(
+      writeSave(this.state, this.kept, this.camera.view, SAVES, away, learned),
+    );
   }
 
   /** Asks for one level of an upgrade, once however often it is pressed before the next step. */
@@ -241,7 +249,7 @@ export class Game {
   private refresh(): void {
     const offers = offersOf(this.state, content.upgrades);
     const earned = this.earned();
-    this.hud.count(this.state, earned);
+    this.hud.count(this.state, earned, worldOf(this.state, offers, this.played));
     this.shop.update(offers);
     this.announcer.note(offers, earned);
   }
@@ -283,7 +291,9 @@ export class Game {
     this.commands.length = 0;
     this.granted = 0;
     this.shop.close(false);
-    this.hud.reset(this.earned().sand > 0);
+    // A code holds no list of what was learned, and whoever has one has played.
+    const known = knownFrom(progress, true, screen.saving);
+    this.hud.reset([...new Set([...this.hud.learned(), ...known])]);
     this.announcer.reset(offersOf(this.state, content.upgrades), this.earned());
     this.refresh();
     this.save();
@@ -304,6 +314,7 @@ export class Game {
     if (input.held || input.moveX !== 0 || input.moveZ !== 0) this.touched = true;
     const { sand, gold } = state;
     const { commands } = this;
+    const { targetX, targetZ } = state.moon;
     const buying = commands.length > 0;
     // What a purchase takes was not lost by the sea, so it is added back to what the step earned.
     const spentSand = buying ? spentOn(state, content.upgrades, 'sand') : 0;
@@ -319,7 +330,9 @@ export class Game {
     const to = from + view.camera.columns;
     this.effects.step(state, events, from, to);
     this.spray.step(state);
-    this.hud.step(events, this.touched);
+    const { moon } = state;
+    const covered = this.shop.isOpen || (this.away?.isOpen ?? false);
+    this.hud.step(input, moon.targetX - targetX, moon.targetZ - targetZ, events, covered);
     const bought = buying && events.some(({ type }) => type === 'bought');
     if (bought || state.tick % screen.hud.everyTicks === 0) this.refresh();
     if (bought) this.purchased();
