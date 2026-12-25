@@ -65,8 +65,8 @@ A free moon that earns, the idle rate and the away screen. No Tide memory yet.
 
 **Done when**
 
-- [ ] A new game left alone for 2 minutes earns at least 8% of the on-beat rate
-- [ ] Time away is limited, and a clock set backwards gives 0
+- [x] A new game left alone for 2 minutes earns at least 8% of the on-beat rate
+- [x] Time away is limited, and a clock set backwards gives 0
 
 ## 2.6 Play it
 
