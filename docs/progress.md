@@ -17,4 +17,4 @@
 | 2.5 | 475 unit, 37 e2e passed | 62383c5 | Alone for 2 minutes earns 11% to 26% of the on-beat rate on 8 coasts, 16% on the one every new game uses. Four hours away can pay about 25,000 sand early on, for 4.8 to balance. A clock set back more than a day and then forward can pay up to 4 h again. Not tried on a real phone, in Safari or in Firefox |
 | 2.6 | Played by the owner. 499 unit, 39
 499
-37 e2e passed | a48a9b2 | Corner stays the default. Facing raised to 47 degrees and the edge scroll made even between the views, as asked. A small stutter on saving was seen, hardly noticeable. Not answered yet: whether the coast looks uneven, and whether one wants to level it |
+37 e2e passed | a48a9b2 | Corner stays the default. Facing raised to 47 degrees and the edge scroll made even between the views, as asked. A small stutter on saving was seen, hardly noticeable. The owner can tell by looking where the coast is uneven, and wants to level it. They also saw that it partly evens out by itself, because waves reach the sides, weaker than near the moon |
