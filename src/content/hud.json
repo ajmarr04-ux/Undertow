@@ -1,1 +1,1 @@
-{ "everyTicks": 6, "backHint": { "minColumns": 8, "untilSand": 80 } }
+{ "everyTicks": 6, "announceSeconds": 5, "backHint": { "minColumns": 8, "untilSand": 80 } }

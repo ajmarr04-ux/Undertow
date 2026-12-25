@@ -11,6 +11,8 @@ export interface SaveActions {
   read(text: string): CodeRead;
   /** Plays on from what was read. */
   use(progress: Progress): void;
+  /** The panel is about to open. */
+  opening(): void;
 }
 
 const element = <K extends keyof HTMLElementTagNameMap>(
@@ -90,7 +92,13 @@ export class SavePanel {
     parent.append(this.open, panel);
   }
 
-  private show(shown: boolean): void {
+  /** Puts the panel away for something else, which takes the keyboard. */
+  hide(): void {
+    if (!this.panel.hidden) this.show(false, false);
+  }
+
+  private show(shown: boolean, focus = true): void {
+    if (shown) this.actions.opening();
     this.panel.hidden = !shown;
     this.open.setAttribute('aria-expanded', String(shown));
     this.asked = null;
@@ -101,7 +109,7 @@ export class SavePanel {
     if (shown) {
       this.status.textContent = this.actions.status();
       this.panel.querySelector('button')!.focus();
-    } else {
+    } else if (focus) {
       this.open.focus();
     }
   }

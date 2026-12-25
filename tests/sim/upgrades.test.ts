@@ -111,6 +111,7 @@ describe('a stat', () => {
     state.upgrades['moon.mass'] = state.upgrades['cliff.salt'] = 2;
     const both = {
       stats: { one: 10 },
+      systems: [],
       list: [
         { ...rowOf('cliff.salt'), effects: [{ stat: 'one', multiply: 2 }] },
         { ...rowOf('moon.mass'), effects: [{ stat: 'one', add: 5 }] },

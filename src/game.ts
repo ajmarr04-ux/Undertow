@@ -2,6 +2,7 @@ import { Clock } from './clock';
 import { content, idle, screen, seas, view } from './content';
 import { Camera } from './render/camera';
 import { Effects } from './render/effects';
+import { Pulse } from './render/pulse';
 import { Renderer } from './render/renderer';
 import { Spray } from './render/spray';
 import { markTime, secondsSince } from './save/away';
@@ -12,17 +13,24 @@ import { browserStorage, SaveStore } from './save/store';
 import { loadView, saveView } from './save/view';
 import { ROWS_PER_METRE, TICKS_PER_SECOND } from './sim/constants';
 import { awayEarnings, IdleMeter } from './sim/idle';
+import { earnedOf, offersOf, spentOn } from './sim/shop';
 import type { MoonInput } from './sim/moon';
 import { Sim, type Command } from './sim/sim';
 import { createState, type GameState } from './sim/state';
 import type { StartOptions } from './start';
+import { Announcer, type Earned } from './ui/announcer';
 import { AwayScreen } from './ui/away-screen';
 import { Controls } from './ui/controls';
 import { Hud } from './ui/hud';
 import { SavePanel } from './ui/save-panel';
+import { Shop, type ShopEntry } from './ui/shop';
 import { ViewArrows, type Side } from './ui/view-arrows';
 
 const NO_COMMANDS: readonly Command[] = [];
+/** The rows that the shop can show. */
+const SHOP_ROWS: readonly ShopEntry[] = content.upgrades.list.flatMap(({ id, name, shop }) =>
+  shop ? [{ id, name, ...shop }] : [],
+);
 /** The first sea. Session 4.7 crosses to the next. */
 const SEA = 0;
 const SAVES: SaveContext = { seas, limits: screen.saving, firstSeed: screen.start.seed };
@@ -57,6 +65,13 @@ export class Game {
   /** Whether the moon has ever been touched in this game. */
   private touched: boolean;
   private away: AwayScreen | null = null;
+  private readonly shop: Shop;
+  private readonly announcer: Announcer;
+  private readonly pulse = new Pulse(view.effects.pulse);
+  /** What the levels a tester asked for would have cost. Nothing of it was ever earned. */
+  private granted = 0;
+  /** What the player has asked for, done in the next step. */
+  private readonly commands: Command[] = [];
 
   constructor(app: HTMLElement, options: StartOptions & { readonly saves?: boolean }) {
     const { seed, resonance, metres = 0, paused, saves = false } = options;
@@ -68,6 +83,7 @@ export class Game {
       restoreGame(this.state, seas, saved.progress, saved.coast, screen.start.maxResonance);
     } else {
       this.state.resonance.level = resonance;
+      this.granted = spentOn(this.state, content.upgrades, 'sand');
     }
     this.kept = saved?.progress ?? newProgress(this.state.seed);
     this.played = this.kept.played;
@@ -75,7 +91,7 @@ export class Game {
     this.meter = new IdleMeter(idle, content.moon.drift, saved?.away);
     this.at = saved?.away?.at ?? null;
     // A save from before this was kept has been played if anything was earned in it.
-    this.touched = saved?.away?.touched ?? this.state.sand > 0;
+    this.touched = saved?.away?.touched ?? this.earned().sand > 0;
     this.sim = new Sim(content, this.state);
     this.effects = new Effects(view.effects, view.seas[SEA]!, this.state.layer);
     this.camera = new Camera(view.camera, content.moon.range);
@@ -92,12 +108,25 @@ export class Game {
     this.controls = new Controls(canvas, this.camera, screen.controls);
     this.arrows = new ViewArrows(app, screen.text.views, (side) => this.turn(side));
     this.arrows.show((side) => this.camera.canTurn(side));
-    new SavePanel(app, screen.text.save, {
+    // Before the save button, so that Tab goes from the system buttons on into the shop.
+    this.shop = new Shop(app, screen.text.shop, content.upgrades.systems, SHOP_ROWS, {
+      buy: (id) => this.buy(id),
+      pulse: (system) => this.pulse.start(system),
+      opening: () => savePanel.hide(),
+    });
+    const savePanel = new SavePanel(app, screen.text.save, {
       status: () => this.status(),
       code: () => this.code(),
       read: (text) => readCode(text, SAVES),
       use: (progress) => this.use(progress),
+      opening: () => this.shop.close(false),
     });
+    this.announcer = new Announcer(
+      app,
+      screen.text.shop,
+      new Map(SHOP_ROWS.map(({ id, name }) => [id, name])),
+      screen.hud.announceSeconds * TICKS_PER_SECOND,
+    );
     // After the save panel, which covers it while it is open.
     this.away = new AwayScreen(app, screen.text.away, () => canvas.focus());
     this.renderer = Renderer.create(canvas, view, SEA);
@@ -105,8 +134,9 @@ export class Game {
       this.hud.say(screen.text.noWebGL);
       return;
     }
-    this.hud.reset(this.state.sand > 0 && this.touched);
-    this.hud.count(this.state);
+    this.hud.reset(this.earned().sand > 0 && this.touched);
+    this.announcer.reset(offersOf(this.state, content.upgrades), this.earned());
+    this.refresh();
     this.resize();
     if (this.store?.locked === 'newer') {
       this.hud.hold(screen.text.save.newer, screen.saving.suggestSeconds * TICKS_PER_SECOND);
@@ -178,7 +208,7 @@ export class Game {
     state.gold += found.gold;
     // At once, and both in one write, so that a crash neither loses it nor pays it twice.
     this.save();
-    this.hud.count(state);
+    this.refresh();
     const focused = document.activeElement;
     this.away?.show(found, focused === document.body || focused?.tagName === 'CANVAS');
   }
@@ -190,6 +220,30 @@ export class Game {
     this.kept = this.progress();
     const away = { ...this.meter.rates(), at: this.at, touched: this.touched };
     return this.store.write(writeSave(this.state, this.kept, this.camera.view, SAVES, away));
+  }
+
+  /** Asks for one level of an upgrade, once however often it is pressed before the next step. */
+  buy(id: string): void {
+    if (this.commands.some((command) => command.id === id)) return;
+    this.commands.push({ type: 'buy', id });
+  }
+
+  /** All that was ever earned, spent or not. */
+  private earned(): Earned {
+    const { state } = this;
+    return {
+      sand: earnedOf(state, content.upgrades, 'sand') - this.granted,
+      gold: earnedOf(state, content.upgrades, 'gold'),
+    };
+  }
+
+  /** Brings the counters, the shop and the news up to date. */
+  private refresh(): void {
+    const offers = offersOf(this.state, content.upgrades);
+    const earned = this.earned();
+    this.hud.count(this.state, earned);
+    this.shop.update(offers);
+    this.announcer.note(offers, earned);
   }
 
   /** For whatever sells something: a purchase is saved at once. */
@@ -226,8 +280,12 @@ export class Game {
     this.spray = new Spray(view.spray, content.sand.value, this.state);
     this.controls.release();
     this.camera.follow(this.state.moon.x);
-    this.hud.reset(this.state.sand > 0);
-    this.hud.count(this.state);
+    this.commands.length = 0;
+    this.granted = 0;
+    this.shop.close(false);
+    this.hud.reset(this.earned().sand > 0);
+    this.announcer.reset(offersOf(this.state, content.upgrades), this.earned());
+    this.refresh();
     this.save();
     this.draw();
   }
@@ -245,8 +303,16 @@ export class Game {
     const { state, camera } = this;
     if (input.held || input.moveX !== 0 || input.moveZ !== 0) this.touched = true;
     const { sand, gold } = state;
-    const events = this.sim.step(input, NO_COMMANDS);
-    this.meter.add(state.sand - sand, state.gold - gold, state.moon.idle);
+    const { commands } = this;
+    const buying = commands.length > 0;
+    // What a purchase takes was not lost by the sea, so it is added back to what the step earned.
+    const spentSand = buying ? spentOn(state, content.upgrades, 'sand') : 0;
+    const spentGold = buying ? spentOn(state, content.upgrades, 'gold') : 0;
+    const events = this.sim.step(input, buying ? commands : NO_COMMANDS);
+    const paidSand = buying ? spentOn(state, content.upgrades, 'sand') - spentSand : 0;
+    const paidGold = buying ? spentOn(state, content.upgrades, 'gold') - spentGold : 0;
+    commands.length = 0;
+    this.meter.add(state.sand - sand + paidSand, state.gold - gold + paidGold, state.moon.idle);
     camera.step();
     camera.follow(state.moon.x);
     const from = camera.from;
@@ -254,7 +320,11 @@ export class Game {
     this.effects.step(state, events, from, to);
     this.spray.step(state);
     this.hud.step(events, this.touched);
-    if (state.tick % screen.hud.everyTicks === 0) this.hud.count(state);
+    const bought = buying && events.some(({ type }) => type === 'bought');
+    if (bought || state.tick % screen.hud.everyTicks === 0) this.refresh();
+    if (bought) this.purchased();
+    this.announcer.step();
+    this.pulse.step();
     this.played++;
     this.suggest();
   }
@@ -272,7 +342,7 @@ export class Game {
     const { effects, state } = this;
     const still = this.calm.matches;
     this.shake(still ? 0 : effects.shake);
-    this.renderer?.draw(state, this.camera, effects, this.spray, still);
+    this.renderer?.draw(state, this.camera, effects, this.spray, this.pulse, still);
     this.hud.draw(state, still ? 0 : effects.flash * view.effects.flash.grow);
   }
 

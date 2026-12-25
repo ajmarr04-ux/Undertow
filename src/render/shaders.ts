@@ -38,6 +38,8 @@ a=texelFetch(A,c,0);bb=texelFetch(B,c,0);cc=texelFetch(C,c,0);
 
 export const COLUMN_FRAGMENT = `${HEAD}
 uniform vec3 rockColour[${LAYERS}],bandColour[${LAYERS}],boulderColour,mud,sky;
+// How strongly the cliff and the sand are pointed out, from 0 to 1.
+uniform float pointRock,pointSand;
 in vec3 pos;flat in vec3 nor;flat in ivec2 cel;flat in vec4 a,bb,cc;flat in vec4 near4;flat in float hi;out vec4 o;
 void main(){
   vec2 f=vec2(pos.x-float(cel.x),pos.z+float(cel.y)+1.);float zw=float(cel.y)+offset,y=floor(pos.y-nor.y*.02-.001);
@@ -60,12 +62,15 @@ void main(){
     float fo=a.w*(nor.y>.5?1.:max(0.,1.-(hi-pos.y)*.35));
     if(k*.6+k2*.4<fo*.95)lit=mix(vec3(.93,.97,.95),vec3(.62,1.,.90),glow)*(.72+.4*fall);
     float cover=clamp(.62+dep*.025+fo*.3+bb.w*.25,0.,.94);
+    // Sand under the water shows through it.
+    if(a.y>.05)lit=mix(lit,vec3(1.,.84,.36),pointSand*.75);
     // A boulder shows through the water over it.
     if(cc.w>${BOULDER - 1}.5)cover*=.78;
     o=vec4(lit,cover);return;
   }
   vec3 col;float solidTop=pass==1?bb.y:a.x;
-  if(pass==0&&pos.y>a.x+.01&&a.y>.05){col=vec3(.91,.76,.53)*(.92+.14*r);if(h3(vec3(float(cel.x)*3.1,y*1.7,zw*2.3))<bb.z*1.6)col=vec3(1.,.77,.22);}
+  bool loose=pass==0&&pos.y>a.x+.01&&a.y>.05;
+  if(loose){col=vec3(.91,.76,.53)*(.92+.14*r);if(h3(vec3(float(cel.x)*3.1,y*1.7,zw*2.3))<bb.z*1.6)col=vec3(1.,.77,.22);}
   else if(pass==0&&y<cc.x){col=mix(vec3(.17,.17,.32),vec3(.22,.21,.38),r);if(mod(y+floor(2.*sin(float(cel.x)*.13)),4.)<1.)col*=.82;}
   else{
     bool boulder=cc.w>${BOULDER - 1}.5;int layer=int(cc.w+.5)-(boulder?${BOULDER}:0);
@@ -80,14 +85,20 @@ void main(){
   float ao=1.,sideLift=0.;
   if(nor.y>.5){vec4 t=clamp((near4-hi)/5.,0.,1.)*.42;ao*=1.-t.x*(1.-f.x)*.9;ao*=1.-t.y*f.x*.9;ao*=1.-t.z*f.y*.9;ao*=1.-t.w*(1.-f.y)*.9;ao*=1.-.16*(t.x+t.y+t.w);if(pass==0&&bb.y>0.)ao*=.45;}
   else{float n=nor.z>.5?near4.z:nor.x>.5?near4.y:near4.x;ao*=mix(.8,1.,smoothstep(0.,5.,pos.y-n));if(pass==0&&a.y>.05&&pos.y>a.x)sideLift=.16;}
-  o=vec4(col*(light+sideLift)*ao*1.06,1);
+  vec3 done=col*(light+sideLift)*ao*1.06;
+  // Sand is what lies loose. The cliff is the rock that stands clear of the bed.
+  if(loose)done=mix(done,vec3(1.,.84,.36),pointSand*.75);
+  else if(y>=cc.x&&solidTop>24.)done=mix(done,vec3(.62,1.,.90),pointRock*.65);
+  o=vec4(done,1);
 }`;
 
 /** Loose cubes: the moon, spray and falling grains. They have no light on them. */
 export const CUBE_VERTEX = `#version 300 es
 precision highp float;uniform mat4 view;uniform vec3 at;
+// The moon pointed out: larger by \`swell\`, and turned toward the glow by \`tint\`.
+uniform float swell,tint;
 layout(location=0) in vec3 P;layout(location=1) in vec3 Q;layout(location=2) in vec4 I;layout(location=3) in vec3 K;out vec3 c;
-void main(){c=K*(Q.y>.5?1.:Q.z>.5?.88:.72);gl_Position=view*vec4(at+I.xyz+(P-.5)*I.w,1);}`;
+void main(){c=mix(K,vec3(.62,1.,.90),tint*.85)*(Q.y>.5?1.:Q.z>.5?.88:.72);gl_Position=view*vec4(at+(I.xyz+(P-.5)*I.w)*(1.+swell),1);}`;
 
 export const CUBE_FRAGMENT = `#version 300 es
 precision highp float;in vec3 c;out vec4 o;void main(){o=vec4(c,1);}`;

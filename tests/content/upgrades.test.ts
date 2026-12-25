@@ -25,6 +25,8 @@ const changed = (change: (file: File) => void): string => {
   return JSON.stringify(file);
 };
 const row = (file: File, id: string): Row => file.list.find((each) => each.id === id)!;
+const shop = (file: File, id: string): Record<string, unknown> =>
+  row(file, id).shop as Record<string, unknown>;
 
 /** The ID and name of every row of the two upgrade tables of the spec. */
 function specRows(): { id: string; name: string }[] {
@@ -61,6 +63,14 @@ describe('the upgrades file', () => {
     ['an ID used twice', (f) => f.list.push({ ...row(f, 'ph.map') }), 'row ph.map, field id'],
     ['no name', (f) => delete row(f, 'town.raft').name, 'row town.raft, field name'],
     ['a stat that is text', (f) => (f.stats['moon.pull'] = '1'), 'field stats.moon.pull'],
+    ['a system that is not there', (f) => (shop(f, 'moon.mass').system = 'sun'), 'row moon.mass, field shop.system'],
+    ['a row that touches nothing', (f) => (shop(f, 'moon.mass').touches = []), 'row moon.mass, field shop.touches'],
+    ['a line too long', (f) => (shop(f, 'moon.mass').line = 'a b c d e f g h i j k l m'), 'row moon.mass, field shop.line'],
+    ['no place for the number', (f) => (shop(f, 'moon.mass').value = 'more'), 'row moon.mass, field shop.value'],
+    ['no rule to open by', (f) => delete shop(f, 'moon.mass').opens, 'row moon.mass, field shop.opens'],
+    ['a rule on an unknown currency', (f) => (shop(f, 'moon.mass').opens = { earned: { shells: 1 } }), 'row moon.mass, field shop.opens.earned.shells'],
+    ['a rule on a level too high', (f) => (shop(f, 'res.ear').opens = { levels: { 'res.level': 9 } }), 'row res.ear, field shop.opens.levels.res.level'],
+    ['two effects in a row with one value', (f) => (row(f, 'moon.mass').effects = [{ stat: 'moon.pull', add: 1 }, { stat: 'moon.pull', add: 1 }]), 'row moon.mass, field effects'],
   ])('is refused with %s, and says where', (_, change, where) => {
     expect(checkUpgrades(changed(change))).toEqual([expect.stringContaining(`${where}:`)]);
   });

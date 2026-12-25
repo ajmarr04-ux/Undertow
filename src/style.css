@@ -13,6 +13,22 @@
   --top: max(12px, env(safe-area-inset-top));
   --left: max(16px, env(safe-area-inset-left));
   --right: max(16px, env(safe-area-inset-right));
+  /* The room the shop takes at the bottom or on the right. 0 while it is closed. */
+  --sheet: 0px;
+  --side: 0px;
+}
+
+/* A sheet where the window is tall, a panel at the side where it is wide. */
+@media (orientation: portrait) {
+  #app[data-shop] {
+    --sheet: min(46%, 420px);
+  }
+}
+
+@media (orientation: landscape) {
+  #app[data-shop] {
+    --side: min(380px, 44%);
+  }
 }
 
 * {
@@ -39,11 +55,13 @@ body {
   font: 18px/1.35 'Pixelify Sans', ui-monospace, monospace;
 }
 
+/* The bay takes what the shop leaves, and the camera frames the coast in it. */
 canvas {
   position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  top: 0;
+  left: 0;
+  width: calc(100% - var(--side));
+  height: calc(100% - var(--sheet));
   cursor: grab;
   outline: none;
 }
@@ -59,7 +77,7 @@ canvas:focus-visible {
 
 header {
   position: fixed;
-  inset: 0 0 auto;
+  inset: 0 var(--side) auto 0;
   display: flex;
   gap: 20px;
   padding: var(--top) var(--right) 0 var(--left);
@@ -86,7 +104,7 @@ header b {
 
 #multiplier {
   position: fixed;
-  inset: calc(var(--top) + 46px) 0 auto;
+  inset: calc(var(--top) + 46px) var(--side) auto 0;
   color: var(--glow);
   font-size: 34px;
   font-weight: 600;
@@ -99,7 +117,7 @@ header b {
 /* At thumb height, and above the hint. */
 .turn {
   position: fixed;
-  bottom: 30%;
+  bottom: calc(var(--sheet) + (100% - var(--sheet)) * 0.3);
   width: 48px;
   height: 48px;
   padding: 10px;
@@ -115,7 +133,7 @@ header b {
 }
 
 .turn.right {
-  right: max(8px, env(safe-area-inset-right));
+  right: calc(var(--side) + max(8px, env(safe-area-inset-right)));
 }
 
 .turn svg {
@@ -137,11 +155,213 @@ header b {
   outline: 3px solid var(--moon);
 }
 
-/* The system buttons, at the bottom. The first of them saves. */
+/* The system buttons, at the bottom left, and the save button at the bottom right. */
 #save {
   position: fixed;
-  right: max(8px, env(safe-area-inset-right));
-  bottom: max(12px, env(safe-area-inset-bottom));
+  right: calc(var(--side) + max(8px, env(safe-area-inset-right)));
+  bottom: calc(var(--sheet) + max(12px, env(safe-area-inset-bottom)));
+}
+
+/* Narrow enough that five fit beside the save button on the narrowest window. */
+#systems {
+  position: fixed;
+  bottom: calc(var(--sheet) + max(12px, env(safe-area-inset-bottom)));
+  left: max(8px, env(safe-area-inset-left));
+  display: flex;
+  gap: 4px;
+}
+
+.system,
+.touch,
+#shop button {
+  border: 0;
+  background: #181b42;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.system,
+.touch {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 48px;
+  padding: 0;
+}
+
+.system {
+  position: relative;
+}
+
+.system[hidden],
+.dot[hidden] {
+  display: none;
+}
+
+.system[aria-expanded='true'] {
+  background: #463a70;
+  box-shadow: inset 0 -4px var(--moon);
+}
+
+.system svg,
+.touch svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+  shape-rendering: crispEdges;
+}
+
+/* Something in it can be bought. */
+.dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 8px;
+  height: 8px;
+  background: var(--moon);
+}
+
+/* The shop: under the bay, or beside it, and never over it. */
+#shop {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  height: var(--sheet);
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: #0f1130;
+}
+
+@media (orientation: landscape) {
+  #shop {
+    top: 0;
+    left: auto;
+    width: var(--side);
+    height: auto;
+    padding-left: 0;
+  }
+}
+
+#shop[hidden],
+#shop li[hidden] {
+  display: none;
+}
+
+#shop .head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+}
+
+#shop h2,
+#shop h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+#shop h3 {
+  font-size: 18px;
+}
+
+#shop .close {
+  min-height: 44px;
+  padding: 8px 12px;
+  background: #181b42;
+}
+
+#shop ul {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 8px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  list-style: none;
+}
+
+#shop li {
+  margin-bottom: 8px;
+  padding: 8px;
+  background: #181b42;
+}
+
+#shop .name,
+#shop .foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
+#shop .level {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+#shop li p {
+  margin: 2px 0;
+  font-size: 16px;
+}
+
+#shop .value {
+  color: var(--glow);
+  font-variant-numeric: tabular-nums;
+}
+
+#shop .touches {
+  display: flex;
+  gap: 4px;
+}
+
+#shop .touch {
+  height: 44px;
+  background: #0f1130;
+}
+
+#shop .buy {
+  min-width: 104px;
+  min-height: 44px;
+  margin-left: auto;
+  border: 2px solid var(--glow);
+  padding: 4px 10px;
+  background: #2b5a72;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Not enough for it yet, or full. Told apart by the border as well as the colour. */
+#shop .buy[aria-disabled='true'] {
+  border: 2px dashed #8f8ab0;
+  background: #181b42;
+  color: #c9c3e0;
+  cursor: default;
+}
+
+.system:focus-visible,
+#shop button:focus-visible {
+  outline: 3px solid var(--moon);
+}
+
+/* Read out, and not seen. */
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#shop li p.spoken {
+  margin: -1px;
 }
 
 #save,
@@ -230,7 +450,7 @@ header b {
 #away {
   position: fixed;
   top: calc(var(--top) + 88px);
-  right: 16px;
+  right: calc(var(--side) + 16px);
   left: 16px;
   max-width: 17em;
   margin: 0 auto;
@@ -241,6 +461,7 @@ header b {
 }
 
 #away[hidden],
+#app[data-shop] #away,
 #save-panel:not([hidden]) ~ #away {
   display: none;
 }
@@ -271,9 +492,18 @@ header b {
   outline: 3px solid var(--moon);
 }
 
-/* On a short screen the two would meet. The line of help waits. */
-#app:has(#away:not([hidden])) #hint {
+/* On a short screen the two would meet. The line of help waits, and it waits for the shop too. */
+#app:has(#away:not([hidden])) #hint,
+#app[data-shop] #hint {
   opacity: 0;
+}
+
+/* Where a panel reaches down to the system buttons, they wait. */
+@media (max-height: 420px) {
+  #app:has(#away:not([hidden])):not([data-shop]) #systems,
+  #app:has(#save-panel:not([hidden])) #systems {
+    visibility: hidden;
+  }
 }
 
 #hint {

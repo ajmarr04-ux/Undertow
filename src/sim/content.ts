@@ -387,6 +387,36 @@ export interface Upgrade {
   readonly max: number;
   readonly cost: Cost;
   readonly effects: readonly Effect[];
+  /** Left out, the row is not offered yet. A row in the shop has one effect. */
+  readonly shop?: ShopRow;
+}
+
+/** How the shop offers a row. See shop.ts. */
+export interface ShopRow {
+  /** The system whose button shows the row. */
+  readonly system: string;
+  /** The systems it touches. */
+  readonly touches: readonly string[];
+  /** What it does, in one line. */
+  readonly line: string;
+  /** What the value is of, and how it is written: `{}` stands for the number. */
+  readonly label: string;
+  readonly value: string;
+  /** The number is `base` with the effect of each level, times `scale`. */
+  readonly scale?: number;
+  readonly base?: number;
+  /** When the row opens: so much earned in all, and so many levels of other rows. */
+  readonly opens: {
+    readonly earned?: Readonly<Partial<Record<Currency, number>>>;
+    readonly levels?: Readonly<Record<string, number>>;
+  };
+}
+
+/** A part of the game that has a button in the shop. `icon` is a path on a grid of 12 by 12. */
+export interface ShopSystem {
+  readonly id: string;
+  readonly name: string;
+  readonly icon: string;
 }
 
 export interface UpgradesContent {
@@ -395,6 +425,8 @@ export interface UpgradesContent {
    * in the other files: 1 for one that is scaled, 0 for one that is added to.
    */
   readonly stats: Readonly<Record<string, number>>;
+  /** In the order of their buttons. One with no open row has no button. */
+  readonly systems: readonly ShopSystem[];
   readonly list: readonly Upgrade[];
 }
 

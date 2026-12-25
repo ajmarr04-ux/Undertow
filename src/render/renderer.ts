@@ -4,6 +4,7 @@ import type { Camera } from './camera';
 import type { CameraContent, ViewContent } from './content';
 import type { Effects } from './effects';
 import { CUBE_NUMBERS, moonCubes } from './moon-cubes';
+import type { Pulse } from './pulse';
 import { BOULDER, COLUMN_FRAGMENT, COLUMN_VERTEX, CUBE_FRAGMENT, CUBE_VERTEX } from './shaders';
 import { CUBE, GOLD, ROCK, SAND, WATER, type Spray } from './spray';
 
@@ -32,9 +33,9 @@ const SPRAY_COLOURS: Readonly<Record<number, readonly [number, number, number]>>
 
 const COLUMN_UNIFORMS = [
   'view', 'moon', 'time', 'glow', 'flash', 'offset', 'wide', 'rows', 'pass', 'A', 'B', 'C',
-  'rockColour', 'bandColour', 'boulderColour', 'mud', 'sky',
+  'rockColour', 'bandColour', 'boulderColour', 'mud', 'sky', 'pointRock', 'pointSand',
 ] as const;
-const CUBE_UNIFORMS = ['view', 'at'] as const;
+const CUBE_UNIFORMS = ['view', 'at', 'swell', 'tint'] as const;
 
 type Uniforms<Name extends string> = Record<Name, WebGLUniformLocation | null>;
 
@@ -91,6 +92,7 @@ export class Renderer {
   private readonly gl: WebGL2RenderingContext;
   private readonly canvas: HTMLCanvasElement;
   private readonly content: CameraContent;
+  private readonly moonSwell: number;
   /** The colours of the layers one after another, and of what they leave behind. */
   private readonly rockColours: Float32Array;
   private readonly bandColours: Float32Array;
@@ -126,6 +128,7 @@ export class Renderer {
     this.gl = gl;
     this.canvas = canvas;
     this.content = view.camera;
+    this.moonSwell = view.effects.pulse.moonSwell;
     this.rockColours = new Float32Array(layers.flatMap(({ colour }) => [...colour]));
     this.bandColours = new Float32Array(layers.flatMap(({ band }) => [...band]));
     this.boulderColour = new Float32Array(view.boulder);
@@ -320,7 +323,9 @@ export class Renderer {
   }
 
   /** Draws the state as it is now. It never changes it. With `still`, light on water stands still. */
-  draw(state: GameState, camera: Camera, effects: Effects, spray: Spray, still: boolean): void {
+  draw(
+    state: GameState, camera: Camera, effects: Effects, spray: Spray, pulse: Pulse, still: boolean,
+  ): void {
     const { gl, canvas, resources } = this;
     if (!resources || gl.isContextLost()) return;
     const { columnUniforms: column, cubeUniforms: cube } = resources;
@@ -343,7 +348,10 @@ export class Renderer {
     gl.uniformMatrix4fv(column.view, false, camera.matrix);
     gl.uniform3f(column.moon, moon.x, MOON_Y, -moon.z);
     gl.uniform1f(column.time, still ? 0 : (state.tick / TICKS_PER_SECOND) % 1000);
-    gl.uniform1f(column.glow, effects.glow);
+    // Resonance is pointed out as the glow of the sea.
+    gl.uniform1f(column.glow, Math.max(effects.glow, pulse.of('resonance', still)));
+    gl.uniform1f(column.pointRock, pulse.of('cliff', still));
+    gl.uniform1f(column.pointSand, pulse.of('sand', still));
     gl.uniform1f(column.flash, effects.flash);
     gl.uniform1f(column.offset, state.offset);
     gl.uniform3fv(column.rockColour, this.rockColours);
@@ -363,12 +371,17 @@ export class Renderer {
     gl.uniformMatrix4fv(cube.view, false, camera.matrix);
     gl.bindVertexArray(resources.moonBoxes);
     gl.uniform3f(cube.at, moon.x, MOON_Y, -moon.z);
+    const point = pulse.of('moon', still);
+    gl.uniform1f(cube.swell, still ? 0 : point * this.moonSwell);
+    gl.uniform1f(cube.tint, point);
     const moonSize = this.moonNumbers.length / CUBE_NUMBERS;
     gl.drawArraysInstanced(gl.TRIANGLES, 0, BOX_VERTICES, moonSize);
     if (spray.count > 0) {
       this.readSpray(spray, effects.glow);
       gl.bindVertexArray(resources.sprayBoxes);
       gl.uniform3f(cube.at, 0, 0, 0);
+      gl.uniform1f(cube.swell, 0);
+      gl.uniform1f(cube.tint, 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, resources.sprayBuffer);
       const numbers = spray.count * CUBE_NUMBERS;
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.sprayNumbers, 0, numbers);

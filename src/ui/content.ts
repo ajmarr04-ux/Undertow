@@ -38,6 +38,8 @@ export interface ScreenContent {
   };
   readonly hud: {
     readonly everyTicks: number;
+    /** New rows and earnings are said to screen readers at most this often. */
+    readonly announceSeconds: number;
     /** The second hint shows from the first slab of more than `minColumns`, until there is sand. */
     readonly backHint: { readonly minColumns: number; readonly untilSand: number };
   };
@@ -57,6 +59,23 @@ export interface ScreenContent {
       readonly sand: string;
       readonly gold: string;
       readonly button: string;
+    };
+    /** The system buttons and the rows. `{}` is filled in, in order. */
+    readonly shop: {
+      /** The name of the row of system buttons, for screen readers. */
+      readonly systems: string;
+      readonly close: string;
+      readonly affordable: string;
+      readonly level: string;
+      readonly full: string;
+      readonly buy: string;
+      /** The value of a row, and with what one more level makes it. */
+      readonly value: string;
+      readonly next: string;
+      readonly touches: string;
+      readonly currencies: Readonly<Record<'sand' | 'gold' | 'pearls' | 'phases', string>>;
+      readonly opened: string;
+      readonly gained: string;
     };
     readonly noWebGL: string;
     /** The save button and its panel. Never more than 12 words in a line. */

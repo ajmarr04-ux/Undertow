@@ -71,7 +71,11 @@ export class Controls {
     }
     // A long press or a right click would open a menu over the game.
     canvas.addEventListener('contextmenu', (event) => event.preventDefault());
-    canvas.addEventListener('keydown', (event) => {
+    // Wherever the keyboard is, so the moon goes on while it is in the shop. Not where text is
+    // typed, and with another key the arrows belong to the browser.
+    window.addEventListener('keydown', (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.target instanceof HTMLTextAreaElement) return;
       if (!this.setKey(event.key, true)) return;
       event.preventDefault();
     });

@@ -69,8 +69,77 @@ function checkEffects(effects: unknown, stats: Fields, report: Report): void {
   });
 }
 
+/** Spec 10 allows no more words in a line. */
+const MOST_WORDS = 12;
+
+const isText = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
+
+/** Checks the systems and returns their IDs. */
+function checkSystems(systems: unknown, report: Report): Set<unknown> {
+  const ids = new Set<unknown>();
+  if (!Array.isArray(systems) || systems.length === 0) {
+    report('systems', 'must be a list of { id, name, icon }');
+    return ids;
+  }
+  systems.forEach((system: unknown, k) => {
+    const at = `systems[${k}]`;
+    if (!isObject(system)) return report(at, 'must be { id, name, icon }');
+    onlyFields(system, ['id', 'name', 'icon'], report, `${at}.`);
+    const { id, name, icon } = system;
+    if (!isText(id) || ids.has(id)) report(`${at}.id`, 'must be some text that no other has');
+    if (!isText(name)) report(`${at}.name`, 'must be some text');
+    if (!isText(icon)) report(`${at}.icon`, 'must be a path');
+    ids.add(id);
+  });
+  return ids;
+}
+
+/** `rows` holds the most levels of every row, by ID. */
+function checkShop(
+  shop: unknown,
+  systems: Set<unknown>,
+  rows: ReadonlyMap<unknown, unknown>,
+  report: Report,
+): void {
+  if (!isObject(shop)) return report('shop', 'must be an object');
+  const fields = ['system', 'touches', 'line', 'label', 'value', 'scale', 'base', 'opens'];
+  onlyFields(shop, fields, report, 'shop.');
+  const { system, touches, line, label, value, scale, base, opens } = shop;
+  if (!systems.has(system)) report('shop.system', 'is not one of the systems');
+  if (!Array.isArray(touches) || touches.length === 0 || !touches.every((t) => systems.has(t))) {
+    report('shop.touches', 'must be a list of systems');
+  }
+  if (!isText(line) || line.trim().split(/\s+/).length > MOST_WORDS) {
+    report('shop.line', `must be some text of at most ${MOST_WORDS} words`);
+  }
+  if (!isText(label)) report('shop.label', 'must be some text');
+  if (!isText(value) || !value.includes('{}')) report('shop.value', 'must have {} in it');
+  if (scale !== undefined && !isPrice(scale)) report('shop.scale', 'must be a number above 0');
+  if (base !== undefined && !isNumber(base)) report('shop.base', 'must be a number');
+  if (!isObject(opens)) return report('shop.opens', 'must be { earned, levels }');
+  onlyFields(opens, ['earned', 'levels'], report, 'shop.opens.');
+  const { earned = {}, levels = {} } = opens;
+  if (!isObject(earned)) report('shop.opens.earned', 'must name currencies');
+  else {
+    for (const [currency, least] of Object.entries(earned)) {
+      if (!(CURRENCIES as readonly string[]).includes(currency) || !isPrice(least)) {
+        report(`shop.opens.earned.${currency}`, 'must be a currency and a number above 0');
+      }
+    }
+  }
+  if (!isObject(levels)) report('shop.opens.levels', 'must name rows');
+  else {
+    for (const [other, least] of Object.entries(levels)) {
+      const max = rows.get(other);
+      if (!Number.isInteger(least) || (least as number) < 1 || !((least as number) <= (max as number))) {
+        report(`shop.opens.levels.${other}`, 'must be a row and a level it has');
+      }
+    }
+  }
+}
+
 function checkRow(row: Fields, stats: Fields, report: Report): void {
-  onlyFields(row, ['id', 'name', 'currency', 'max', 'cost', 'effects'], report);
+  onlyFields(row, ['id', 'name', 'currency', 'max', 'cost', 'effects', 'shop'], report);
   const { id, name, currency, max, cost, effects } = row;
   const long = saving.longestUpgradeId;
   if (typeof id !== 'string' || !ID.test(id) || id.length > long) {
@@ -96,17 +165,18 @@ export function checkUpgrades(text: string): string[] {
   } catch (error) {
     return [`it is not JSON: ${(error as Error).message}`];
   }
-  if (!isObject(file)) return ['it must be { stats, list }'];
+  if (!isObject(file)) return ['it must be { stats, systems, list }'];
   const problems: string[] = [];
   const top: Report = (field, problem) => problems.push(`field ${field}: ${problem}`);
-  onlyFields(file, ['stats', 'list'], top);
-  const { stats, list } = file;
+  onlyFields(file, ['stats', 'systems', 'list'], top);
+  const { stats, systems, list } = file;
   if (!isObject(stats)) top('stats', 'must name each stat and its value with nothing bought');
   else {
     for (const [stat, value] of Object.entries(stats)) {
       if (!isNumber(value)) top(`stats.${stat}`, 'must be a number');
     }
   }
+  const known = checkSystems(systems, top);
   if (!Array.isArray(list) || list.length === 0) {
     top('list', 'must be a list of rows');
     return problems;
@@ -114,6 +184,7 @@ export function checkUpgrades(text: string): string[] {
   if (list.length > saving.mostUpgrades) {
     top('list', `has ${list.length} rows, and a save holds at most ${saving.mostUpgrades}`);
   }
+  const most = new Map<unknown, unknown>(list.filter(isObject).map(({ id, max }) => [id, max]));
   const seen = new Set<unknown>();
   list.forEach((row: unknown, k) => {
     if (!isObject(row)) return problems.push(`row ${k + 1}: must be an object`);
@@ -124,6 +195,12 @@ export function checkUpgrades(text: string): string[] {
     if (seen.has(id)) report('id', 'is used by an earlier row');
     seen.add(id);
     checkRow(row, isObject(stats) ? stats : {}, report);
+    if ('shop' in row) {
+      checkShop(row.shop, known, most, report);
+      if (Array.isArray(row.effects) && row.effects.length > 1) {
+        report('effects', 'can be only one for a row in the shop, which shows one value');
+      }
+    }
   });
   return problems;
 }

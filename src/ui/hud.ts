@@ -3,6 +3,7 @@ import { ROWS_PER_METRE, Z0 } from '../sim/constants';
 import type { SimEvent } from '../sim/sim';
 import type { GameState } from '../sim/state';
 import type { ScreenContent } from './content';
+import { formatBalance } from './format';
 
 /** Metres carved: how far the average cliff face is behind where the coast began. */
 export const metresCarved = (state: GameState): number =>
@@ -31,7 +32,7 @@ class Counter {
   set(value: number, unit = ''): void {
     if (value === this.shown) return;
     this.shown = value;
-    this.number.textContent = value.toLocaleString() + unit;
+    this.number.textContent = formatBalance(value) + unit;
   }
 }
 
@@ -111,18 +112,18 @@ export class Hud {
   }
 
   /** The slow part, which needs to be right only a few times a second. */
-  count(state: GameState): void {
+  count(state: GameState, earned: { readonly sand: number; readonly gold: number }): void {
     const { hud, text } = this.content;
     const sand = Math.floor(state.sand);
-    const gold = Math.floor(state.gold);
-    this.sand.hidden = sand === 0;
-    this.gold.hidden = gold === 0;
+    // Hidden until first earned, and not again when it is all spent.
+    this.sand.hidden = Math.floor(earned.sand) === 0;
+    this.gold.hidden = Math.floor(earned.gold) === 0;
     this.sand.set(sand);
-    this.gold.set(gold);
+    this.gold.set(Math.floor(state.gold));
     this.distance.set(metresCarved(state), ' m');
     if (this.held > 0) return;
     if (!this.slabFell) this.showHint(text.hints.drag);
-    else if (sand < hud.backHint.untilSand) this.showHint(text.hints.back);
+    else if (earned.sand < hud.backHint.untilSand) this.showHint(text.hints.back);
     else this.hint.classList.add('gone');
   }
 

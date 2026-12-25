@@ -122,6 +122,39 @@ for (const viewport of sizes) {
       }
     });
   }
+  // The shop open on the moon, over a player's game with something bought, and the cliff pointed out.
+  for (const lit of [false, true]) {
+    const name = `shop${lit ? '-pulse' : ''}-${viewport.width}x${viewport.height}.png`;
+    test(name, async ({ page }) => {
+      const server = await serveBuild();
+      try {
+        await page.setViewportSize(viewport);
+        await takeGame(page, server.url, moments.swell!);
+        await page.evaluate(() => {
+          const game = (window as unknown as { undertow: Game }).undertow;
+          game.state.sand = 1700;
+          game.state.gold = 14;
+          game['refresh']();
+        });
+        await page.locator(`#systems [data-system="${lit ? 'cliff' : 'moon'}"]`).click();
+        await page.locator('#shop li:not([hidden]) .buy').first().click();
+        await page.evaluate((lit) => {
+          const game = (window as unknown as { undertow: Game }).undertow;
+          // Long enough for the purchase, and for the glow of the news to pass.
+          game.step({ held: false, moveX: 0, moveZ: 0 });
+          if (lit) {
+            game['pulse'].start('cliff');
+            for (let t = 0; t < 18; t++) game['pulse'].step();
+          }
+          game.draw();
+        }, lit);
+        await takePicture(page);
+        await page.screenshot({ path: `shots/${name}` });
+      } finally {
+        server.close();
+      }
+    });
+  }
   for (const view of views) {
     const name = `view-${view}-${viewport.width}x${viewport.height}.png`;
     test(name, async ({ page }) => {

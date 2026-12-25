@@ -26,9 +26,9 @@ Bottom sheet and side panel, upgrade rows, system icons that pulse in the bay, u
 
 **Done when**
 
-- [ ] The coast stays visible and moving with the shop open
-- [ ] Everything works by keyboard
-- [ ] Pictures at both sizes
+- [x] The coast stays visible and moving with the shop open
+- [x] Everything works by keyboard
+- [x] Pictures at both sizes
 
 ## 3.3 First upgrades
 

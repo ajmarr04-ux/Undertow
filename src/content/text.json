@@ -15,6 +15,20 @@
     "gold": "gold",
     "button": "Carry on"
   },
+  "shop": {
+    "systems": "Shop",
+    "close": "Close",
+    "affordable": "something to buy",
+    "level": "{} of {}",
+    "full": "Full",
+    "buy": "Buy {} for {}",
+    "value": "{}: {}",
+    "next": "{}: {}, next {}",
+    "touches": "Show {} in the bay",
+    "currencies": { "sand": "sand", "gold": "gold", "pearls": "pearls", "phases": "phases" },
+    "opened": "New in the shop: {}.",
+    "gained": "Gained {}."
+  },
   "noWebGL": "This browser can’t draw the bay. It needs WebGL 2.",
   "save": {
     "button": "Save",
