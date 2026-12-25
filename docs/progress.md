@@ -23,3 +23,4 @@
 | 3.3 | 568 unit, 52 e2e passed | bbdcad4 | Pull and rock wear have safe limits; moon.grip and cliff.weight earn little so far |
 | 3.4 | 586 unit, 52 e2e passed | d32338d | No sand ever lies dry by itself, so crabs also loosen the cliff top into real sand; the owner should confirm. Gold comes in far faster than crabs cost. Saves are now version 3 |
 | 3.5 | 592 unit, 52 e2e passed | 9e44b10 | the owner accepted: the hour is estimated, milestones judged on the middle of 8 exact games; hamlet not in the game yet |
+| 3.6 | 615 unit, 53 e2e passed | d322b2f | Six hints. Saves are now version 4. Games saved before this do not know about rhythm, crabs or travel, so those lines can show until done once more |
