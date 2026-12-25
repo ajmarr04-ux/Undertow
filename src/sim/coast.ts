@@ -1,6 +1,7 @@
 import { liftBoulders, slideBoulders } from './boulders';
 import { CLIFF_TOP, DEEP, NX, NZ, Z0 } from './constants';
 import type { Content } from './content';
+import { slideCrabs } from './crabs';
 import { layerAtDepth, layRock } from './land';
 import { mixSeed } from './noise';
 import { addSand, load } from './sand';
@@ -73,6 +74,7 @@ function slideRow(state: GameState, content: Content): void {
     layRock(world, content, mixed, i, x, ROWS - 1 + state.offset);
   }
   slideBoulders(state, content);
+  slideCrabs(state);
 }
 
 /**

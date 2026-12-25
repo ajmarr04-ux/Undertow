@@ -6,8 +6,9 @@ import { Sim } from '../../src/sim/sim';
 import { createAwake, wakeTiles } from '../../src/sim/sleep';
 import { createState } from '../../src/sim/state';
 
-/** Levels of a player with several upgrades. */
+/** Levels of a player with several upgrades, and with all the crabs there can be. */
 const LEVELS = { 'moon.mass': 10 };
+const ALL_CRABS = { 'crab.count': content.crabs.most };
 /** A streak of up to 16 steps, which is a multiplier of up to ×5. */
 const RESONANCE = 4;
 
@@ -33,9 +34,10 @@ export class Bay {
 
   /**
    * `metres` is how far the coast has been carved. The rock there wears as fast as the first chalk
-   * does, as it will for a player with the upgrades of that time, so that it falls and slumps.
+   * does, as it will for a player with the upgrades of that time, so that it falls and slumps. A busy
+   * bay is full of crabs, but for `crabs` as false.
    */
-  constructor(coast: number, busy: boolean, sleeping: boolean, metres = 0) {
+  constructor(coast: number, busy: boolean, sleeping: boolean, metres = 0, crabs = busy) {
     const rows = metres * ROWS_PER_METRE;
     const { undercut } = cliff;
     const { hardness } = layers.list[layerAtDepth(layers, rows)]!;
@@ -47,6 +49,7 @@ export class Bay {
     this.sim = new Sim(numbers, createState(numbers, coast, rows));
     this.sim.state.resonance.level = busy ? RESONANCE : 0;
     if (busy) Object.assign(this.sim.state.upgrades, LEVELS);
+    if (crabs) Object.assign(this.sim.state.upgrades, ALL_CRABS);
     this.busy = busy;
   }
 

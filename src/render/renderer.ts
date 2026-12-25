@@ -2,6 +2,7 @@ import { MOON_Y, N, NX, NZ, TICKS_PER_SECOND } from '../sim/constants';
 import type { GameState, World } from '../sim/state';
 import type { Camera } from './camera';
 import type { CameraContent, ViewContent } from './content';
+import { CUBES_PER_CRAB, crabCubes } from './crab-cubes';
 import type { Effects } from './effects';
 import { CUBE_NUMBERS, moonCubes } from './moon-cubes';
 import type { Pulse } from './pulse';
@@ -49,6 +50,8 @@ interface Resources {
   readonly moonBoxes: WebGLVertexArrayObject;
   readonly sprayBoxes: WebGLVertexArrayObject;
   readonly sprayBuffer: WebGLBuffer;
+  readonly crabBoxes: WebGLVertexArrayObject;
+  readonly crabBuffer: WebGLBuffer;
   readonly textures: readonly WebGLTexture[];
 }
 
@@ -93,6 +96,7 @@ export class Renderer {
   private readonly canvas: HTMLCanvasElement;
   private readonly content: CameraContent;
   private readonly moonSwell: number;
+  private readonly crabSwell: number;
   /** The colours of the layers one after another, and of what they leave behind. */
   private readonly rockColours: Float32Array;
   private readonly bandColours: Float32Array;
@@ -108,14 +112,20 @@ export class Renderer {
   /** Nothing has been sent since the textures were made. */
   private fresh = true;
   private readonly sprayNumbers: Float32Array;
+  private readonly crabNumbers: Float32Array;
   private readonly moonNumbers = moonCubes();
 
-  /** `sea` is the one to draw, counted from 0. Returns null where there is no WebGL 2. */
-  static create(canvas: HTMLCanvasElement, view: ViewContent, sea: number): Renderer | null {
+  /**
+   * `sea` is the one to draw, counted from 0, and `crabs` the most there can be. Returns null where
+   * there is no WebGL 2.
+   */
+  static create(
+    canvas: HTMLCanvasElement, view: ViewContent, sea: number, crabs: number,
+  ): Renderer | null {
     const gl = canvas.getContext('webgl2', {
       antialias: true, alpha: true, premultipliedAlpha: true,
     });
-    return gl && new Renderer(gl, canvas, view, sea);
+    return gl && new Renderer(gl, canvas, view, sea, crabs);
   }
 
   private constructor(
@@ -123,18 +133,21 @@ export class Renderer {
     canvas: HTMLCanvasElement,
     view: ViewContent,
     sea: number,
+    crabs: number,
   ) {
     const { cloud, layers } = view.seas[sea]!;
     this.gl = gl;
     this.canvas = canvas;
     this.content = view.camera;
     this.moonSwell = view.effects.pulse.moonSwell;
+    this.crabSwell = view.effects.pulse.crabSwell;
     this.rockColours = new Float32Array(layers.flatMap(({ colour }) => [...colour]));
     this.bandColours = new Float32Array(layers.flatMap(({ band }) => [...band]));
     this.boulderColour = new Float32Array(view.boulder);
     this.mud = new Float32Array(cloud);
     this.texels = Array.from({ length: TEXTURES }, () => new Float32Array(N * 4));
     this.sprayNumbers = new Float32Array(view.spray.max * CUBE_NUMBERS);
+    this.crabNumbers = new Float32Array(crabs * CUBES_PER_CRAB * CUBE_NUMBERS);
     this.start();
   }
 
@@ -164,6 +177,9 @@ export class Renderer {
     const sprayBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, sprayBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, this.sprayNumbers.byteLength, gl.DYNAMIC_DRAW);
+    const crabBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, crabBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, this.crabNumbers.byteLength, gl.DYNAMIC_DRAW);
 
     this.resources = {
       columns,
@@ -174,6 +190,8 @@ export class Renderer {
       moonBoxes: this.createBox(box, moonBuffer),
       sprayBoxes: this.createBox(box, sprayBuffer),
       sprayBuffer,
+      crabBoxes: this.createBox(box, crabBuffer),
+      crabBuffer,
       textures: Array.from({ length: TEXTURES }, (_, k) => this.createTexture(k)),
     };
     this.fresh = true;
@@ -376,11 +394,21 @@ export class Renderer {
     gl.uniform1f(cube.tint, point);
     const moonSize = this.moonNumbers.length / CUBE_NUMBERS;
     gl.drawArraysInstanced(gl.TRIANGLES, 0, BOX_VERTICES, moonSize);
+    // From here on each cube says itself where it is.
+    gl.uniform3f(cube.at, 0, 0, 0);
+    gl.uniform1f(cube.swell, 0);
+    if (state.crabs.count > 0) {
+      const lit = pulse.of('crabs', still);
+      const count = crabCubes(state, 1 + (still ? 0 : lit * this.crabSwell), still, this.crabNumbers);
+      gl.bindVertexArray(resources.crabBoxes);
+      gl.uniform1f(cube.tint, lit);
+      gl.bindBuffer(gl.ARRAY_BUFFER, resources.crabBuffer);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.crabNumbers, 0, count * CUBE_NUMBERS);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, BOX_VERTICES, count);
+    }
     if (spray.count > 0) {
       this.readSpray(spray, effects.glow);
       gl.bindVertexArray(resources.sprayBoxes);
-      gl.uniform3f(cube.at, 0, 0, 0);
-      gl.uniform1f(cube.swell, 0);
       gl.uniform1f(cube.tint, 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, resources.sprayBuffer);
       const numbers = spray.count * CUBE_NUMBERS;

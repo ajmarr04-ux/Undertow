@@ -8,6 +8,7 @@ import camera from './camera.json';
 import cliff from './cliff.json';
 import cloud from './cloud.json';
 import controls from './controls.json';
+import crabs from './crabs.json';
 import effects from './effects.json';
 import hud from './hud.json';
 import idleList from './idle.json';
@@ -41,7 +42,7 @@ const upgrades = upgradeRows as UpgradesContent;
 export const seas: readonly Content[] = list.map((sea) => ({
   seaBed: sea.bed,
   layers: { ...layers, ore: sea.ore, list: sea.layers },
-  land, bed, boulders, cloud, moon, water, cliff, sand, resonance, sleep, upgrades,
+  land, bed, boulders, cloud, moon, water, cliff, sand, resonance, sleep, crabs, upgrades,
 }));
 
 /** The first sea, where a new game begins. */

@@ -50,10 +50,17 @@ test('systems show as they are earned, with a dot when something can be bought',
     await give(page, 60);
     await expect(system(page, 'moon').locator('.dot')).toBeVisible();
     await expect(system(page, 'moon')).toHaveAccessibleName('Moon, something to buy');
-    // Crabs and all that is not built yet stay out of sight, however rich the player.
-    await give(page, 1e12, 1e12);
-    await expect(page.locator('#systems button:not([hidden])')).toHaveCount(4);
+    await give(page, 1e12, 1000);
     await expect(system(page, 'crabs')).toBeHidden();
+    // All that is not built yet stays out of sight, however rich the player.
+    await give(page, 1e12, 1e12);
+    await expect(page.locator('#systems button:not([hidden])')).toHaveCount(5);
+    await system(page, 'crabs').click();
+    expect(await rows(page)).toEqual(['crab.count']);
+    await buy(page, 'crab.count').click();
+    await play(page, 1);
+    expect(await rows(page)).toEqual(['crab.count', 'crab.carry', 'crab.grip']);
+    expect(await page.evaluate(() => window.undertow!.state.crabs.count)).toBe(1);
     await system(page, 'resonance').click();
     expect(await rows(page)).toEqual(['res.level']);
     await buy(page, 'res.level').click();
@@ -178,7 +185,8 @@ test('the whole shop works by keyboard, and the arrows, Q and E go on', async ({
 
 test('an icon lights its system in the bay, and only in the picture', async ({ page }) => {
   await withGame(page, 'debug=paused', async () => {
-    await give(page, 1e6, 100);
+    await give(page, 1e6, 1e4);
+    await page.evaluate(() => (window.undertow!.state.upgrades['crab.count'] = 6));
     const state = () =>
       page.evaluate(() => {
         const { state } = window.undertow!;
@@ -198,8 +206,10 @@ test('an icon lights its system in the bay, and only in the picture', async ({ p
     });
     for (const [name, id] of [
       ['moon', 'moon.mass'], ['resonance', 'res.level'], ['cliff', 'cliff.salt'], ['sand', 'cliff.salt'],
+      ['crabs', 'crab.count'],
     ] as const) {
-      await system(page, id === 'res.level' ? 'resonance' : id.split('.')[0]!).click();
+      const shop = { 'res.level': 'resonance', 'crab.count': 'crabs' }[id as string];
+      await system(page, shop ?? id.split('.')[0]!).click();
       const plain = await picture();
       const before = await state();
       await page.locator(`#shop li[data-id="${id}"] .touch[data-system="${name}"]`).click();
@@ -247,8 +257,8 @@ for (const [width, height] of [
       type Box = Awaited<ReturnType<typeof box>>;
       const apart = (a: Box, b: Box): boolean =>
         a.x >= b.x + b.width || b.x >= a.x + a.width || a.y >= b.y + b.height || b.y >= a.y + a.height;
-      // Five buttons, as when the crabs have come, beside the save button.
-      await page.locator('#systems [data-system="crabs"]').evaluate((b: HTMLElement) => (b.hidden = false));
+      // Five buttons, with the crabs, beside the save button.
+      await expect(system(page, 'crabs')).toBeVisible();
       const buttons = [
         ...['moon', 'resonance', 'cliff', 'sand', 'crabs'].map((s) => `#systems [data-system="${s}"]`),
         '#save', '.turn.left', '.turn.right',

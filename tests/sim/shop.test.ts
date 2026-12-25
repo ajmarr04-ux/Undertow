@@ -9,10 +9,11 @@ import { buy } from '../../src/sim/upgrades';
 const { upgrades } = content;
 const STILL = { held: false, moveX: 0, moveZ: 0 };
 const open = (state: GameState): string[] => offersOf(state, upgrades).map(({ id }) => id);
-/** The rows that module 3 shows. Crabs and the rest are switched on in data by later sessions. */
+/** The rows that module 3 shows. The rest are switched on in data by later sessions. */
 const MODULE_3 = [
   'moon.mass', 'moon.reach', 'moon.grip', 'res.level', 'res.ear', 'res.echo',
   'cliff.salt', 'cliff.weight', 'cliff.splash', 'sand.sieve',
+  'crab.count', 'crab.carry', 'crab.grip',
 ];
 
 const rich = (): GameState => {
@@ -29,9 +30,12 @@ describe('the shop', () => {
   it('offers only the rows of module 3, even to a player with everything', () => {
     const state = rich();
     buy(state, upgrades, 'res.level');
+    // Crabs come before all that is for them.
+    expect(open(state)).toEqual(MODULE_3.slice(0, -2));
+    buy(state, upgrades, 'crab.count');
     expect(open(state)).toEqual(MODULE_3);
     // Nor what a code brought along.
-    state.upgrades['crab.count'] = 3;
+    state.upgrades['res.harmonic'] = state.upgrades['crab.surf'] = 1;
     expect(open(state)).toEqual(MODULE_3);
   });
 
@@ -51,6 +55,10 @@ describe('the shop', () => {
     state.gold = 1;
     expect(open(state)).toContain('sand.sieve');
     expect(open(state)).not.toContain('cliff.splash');
+    state.gold = 1499;
+    expect(open(state)).not.toContain('crab.count');
+    state.gold = 1500;
+    expect(open(state)).toContain('crab.count');
   });
 
   it('keeps every row open when all is spent, and after a save is read again', () => {

@@ -98,9 +98,14 @@ export interface EffectsContent {
   readonly newLayer: { readonly ease: number; readonly lift: number; readonly keep: number };
   /**
    * A system that is pointed out throbs `beats` times in `seconds`. The moon also grows by up to
-   * `moonSwell`.
+   * `moonSwell`, and the crabs by up to `crabSwell`.
    */
-  readonly pulse: { readonly seconds: number; readonly beats: number; readonly moonSwell: number };
+  readonly pulse: {
+    readonly seconds: number;
+    readonly beats: number;
+    readonly moonSwell: number;
+    readonly crabSwell: number;
+  };
 }
 
 /** Small cubes that are only drawn: spray, bits of rock and falling sand. Speeds are per second. */

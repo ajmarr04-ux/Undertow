@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { readSave, writeSave } from '../../src/save/format';
+import { readSave, VERSION, writeSave } from '../../src/save/format';
 import { newProgress, takeProgress } from '../../src/save/progress';
 import { BACKUP, browserStorage, DAMAGED, KEY, SaveStore } from '../../src/save/store';
 import { context, Memory, playedGame } from './games';
@@ -81,7 +81,7 @@ describe('the save and its backup', () => {
   });
 
   it('leaves a newer game alone', () => {
-    const newer = '{"app":"undertow","version":3}';
+    const newer = `{"app":"undertow","version":${VERSION + 1}}`;
     for (const [main, backup] of [[newer, first], [first, newer], [newer, 'x']] as const) {
       const memory = stored(main, backup);
       const store = new SaveStore(memory, context);
@@ -178,7 +178,7 @@ describe('the save and its backup', () => {
     const store = new SaveStore(memory, context);
     store.load();
     store.write(first);
-    const newer = '{"app":"undertow","version":3}';
+    const newer = `{"app":"undertow","version":${VERSION + 1}}`;
     memory.kept.set(KEY, newer);
     expect(store.write(second)).toBe(false);
     expect(memory.kept.get(KEY)).toBe(newer);

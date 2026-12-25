@@ -402,6 +402,67 @@ export interface CloudContent {
   readonly least: number;
 }
 
+/** Crabs carry sand from the top of the cliff to the water. See crabs.ts. Upgrades change the first few. */
+export interface CrabsContent {
+  /** There is room for so many. */
+  readonly most: number;
+  readonly count: number;
+  /** Sand that one can carry. */
+  readonly load: number;
+  /** Water faster than this sweeps them off. */
+  readonly sweptOver: number;
+  /** Whether the load of one that is swept off rides on to the deep. */
+  readonly surf: boolean;
+  /**
+   * Where along the coast they live: the first at that share of it, and each next one so much
+   * farther, around and around. They look for sand and for a burrow up to `reach` columns from there.
+   */
+  readonly home: { readonly first: number; readonly next: number; readonly reach: number };
+  /** They dig in a patch that reaches so many columns and rows to each side. */
+  readonly patch: { readonly columns: number; readonly rows: number };
+  /**
+   * They look for columns with at least so much dry sand, up to `rows` from the edge of the cliff, and
+   * climb down with no less than that share of a load.
+   */
+  readonly dry: { readonly least: number; readonly rows: number; readonly share: number };
+  readonly burrow: {
+    /** Rows behind the edge of the cliff, from the nearest to the farthest, and how far to try next. */
+    readonly behind: number;
+    readonly every: number;
+    readonly farthest: number;
+    /** No two are nearer to each other than this. */
+    readonly apart: number;
+    /** They loosen no rock below so much above `SEA`, so that it stays cliff. */
+    readonly lowest: number;
+    /** Nor any while more sand than this lies in front of the cliff, in one line to the deep. */
+    readonly mostSand: number;
+    /** Sand around a burrow moves so many times as easily: so far to each side, in front and behind. */
+    readonly loosened: number;
+    readonly around: { readonly columns: number; readonly front: number; readonly back: number };
+  };
+  /**
+   * They pour where the sea is `minDepth` deep, up to `reach` columns away and past so many rows of
+   * shallows.
+   */
+  readonly chute: { readonly reach: number; readonly rows: number; readonly minDepth: number };
+  /**
+   * How fast they walk and climb, how high over `SEA` they cling to the cliff, and how high a step they
+   * take without climbing.
+   */
+  readonly walk: {
+    readonly speed: number;
+    readonly climb: number;
+    readonly above: number;
+    readonly stepUp: number;
+  };
+  readonly digSeconds: number;
+  readonly pourSeconds: number;
+  /** One with nothing to do looks again after this. */
+  readonly restSeconds: number;
+  /** One that was swept off is back after this. At first it is adrift. */
+  readonly swim: { readonly seconds: number; readonly adrift: number };
+}
+
 /** What an upgrade is paid in. Each is a number in the state. */
 export type Currency = 'sand' | 'gold' | 'pearls' | 'phases';
 
@@ -480,6 +541,7 @@ export interface Content {
   readonly sand: SandContent;
   readonly resonance: ResonanceContent;
   readonly sleep: SleepContent;
+  readonly crabs: CrabsContent;
   /** The same in every sea. */
   readonly upgrades: UpgradesContent;
 }

@@ -25,12 +25,14 @@ export function createTuning(content: Content): Tuning {
   const splash = { ...cap.splash };
   const carry = { ...content.sand.carry };
   const sand = { ...content.sand, carry };
+  const crabs = { ...content.crabs };
   const numbers: Content = {
     ...content,
     moon: { ...content.moon, pull },
     resonance: { ...content.resonance, beat, streak },
     cliff: { ...content.cliff, undercut, slab: { ...cap, hang, splash } },
     sand,
+    crabs,
   };
   /** The level of each row that `numbers` was last worked out for. None yet. */
   const levels = new Float64Array(list.length).fill(-1);
@@ -58,6 +60,10 @@ export function createTuning(content: Content): Tuning {
     hang.further = cap.hang.further + stat('cliff.hang');
     splash.size = cap.splash.size * stat('cliff.splash');
     carry.towardDeep = content.sand.carry.towardDeep * stat('sand.carry');
+    crabs.count = Math.min(crabs.most, content.crabs.count + stat('crab.count'));
+    crabs.load = content.crabs.load * stat('crab.load');
+    crabs.sweptOver = content.crabs.sweptOver + stat('crab.grip');
+    crabs.surf = stat('crab.surf') > 0;
     sand.goldValue = content.sand.goldValue * stat('sand.gold');
   };
   return { numbers, follow };

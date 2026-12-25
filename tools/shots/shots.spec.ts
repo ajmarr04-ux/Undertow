@@ -175,6 +175,35 @@ for (const viewport of sizes) {
       }
     });
   }
+  // Crabs at work, some of them in the water. Then pointed out, close to the first beat's peak.
+  for (const [view, lit] of [...views.map((view) => [view, false] as const), ['corner', true] as const]) {
+    const name = `crabs-${view}${lit ? '-pulse' : ''}-${viewport.width}x${viewport.height}.png`;
+    test(name, async ({ page }) => {
+      const server = await serveBuild();
+      try {
+        await page.setViewportSize(viewport);
+        await page.addInitScript((view) => localStorage.setItem('undertow.view', view), view);
+        await takeGame(page, server.url, moments.start!);
+        await page.evaluate((lit) => {
+          const game = (window as unknown as { undertow: Game }).undertow;
+          game.state.upgrades['crab.count'] = 14;
+          for (let t = 0; t < 1000; t++) {
+            const row = t % 140 < 70 ? 45 : 11;
+            game.step({ held: true, moveX: 0, moveZ: row - game.state.moon.targetZ });
+          }
+          if (lit) {
+            game['pulse'].start('crabs');
+            for (let t = 0; t < 18; t++) game['pulse'].step();
+          }
+          game.draw();
+        }, lit);
+        await takePicture(page);
+        await page.screenshot({ path: `shots/${name}` });
+      } finally {
+        server.close();
+      }
+    });
+  }
   for (const [layer, { metres, view, play }] of Object.entries(layers)) {
     const name = `layer-${layer}-${viewport.width}x${viewport.height}.png`;
     test(name, async ({ page }) => {

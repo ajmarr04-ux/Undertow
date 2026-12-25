@@ -2,10 +2,12 @@ import { N, NX, NZ, TILES } from '../sim/constants';
 import type { Content } from '../sim/content';
 import type { GameState, World } from '../sim/state';
 import { crc32, packChars, unpackChars } from './bytes';
+import { applyCrabs, type SavedCrabs } from './crabs';
 
 // The coast as it is at one moment: every field of the state that progress does not hold, to the last
 // bit, so that a game carries on as if it had never stopped. All of it is laid out as one long run of
 // 32-bit words. Equal words that follow each other are written once, which shrinks it a lot.
+// Crabs are not in it. See crabs.ts.
 
 /** The coast as it is written in a save. */
 export interface CoastData {
@@ -137,6 +139,8 @@ export function encodeSoundCoast(state: GameState, content: Content): CoastData 
 /** A coast that has been read and checked, ready to be written into a state. */
 export interface Coast {
   readonly words: Uint32Array;
+  /** Left out when the save has none, or damaged ones. */
+  readonly crabs?: SavedCrabs;
 }
 
 const whole = (value: number, least: number, most: number): boolean =>
@@ -183,7 +187,8 @@ function isSound({ buffer }: Uint32Array, content: Content): boolean {
 }
 
 /** Writes a coast into the arrays `state` already has. */
-export function applyCoast(state: GameState, { words }: Coast): void {
+export function applyCoast(state: GameState, { words, crabs }: Coast): void {
+  applyCrabs(state.crabs, crabs);
   const { buffer } = words;
   const most = state.boulders.x.length;
   const at = layout(most);

@@ -4,6 +4,7 @@ import { createCloudScratch, stepCloud, type CloudScratch } from './cloud';
 import { stepCoast } from './coast';
 import { NX } from './constants';
 import type { Content } from './content';
+import { createLoosened, stepCrabs, type Loosened } from './crabs';
 import { stepMoon, strengthOf, type MoonInput } from './moon';
 import { multiplierOf, stepResonance, type Beat } from './resonance';
 import { stepSand } from './sand';
@@ -63,6 +64,7 @@ export class Sim {
   private readonly waterScratch: WaterScratch = createWaterScratch();
   private readonly cloudScratch: CloudScratch = createCloudScratch();
   private readonly slabScratch: SlabScratch = createSlabScratch();
+  private readonly loosened: Loosened = createLoosened();
   private readonly awake: Awake = createAwake();
   private readonly events: SimEvent[] = [];
   // At most one of each happens in a step, so one object of each is enough.
@@ -108,7 +110,8 @@ export class Sim {
       events.push(rhythmEvent);
     }
     stepErosion(state, content, awake);
-    stepSand(state, content.sand, awake);
+    stepCrabs(state, content, this.loosened);
+    stepSand(state, content.sand, awake, this.loosened.ease);
     const columns = stepSlabs(state, content, this.slabScratch);
     if (columns > 0) {
       const first = this.slabScratch.group[0]!;

@@ -51,9 +51,9 @@ Gathering, walking, being swept off, swimming back, burrows and all four crab up
 
 **Done when**
 
-- [ ] Crabs earn from sand that waves never reach
-- [ ] A strong swell sweeps them off, and all return
-- [ ] 24 crabs cost less than 0.3 ms a tick
+- [x] Crabs earn from sand that waves never reach
+- [x] A strong swell sweeps them off, and all return
+- [x] 24 crabs cost less than 0.3 ms a tick
 
 ## 3.5 Balance bot
 

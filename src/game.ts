@@ -129,7 +129,7 @@ export class Game {
     );
     // After the save panel, which covers it while it is open.
     this.away = new AwayScreen(app, screen.text.away, () => canvas.focus());
-    this.renderer = Renderer.create(canvas, view, SEA);
+    this.renderer = Renderer.create(canvas, view, SEA, content.crabs.most);
     if (!this.renderer) {
       this.hud.say(screen.text.noWebGL);
       return;

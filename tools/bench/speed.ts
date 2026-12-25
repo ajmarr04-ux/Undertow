@@ -56,9 +56,8 @@ function play(bay: Bay, seconds: number, times?: Float64Array): void {
   }
 }
 
-/** Average time of a step with every tile awake and with sleeping ones, played by turns. */
-function compare(busy: boolean, coast: number, before: number, seconds: number) {
-  const bays = [new Bay(coast, busy, false), new Bay(coast, busy, true)];
+/** Average time of a step in each of two bays, played by turns, and the share of the second's tiles asleep. */
+function compare(bays: readonly [Bay, Bay], before: number, seconds: number) {
   for (const bay of bays) play(bay, before);
   const spent = [0, 0];
   let share = 0;
@@ -67,10 +66,10 @@ function compare(busy: boolean, coast: number, before: number, seconds: number) 
     for (const k of s % 2 ? [0, 1] : [1, 0]) {
       for (let t = 0; t < 60; t++) spent[k]! += bays[k]!.step();
     }
-    share += bays[1]!.asleep() / seconds;
+    share += bays[1].asleep() / seconds;
   }
-  const [awake, asleep] = spent.map((ms) => ms / seconds / 60) as [number, number];
-  return { awake, asleep, share };
+  const [first, second] = spent.map((ms) => ms / seconds / 60) as [number, number];
+  return { first, second, share };
 }
 
 console.log(`${cpus()[0]?.model ?? 'unknown processor'}, ${availableParallelism()} cores, node ${process.version}`);
@@ -112,10 +111,23 @@ console.log(`  budget: average ${BUDGET.average} ms, 99th percentile ${BUDGET.p9
 
 console.log('what sleeping tiles save');
 for (const [name, busy, before] of [['busy bay', true, 10], ['quiet bay, moon held still', false, REST_SECONDS]] as const) {
-  const { awake, asleep, share } = compare(busy, 1, before, 20);
+  const { first: awake, second: asleep, share } = compare(
+    [new Bay(1, busy, false), new Bay(1, busy, true)], before, 20,
+  );
   console.log(
     `  ${name}: ${awake.toFixed(2)} ms without, ${asleep.toFixed(2)} ms with, ` +
       `${((1 - asleep / awake) * 100).toFixed(0)}% saved, ${(share * 100).toFixed(0)}% of tiles asleep`,
+  );
+}
+
+console.log(`what ${content.crabs.most} crabs cost, with the sand they bring`);
+for (const coast of [1, 2]) {
+  const { first, second } = compare(
+    [new Bay(coast, true, true, 0, false), new Bay(coast, true, true)], 10, 20,
+  );
+  console.log(
+    `  busy bay, coast ${coast}: ${first.toFixed(2)} ms without, ${second.toFixed(2)} ms with, ` +
+      `${(second - first).toFixed(3)} ms more`,
   );
 }
 

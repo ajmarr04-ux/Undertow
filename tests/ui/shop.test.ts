@@ -44,7 +44,7 @@ describe('the shop on screen', () => {
   });
 
   it('points a system out for a while, evenly when nothing may move', () => {
-    const pulse = new Pulse({ seconds: 1, beats: 2, moonSwell: 0.3 });
+    const pulse = new Pulse({ seconds: 1, beats: 2, moonSwell: 0.3, crabSwell: 0.3 });
     expect(pulse.of('moon', true)).toBe(0);
     pulse.start('moon');
     for (let t = 0; t < 15; t++) pulse.step();

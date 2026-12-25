@@ -4,15 +4,16 @@ import { isSoundAway, readAway, type Away } from './away';
 import { crcOfText } from './bytes';
 import { decodeCoast, encodeSoundCoast, type Coast, type CoastData } from './coast';
 import type { SaveContent } from './content';
+import { isSoundCrabs, takeCrabs } from './crabs';
 import { isObject, newProgress, readProgress, type Progress } from './progress';
 
 // A save is JSON, so that one that was cut off cannot be read at all:
-//   { app, version, view, progress, check, away, awayCheck, coast: { check, data } }
-// Progress, coast and what is kept for the time away are checked apart, so that damage to one of the
-// others leaves the progress whole. Every
-// version to come keeps `app` and `version`, so that an older game knows to leave it alone.
+//   { app, version, view, progress, check, away, awayCheck, coast: { check, data }, crabs, crabsCheck }
+// Progress, coast, crabs and what is kept for the time away are checked apart, so that damage to one of
+// the others leaves the progress whole. Every version to come keeps `app` and `version`, so that an
+// older game knows to leave it alone.
 
-export const VERSION = 2;
+export const VERSION = 3;
 const APP = 'undertow';
 
 /** Enough to read and check a save. */
@@ -46,6 +47,8 @@ const MIGRATIONS: readonly ((old: Envelope, context: SaveContext) => Envelope)[]
   },
   // Version 2 added `away`. A version 1 save has no time in it, so it pays for none.
   (old) => ({ ...old, version: 2 }),
+  // Version 3 added `crabs`. Nobody could buy any before, so there are none to bring along.
+  (old) => ({ ...old, version: 3 }),
 ];
 
 export function migrate(old: Envelope, context: SaveContext): Envelope {
@@ -93,14 +96,22 @@ function readEnvelope(envelope: Envelope, context: SaveContext): Read {
   const migrated = migrate(envelope, context);
   const progress = checkedProgress(migrated, context);
   if (!progress) return DAMAGED;
-  const { view, coast, away, awayCheck } = migrated;
+  const { view, coast, away, awayCheck, crabs, crabsCheck } = migrated;
+  const content = context.seas[progress.sea]!;
+  const land = readCoast(coast, content);
+  // Without its coast a crab would stand in the air.
+  const walked =
+    land !== null &&
+    crabs !== undefined &&
+    crcOfText(JSON.stringify(crabs)) === crabsCheck &&
+    isSoundCrabs(crabs, content.crabs);
   const kept = away !== undefined && crcOfText(JSON.stringify(away)) === awayCheck;
   return {
     kind: 'ok',
     save: {
       progress,
       view: typeof view === 'string' ? view : null,
-      coast: readCoast(coast, context.seas[progress.sea]!),
+      coast: walked ? { ...land, crabs } : land,
       ...(kept && { away: readAway(away) }),
     },
   };
@@ -157,6 +168,9 @@ export function writeSave(
   away?: Away,
 ): string {
   const kept = away && isSoundAway(away) ? away : undefined;
+  const content = seas[progress.sea] ?? seas[0]!;
+  const walking = takeCrabs(state.crabs);
+  const crabs = isSoundCrabs(walking, content.crabs) ? walking : undefined;
   return JSON.stringify({
     app: APP,
     version: VERSION,
@@ -165,6 +179,8 @@ export function writeSave(
     check: crcOfText(JSON.stringify(progress)),
     away: kept,
     awayCheck: kept && crcOfText(JSON.stringify(kept)),
-    coast: encodeSoundCoast(state, seas[progress.sea] ?? seas[0]!),
+    coast: encodeSoundCoast(state, content),
+    crabs,
+    crabsCheck: crabs && crcOfText(JSON.stringify(crabs)),
   });
 }

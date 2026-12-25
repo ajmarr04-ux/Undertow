@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { content, screen, seas } from '../../src/content';
 import { leaveBoulder } from '../../src/sim/boulders';
@@ -267,5 +268,93 @@ describe('what has been bought', () => {
     // A game without them takes them away from the state, not the other way round.
     restoreGame(back, seas, newProgress(1), null, MOST);
     expect([back.pearls, back.upgrades['moon.mass']]).toEqual([0, 0]);
+  });
+});
+
+describe('a save of version 2', () => {
+  // Written by the game of session 3.3, played in a browser, before there were crabs. It is never to
+  // be written again.
+  const file = readFileSync(new URL('version-2.json', import.meta.url), 'utf8').trim();
+
+  it('keeps all it had, and has no crabs', () => {
+    const { version, coast } = JSON.parse(file);
+    expect(version).toBe(2);
+    const save = ok(file);
+    expect(save.view).toBe('corner');
+    expect(save.progress).toMatchObject({
+      seed: 0, distance: 12, sand: 2112.5943290134483, gold: 85.42687649568511, played: 6000,
+      upgrades: { 'moon.mass': 2, 'cliff.salt': 2, 'res.level': 1, 'sand.sieve': 1 },
+    });
+    expect(save.away?.best.sand).toBeCloseTo(12.777, 3);
+    const back = restored(save);
+    expect(back.crabs.count).toBe(0);
+    // Bit for bit.
+    expect(encodeCoast(back)).toEqual(coast);
+    // Crabs that are bought now begin at once.
+    back.upgrades['crab.count'] = 2;
+    play(back, 1, 600);
+    expect(back.crabs.count).toBe(2);
+    expect(JSON.parse(writeSave(back, save.progress, 'corner', context)).version).toBe(VERSION);
+  });
+});
+
+describe('the crabs in a save', () => {
+  type Crabs = { crabs: number[][]; crabsCheck: number };
+  /** A game in which nine crabs have been at work, and its save. */
+  let busy: GameState;
+  let walked: string;
+  beforeAll(() => {
+    busy = own(playedGame(7, 0));
+    play(busy, 3, 700);
+    walked = writeSave(busy, takeProgress(busy, bought), 'corner', context);
+  });
+  /** The save with its crabs changed, and signed again. */
+  const crabby = (change: (crabs: number[][]) => unknown, sign = true): string => {
+    const save = JSON.parse(walked) as Crabs;
+    change(save.crabs);
+    if (sign) save.crabsCheck = crcOfText(JSON.stringify(save.crabs));
+    return JSON.stringify(save);
+  };
+
+  it('are where they were, with what they carried', () => {
+    expect(busy.crabs.count).toBe(9);
+    expect(busy.crabs.load.some((load) => load > 0)).toBe(true);
+    const back = restored(ok(walked));
+    expect(back.crabs).toEqual(busy.crabs);
+  });
+
+  it('begin again at their burrows when they are damaged, and cost neither coast nor progress', () => {
+    const texts = [
+      crabby((crabs) => (crabs[0]![2]! += 1), false),
+      crabby((crabs) => (crabs[0]![0] = 99)),
+      crabby((crabs) => (crabs[1]![2] = -5)),
+      crabby((crabs) => (crabs[2]![7] = 400)),
+      crabby((crabs) => (crabs[2]![7] = crabs[2]![7]! < 0 ? 3 : -1)),
+      crabby((crabs) => (crabs[3]![5] = NaN)),
+      crabby((crabs) => crabs[3]!.pop()),
+      crabby((crabs) => crabs.push(...crabs, ...crabs)),
+      crabby((crabs) => ((crabs[4] as unknown) = 'crab')),
+    ];
+    expect(ok(crabby(() => 0)).coast!.crabs).toHaveLength(9);
+    for (const text of texts) {
+      const save = ok(text);
+      expect(save.progress).toEqual(takeProgress(busy, bought));
+      expect(save.coast).not.toBeNull();
+      const back = restored(save);
+      expect(back.crabs.count).toBe(0);
+      play(back, 1, 1);
+      expect(back.crabs.count).toBe(9);
+    }
+  });
+
+  it('are left out when they make no sense, and leave with the coast', () => {
+    const bad = playedGame(7, 60);
+    bad.upgrades['crab.count'] = 3;
+    play(bad, 1, 5);
+    bad.crabs.x[1] = NaN;
+    const save = ok(writeSave(bad, takeProgress(bad, bought), 'corner', context));
+    expect(save.coast).not.toBeNull();
+    expect(save.coast!.crabs).toBeUndefined();
+    expect(ok(changed((s) => (s.coast = null))).coast).toBeNull();
   });
 });
