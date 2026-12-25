@@ -46,6 +46,13 @@ export interface ScreenContent {
     readonly hints: { readonly drag: string; readonly back: string };
     /** Names of the two arrows, for screen readers. */
     readonly views: { readonly left: string; readonly right: string };
+    /** What the sea brought in while nobody was there. Never more than 12 words in a line. */
+    readonly away: {
+      readonly title: string;
+      readonly sand: string;
+      readonly gold: string;
+      readonly button: string;
+    };
     readonly noWebGL: string;
     /** The save button and its panel. Never more than 12 words in a line. */
     readonly save: {

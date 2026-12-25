@@ -1,5 +1,5 @@
 import { DT, NX, TICKS_PER_SECOND, Z0 } from './constants';
-import type { MoonContent, MoonDrift } from './content';
+import type { MoonContent, MoonDrift, MoonSwing, MoonWork } from './content';
 
 export interface Moon {
   x: number;
@@ -34,6 +34,24 @@ export function resetMoon(moon: Moon, content: MoonContent): void {
 const driftTo = ({ middle, sway, rate }: MoonDrift, seconds: number): number =>
   middle + sway * Math.sin(seconds * rate);
 
+/**
+ * Where a working moon swings to. The rate wanders, so that it never keeps time like a metronome.
+ */
+const swingTo = (
+  { middle, sway, rate, wobble, wobbleRate }: MoonSwing,
+  seconds: number,
+): number => middle + sway * Math.sin(seconds * rate + wobble * Math.sin(seconds * wobbleRate));
+
+/**
+ * Whether a moon that has been left for `idle` seconds is swinging in earnest. It waits `after`
+ * seconds, swings for `first`, and from then on rests for `off` and swings for `on`, in turn.
+ */
+export function isWorking(idle: number, { after, first, on, off }: MoonWork): boolean {
+  const since = idle - after;
+  if (since <= 0) return false;
+  return since < first || (since - first) % (off + on) >= off;
+}
+
 /** Moves the moon after its target. `tick` only times the drift of a moon nobody touches. */
 export function stepMoon(moon: Moon, content: MoonContent, input: MoonInput, tick: number): void {
   const { range, follow, drift } = content;
@@ -43,8 +61,13 @@ export function stepMoon(moon: Moon, content: MoonContent, input: MoonInput, tic
   else moon.idle = (input.moveX !== 0 || input.moveZ !== 0 ? 0 : moon.idle) + DT;
   if (moon.idle > drift.after) {
     const seconds = tick / TICKS_PER_SECOND;
-    moon.targetX += (NX * driftTo(drift.x, seconds) - moon.targetX) * drift.x.ease;
-    moon.targetZ += (driftTo(drift.z, seconds) - moon.targetZ) * drift.z.ease;
+    const { x, z, work } = drift;
+    moon.targetX += (NX * driftTo(x, seconds) - moon.targetX) * x.ease;
+    if (isWorking(moon.idle, work)) {
+      moon.targetZ += (swingTo(work.z, seconds) - moon.targetZ) * work.z.ease;
+    } else {
+      moon.targetZ += (driftTo(z, seconds) - moon.targetZ) * z.ease;
+    }
   }
   moon.targetX = clamp(moon.targetX, range.edge, NX - range.edge);
   moon.targetZ = clamp(moon.targetZ, range.edge, Z0 + range.pastCliff);

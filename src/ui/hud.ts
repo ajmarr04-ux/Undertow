@@ -83,9 +83,13 @@ export class Hud {
     this.hint.classList.add('gone');
   }
 
-  /** Follows one step of the game. */
-  step(events: readonly SimEvent[]): void {
+  /**
+   * Follows one step of the game. `played` is whether the player has touched the moon: a slab that
+   * the free moon brings down teaches nothing.
+   */
+  step(events: readonly SimEvent[], played: boolean): void {
     if (this.held > 0) this.held--;
+    if (!played) return;
     for (const event of events) {
       if (event.type !== 'slab') continue;
       if (event.columns > this.content.hud.backHint.minColumns) this.slabFell = true;

@@ -81,7 +81,7 @@ describe('the save and its backup', () => {
   });
 
   it('leaves a newer game alone', () => {
-    const newer = '{"app":"undertow","version":2}';
+    const newer = '{"app":"undertow","version":3}';
     for (const [main, backup] of [[newer, first], [first, newer], [newer, 'x']] as const) {
       const memory = stored(main, backup);
       const store = new SaveStore(memory, context);
@@ -178,7 +178,7 @@ describe('the save and its backup', () => {
     const store = new SaveStore(memory, context);
     store.load();
     store.write(first);
-    const newer = '{"app":"undertow","version":2}';
+    const newer = '{"app":"undertow","version":3}';
     memory.kept.set(KEY, newer);
     expect(store.write(second)).toBe(false);
     expect(memory.kept.get(KEY)).toBe(newer);

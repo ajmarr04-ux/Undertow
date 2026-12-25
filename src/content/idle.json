@@ -1,0 +1,11 @@
+{
+  "share": 0.5,
+  "hours": 4,
+  "ofBest": 0.08,
+  "leastSeconds": 60,
+  "aheadHours": 24,
+  "windowSeconds": 300,
+  "bucketSeconds": 10,
+  "leastIdleSeconds": 60,
+  "activeSeconds": 60
+}

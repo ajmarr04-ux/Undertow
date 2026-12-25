@@ -1,5 +1,6 @@
 import type { SeaLook, ViewContent } from '../render/content';
 import type { Content, RockLayer, SeaBed } from '../sim/content';
+import type { IdleContent } from '../sim/idle';
 import type { ScreenContent } from '../ui/content';
 import bed from './bed.json';
 import boulders from './boulders.json';
@@ -9,6 +10,7 @@ import cloud from './cloud.json';
 import controls from './controls.json';
 import effects from './effects.json';
 import hud from './hud.json';
+import idleList from './idle.json';
 import land from './land.json';
 import layers from './layers.json';
 import loop from './loop.json';
@@ -41,6 +43,9 @@ export const seas: readonly Content[] = list.map((sea) => ({
 
 /** The first sea, where a new game begins. */
 export const content: Content = seas[0]!;
+
+/** What is earned with nobody there. */
+export const idle: IdleContent = idleList;
 
 /** Numbers that only change what is drawn. */
 export const view: ViewContent = { camera, effects, spray, boulder: boulders.colour, seas: list };

@@ -195,6 +195,25 @@ export interface MoonDrift {
   readonly ease: number;
 }
 
+/** A swing whose rate wanders: the phase is `rate * t + wobble * sin(wobbleRate * t)`. */
+export interface MoonSwing extends MoonDrift {
+  readonly wobble: number;
+  readonly wobbleRate: number;
+}
+
+/**
+ * A moon left alone for long enough swings in earnest, so that the sea brings something in. See
+ * `isWorking` in moon.ts. All in seconds.
+ */
+export interface MoonWork {
+  readonly after: number;
+  readonly first: number;
+  readonly on: number;
+  readonly off: number;
+  /** Takes the place of the drift in `z` while the moon works. */
+  readonly z: MoonSwing;
+}
+
 export interface MoonContent {
   /** The water would rest `height` higher right under the moon, fading over `radius` columns. */
   readonly pull: {
@@ -214,7 +233,12 @@ export interface MoonContent {
     readonly maxSpeed: number;
   };
   /** Starts `after` seconds without touch. `x` is in shares of the coast, `z` in rows. */
-  readonly drift: { readonly after: number; readonly x: MoonDrift; readonly z: MoonDrift };
+  readonly drift: {
+    readonly after: number;
+    readonly x: MoonDrift;
+    readonly z: MoonDrift;
+    readonly work: MoonWork;
+  };
 }
 
 export interface WaterContent {

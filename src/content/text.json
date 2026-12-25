@@ -9,6 +9,12 @@
     "back": "Now drag it back. The undertow carries the sand to the deep."
   },
   "views": { "left": "Turn the view left", "right": "Turn the view right" },
+  "away": {
+    "title": "While you were away, the sea brought in",
+    "sand": "sand",
+    "gold": "gold",
+    "button": "Carry on"
+  },
   "noWebGL": "This browser can’t draw the bay. It needs WebGL 2.",
   "save": {
     "button": "Save",

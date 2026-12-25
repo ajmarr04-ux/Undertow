@@ -1,4 +1,4 @@
-import { checkSave, readOldGame, readSave, type Read, type Save, type SaveContext } from './format';
+import { checkSave, readMark, readOldGame, readSave, type Read, type Save, type SaveContext } from './format';
 import { loadView } from './view';
 
 export const KEY = 'undertow.save';
@@ -100,6 +100,12 @@ export class SaveStore {
       this.lastWhole = made === 'whole';
     }
     return saved;
+  }
+
+  /** When the game in the main slot was last running, which another tab may have written. */
+  mark(): number | null {
+    const text = this.get(KEY);
+    return text === null ? null : readMark(text);
   }
 
   private keepDamaged(text: string | null, read: Read | null): void {

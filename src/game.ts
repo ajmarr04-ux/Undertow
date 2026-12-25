@@ -1,19 +1,22 @@
 import { Clock } from './clock';
-import { content, screen, seas, view } from './content';
+import { content, idle, screen, seas, view } from './content';
 import { Camera } from './render/camera';
 import { Effects } from './render/effects';
 import { Renderer } from './render/renderer';
 import { Spray } from './render/spray';
+import { markTime, secondsSince } from './save/away';
 import { makeCode, readCode } from './save/code';
 import { isReadable, writeSave, type SaveContext } from './save/format';
 import { newProgress, restoreGame, takeProgress, type Progress } from './save/progress';
 import { browserStorage, SaveStore } from './save/store';
 import { loadView, saveView } from './save/view';
 import { ROWS_PER_METRE, TICKS_PER_SECOND } from './sim/constants';
+import { awayEarnings, IdleMeter } from './sim/idle';
 import type { MoonInput } from './sim/moon';
 import { Sim, type Command } from './sim/sim';
 import { createState, type GameState } from './sim/state';
 import type { StartOptions } from './start';
+import { AwayScreen } from './ui/away-screen';
 import { Controls } from './ui/controls';
 import { Hud } from './ui/hud';
 import { SavePanel } from './ui/save-panel';
@@ -23,6 +26,8 @@ const NO_COMMANDS: readonly Command[] = [];
 /** The first sea. Session 4.7 crosses to the next. */
 const SEA = 0;
 const SAVES: SaveContext = { seas, limits: screen.saving, firstSeed: screen.start.seed };
+/** In ms, as `markTime` takes it. */
+const AHEAD = idle.aheadHours * 60 * 60 * 1000;
 
 /** Ties the simulation, the picture, the player's hands and the clock together. */
 export class Game {
@@ -46,6 +51,12 @@ export class Game {
   private played: number;
   private suggested: boolean;
   private savedAt = performance.now();
+  private meter: IdleMeter;
+  /** The time of day the game last ran, as `Date.now` gives it. */
+  private at: number | null;
+  /** Whether the moon has ever been touched in this game. */
+  private touched: boolean;
+  private away: AwayScreen | null = null;
 
   constructor(app: HTMLElement, options: StartOptions & { readonly saves?: boolean }) {
     const { seed, resonance, metres = 0, paused, saves = false } = options;
@@ -61,6 +72,10 @@ export class Game {
     this.kept = saved?.progress ?? newProgress(this.state.seed);
     this.played = this.kept.played;
     this.suggested = this.kept.suggested;
+    this.meter = new IdleMeter(idle, content.moon.drift, saved?.away);
+    this.at = saved?.away?.at ?? null;
+    // A save from before this was kept has been played if anything was earned in it.
+    this.touched = saved?.away?.touched ?? this.state.sand > 0;
     this.sim = new Sim(content, this.state);
     this.effects = new Effects(view.effects, view.seas[SEA]!, this.state.layer);
     this.camera = new Camera(view.camera, content.moon.range);
@@ -83,18 +98,21 @@ export class Game {
       read: (text) => readCode(text, SAVES),
       use: (progress) => this.use(progress),
     });
+    // After the save panel, which covers it while it is open.
+    this.away = new AwayScreen(app, screen.text.away, () => canvas.focus());
     this.renderer = Renderer.create(canvas, view, SEA);
     if (!this.renderer) {
       this.hud.say(screen.text.noWebGL);
       return;
     }
-    this.hud.reset(this.state.sand > 0);
+    this.hud.reset(this.state.sand > 0 && this.touched);
     this.hud.count(this.state);
     this.resize();
     if (this.store?.locked === 'newer') {
       this.hud.hold(screen.text.save.newer, screen.saving.suggestSeconds * TICKS_PER_SECOND);
     }
     if (this.store) keepStorage();
+    this.comeBack();
 
     window.addEventListener('resize', () => this.resize());
     // An iPhone web app grows to the whole screen after it opens, and the window does not say so.
@@ -134,18 +152,44 @@ export class Game {
 
   private readonly onFrame = (now: number): void => {
     this.frame = requestAnimationFrame(this.onFrame);
+    this.comeBack();
     const steps = this.clock.steps(now);
     for (let k = 0; k < steps; k++) this.step(this.controls.take());
     if (steps > 0) this.draw();
     if (now - this.savedAt >= screen.saving.everySeconds * 1000) this.save();
   };
 
+  /**
+   * Keeps the time of day, and pays for the time since the game last ran: since the last visit, or
+   * since the tab was hidden or the machine slept. The coast stays as it was.
+   */
+  private comeBack(): void {
+    const { store, state } = this;
+    if (!store) return;
+    const now = Date.now();
+    let from = this.at;
+    this.at = markTime(from, now, AHEAD);
+    if (secondsSince(from, now) < idle.leastSeconds || store.locked) return;
+    // Another tab may have run since, and then those hours are its own.
+    from = Math.max(from!, store.mark() ?? 0);
+    const found = awayEarnings(this.meter.rates(), secondsSince(from, now), idle);
+    if (found.sand === 0 && found.gold === 0) return;
+    state.sand += found.sand;
+    state.gold += found.gold;
+    // At once, and both in one write, so that a crash neither loses it nor pays it twice.
+    this.save();
+    this.hud.count(state);
+    const focused = document.activeElement;
+    this.away?.show(found, focused === document.body || focused?.tagName === 'CANVAS');
+  }
+
   /** Saves the game now. Returns whether it is in the browser's storage. */
   save(): boolean {
     this.savedAt = performance.now();
     if (!this.store) return false;
     this.kept = this.progress();
-    return this.store.write(writeSave(this.state, this.kept, this.camera.view, SAVES));
+    const away = { ...this.meter.rates(), at: this.at, touched: this.touched };
+    return this.store.write(writeSave(this.state, this.kept, this.camera.view, SAVES, away));
   }
 
   /** For whatever sells something: a purchase is saved at once. */
@@ -174,6 +218,10 @@ export class Game {
     this.kept = progress;
     this.played = progress.played;
     this.suggested = progress.suggested;
+    // A code holds no time and no rates, so it pays for nothing. The rates are measured anew.
+    this.meter = new IdleMeter(idle, content.moon.drift);
+    this.touched = true;
+    this.away?.clear();
     this.effects = new Effects(view.effects, view.seas[SEA]!, this.state.layer);
     this.spray = new Spray(view.spray, content.sand.value, this.state);
     this.controls.release();
@@ -195,14 +243,17 @@ export class Game {
   /** One step of 1/60 s. */
   step(input: MoonInput): void {
     const { state, camera } = this;
+    if (input.held || input.moveX !== 0 || input.moveZ !== 0) this.touched = true;
+    const { sand, gold } = state;
     const events = this.sim.step(input, NO_COMMANDS);
+    this.meter.add(state.sand - sand, state.gold - gold, state.moon.idle);
     camera.step();
     camera.follow(state.moon.x);
     const from = camera.from;
     const to = from + view.camera.columns;
     this.effects.step(state, events, from, to);
     this.spray.step(state);
-    this.hud.step(events);
+    this.hud.step(events, this.touched);
     if (state.tick % screen.hud.everyTicks === 0) this.hud.count(state);
     this.played++;
     this.suggest();

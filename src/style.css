@@ -226,6 +226,56 @@ header b {
   outline: 3px solid var(--moon);
 }
 
+/* What came in while the player was away. Under the multiplier, and clear of the arrows. */
+#away {
+  position: fixed;
+  top: calc(var(--top) + 88px);
+  right: 16px;
+  left: 16px;
+  max-width: 17em;
+  margin: 0 auto;
+  padding: 12px;
+  background: #181b42;
+  text-align: center;
+  text-wrap: balance;
+}
+
+#away[hidden],
+#save-panel:not([hidden]) ~ #away {
+  display: none;
+}
+
+#away p {
+  margin: 0 0 10px;
+}
+
+#away b {
+  display: block;
+  font-size: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+#away button {
+  min-width: 120px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 0;
+  background: #463a70;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+#away button:focus-visible {
+  outline: 3px solid var(--moon);
+}
+
+/* On a short screen the two would meet. The line of help waits. */
+#app:has(#away:not([hidden])) #hint {
+  opacity: 0;
+}
+
 #hint {
   position: fixed;
   inset: auto 16px calc(84px + env(safe-area-inset-bottom));
