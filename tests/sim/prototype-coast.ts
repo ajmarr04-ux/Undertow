@@ -27,6 +27,8 @@ export const asPrototype: Content = {
       hardness: 1 + (Z0 + k) / 900,
     })),
   },
+  // What sand and gold were worth there.
+  sand: { ...content.sand, value: 0.2, goldValue: 0.2 },
   cliff: { ...content.cliff, undercut: { ...content.cliff.undercut, behind: 99 } },
   sleep: { ...content.sleep, enabled: false },
 };

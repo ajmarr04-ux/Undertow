@@ -10,6 +10,8 @@ const OWN = 'debug=paused&save';
 const HOUR = 3_600_000;
 const T = Date.parse('2030-05-01T12:00:00Z');
 const TITLE = 'While you were away, the sea brought in';
+/** What a unit of loose sand is worth in the deep. */
+const { value: UNIT } = JSON.parse(readFileSync('src/content/sand.json', 'utf8')) as { value: number };
 
 test.describe.configure({ timeout: 20 * 60_000 });
 test.use({ viewport: { width: 375, height: 667 }, hasTouch: true });
@@ -43,13 +45,13 @@ test('time away pays once, in sand and gold, and leaves the coast as it was', as
     await expect(screen).toBeHidden();
     await leaveAlone(page);
     // The free moon earned, and its slabs teach nothing: the first line of help still stands.
-    expect(await sand(page)).toBeGreaterThan(50);
+    expect(await sand(page)).toBeGreaterThan(250 * UNIT);
     await expect(page.locator('#hint')).toContainText('Drag the moon');
 
     const before = await saved(page);
     expect(before.away.at).toBe(T);
     const rate = before.away.idle.sand as number;
-    expect(rate).toBeGreaterThan(1);
+    expect(rate).toBeGreaterThan(5 * UNIT);
 
     // A few seconds are no time away.
     await visit(page, T + 30_000);
@@ -117,7 +119,7 @@ test('a hidden tab is time away, and another tab is not paid for twice', async (
     await hide(page, false);
     await expect(screen).toBeVisible();
     await page.evaluate(() => window.undertow!.pause(true));
-    expect(await sand(page)).toBeGreaterThan(before + 1000);
+    expect(await sand(page)).toBeGreaterThan(before + 5000 * UNIT);
     await page.getByRole('button', { name: 'Carry on' }).click();
 
     // Hidden again. Another tab opens an hour later, is paid, and closes.
@@ -135,7 +137,7 @@ test('a hidden tab is time away, and another tab is not paid for twice', async (
     await page.evaluate(() => window.undertow!.pause(true));
     await expect(screen).toBeHidden();
     // Only what the game itself earned in those few frames.
-    expect((await sand(page)) - hidden).toBeLessThan(500);
+    expect((await sand(page)) - hidden).toBeLessThan(2500 * UNIT);
   });
 });
 

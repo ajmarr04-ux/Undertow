@@ -92,7 +92,7 @@ describe('crabs', () => {
     console.log(`dry sand, 2 minutes: ${none.sand} without crabs, ${some.sand.toFixed(1)} sand and ` +
       `${some.gold.toFixed(2)} gold with 4`);
     expect(none.sand).toBe(0);
-    expect(some.sand).toBeGreaterThan(20);
+    expect(some.sand / value).toBeGreaterThan(100);
     // It has the gold of the sand they carried, and none of any other.
     expect(some.gold / content.sand.goldValue / (some.sand / value)).toBeCloseTo(0.1, 3);
   });
@@ -105,7 +105,7 @@ describe('crabs', () => {
     const before = all();
     const rock = world.rock.slice();
     for (let t = 0; t < 120 * 60; t++) sim.step(FREE, []);
-    expect(state.sand).toBeGreaterThan(20);
+    expect(state.sand / value).toBeGreaterThan(100);
     expect(all() / before).toBeCloseTo(1, 5);
     let dug = 0;
     world.rock.forEach((height, i) => {

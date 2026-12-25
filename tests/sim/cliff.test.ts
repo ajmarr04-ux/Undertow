@@ -152,11 +152,11 @@ describe('sand', () => {
     for (let t = 0; t < 600; t++) {
       state.tick++;
       stepSand(state, content.sand);
-      banked = state.sand / (0.2 * 3);
+      banked = state.sand / (content.sand.value * 3);
       expect(total(sand) + banked).toBeCloseTo(before, 2);
     }
     expect(banked).toBeGreaterThan(before / 2);
-    expect(state.gold).toBeCloseTo(banked * 0.2 * 0.1, 3);
+    expect(state.gold / content.sand.goldValue).toBeCloseTo(banked * 0.1, 3);
   });
 });
 

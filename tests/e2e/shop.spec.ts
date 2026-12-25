@@ -50,7 +50,7 @@ test('systems show as they are earned, with a dot when something can be bought',
     await give(page, 60);
     await expect(system(page, 'moon').locator('.dot')).toBeVisible();
     await expect(system(page, 'moon')).toHaveAccessibleName('Moon, something to buy');
-    await give(page, 1e12, 1000);
+    await give(page, 1e12, 7);
     await expect(system(page, 'crabs')).toBeHidden();
     // All that is not built yet stays out of sight, however rich the player.
     await give(page, 1e12, 1e12);
@@ -113,6 +113,10 @@ test('what cannot be paid for does not look as if it could, and a purchase is ke
     await expect(button).toHaveText('102 sand');
     const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), KEY);
     expect(saved.progress.upgrades).toEqual({ 'moon.mass': 1 });
+    await give(page, 200);
+    await system(page, 'resonance').click();
+    await buy(page, 'res.level').click();
+    await play(page, 1);
     // All but spent, and nothing has gone, not even after a reload.
     await expect(page.locator('#sand')).toBeVisible();
     await give(page, 0);
@@ -121,14 +125,14 @@ test('what cannot be paid for does not look as if it could, and a purchase is ke
     await ready(page);
     await expect(system(page, 'moon')).toBeVisible();
     await system(page, 'moon').click();
-    // 60 sand were earned, spent or not, which is enough for two rows.
-    expect(await rows(page)).toEqual(['moon.mass', 'moon.grip']);
+    // 220 sand were earned, spent or not, which is enough for two rows.
+    expect(await rows(page)).toEqual(['moon.mass', 'moon.reach']);
   });
 });
 
 test('the whole shop works by keyboard, and the arrows, Q and E go on', async ({ page }) => {
   await withGame(page, 'debug=paused', async () => {
-    await give(page, 100);
+    await give(page, 300);
     const tabTo = async (name: string) => {
       for (let k = 0; k < 20 && (await focused(page)) !== name; k++) await page.keyboard.press('Tab');
       expect(await focused(page)).toBe(name);
@@ -159,7 +163,7 @@ test('the whole shop works by keyboard, and the arrows, Q and E go on', async ({
     expect(await focused(page)).toBe('moon.mass');
     // On to the icons and the next row.
     await page.keyboard.press('Tab');
-    expect(await focused(page)).toBe('moon.grip');
+    expect(await focused(page)).toBe('moon.reach');
     await page.keyboard.press('Enter');
     expect(await page.evaluate(() => window.undertow!['pulse'].system)).toBe('moon');
 
@@ -237,11 +241,11 @@ test('new rows and earnings are read out, at most once in 5 seconds', async ({ p
     await give(page, 30);
     await play(page, 1);
     await expect(news).toHaveText('New in the shop: Heavier moon. Gained 30 sand.');
-    await give(page, 80);
+    await give(page, 300);
     await play(page, 299);
     await expect(news).toHaveText('New in the shop: Heavier moon. Gained 30 sand.');
     await play(page, 1);
-    await expect(news).toContainText('New in the shop: Undertow, Resonance, Salt cracks.');
+    await expect(news).toContainText('New in the shop: Wider moon, Undertow, Resonance, Salt cracks.');
     await expect(news).toContainText('sand.');
   });
 });

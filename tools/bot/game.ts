@@ -1,0 +1,181 @@
+import { averageFace } from '../../src/sim/coast';
+import { DEEP, NX, NZ, ROWS_PER_METRE, TICKS_PER_SECOND, Z0 } from '../../src/sim/constants';
+import type { Content, Currency } from '../../src/sim/content';
+import { layRock } from '../../src/sim/land';
+import { mixSeed } from '../../src/sim/noise';
+import { Sim, type Command } from '../../src/sim/sim';
+import type { Offer } from '../../src/sim/shop';
+import { createState, type GameState } from '../../src/sim/state';
+import { buy } from '../../src/sim/upgrades';
+import { Player, type Habits } from './players';
+
+/** A moment that a game can reach by itself. The times to reach them at are in milestones.ts. */
+export type Moment = 'slab' | 'purchase' | 'resonance' | 'crab' | 'flint' | 'boulder';
+
+export interface Purchase {
+  /** Seconds from the start of the game. */
+  readonly at: number;
+  readonly id: string;
+  readonly level: number;
+  readonly price: number;
+  readonly currency: Currency;
+}
+
+/** How far a game was at some moment: all that was earned, and the rows carved. */
+export interface Mark {
+  readonly at: number;
+  readonly sand: number;
+  readonly gold: number;
+  readonly rows: number;
+}
+
+/**
+ * How a long game is made short. Up to `exact` seconds every step is played. After that one visit of
+ * the player is played and the ones after it are skipped: they are taken to earn and to carve as much a
+ * second as that one did. The player looks at the shop and buys in them as always, but what is bought
+ * then only tells from the next visit that is played. A game changes fastest at its start, so they last
+ * as long as `share` of the game so far, but are at most `most` visits.
+ */
+export interface Shortcut {
+  readonly exact: number;
+  readonly share: number;
+  readonly most: number;
+}
+
+export interface GameResult {
+  readonly player: string;
+  readonly coast: number;
+  readonly seconds: number;
+  /** Seconds from which on the times are estimates, or Infinity. */
+  readonly exact: number;
+  readonly moments: Partial<Record<Moment, number>>;
+  readonly purchases: readonly Purchase[];
+  /** One for each minute. */
+  readonly marks: readonly Mark[];
+  /** Steps that were played. */
+  readonly steps: number;
+}
+
+const NOTHING: readonly Command[] = [];
+const FLINT = 1;
+
+/** Rows the coast has been carved. */
+const carved = ({ offset, world }: GameState): number => offset + averageFace(world) - Z0;
+
+/**
+ * Moves the whole coast `rows` deeper into the land without changing its shape, so that its rock is as
+ * hard and as rich as it is there.
+ */
+function deepen(state: GameState, content: Content, rows: number): void {
+  const { world } = state;
+  const mixed = mixSeed(state.seed);
+  const rock = world.rock.slice();
+  const health = world.health.slice();
+  state.offset += rows;
+  for (let i = DEEP * NX; i < NZ * NX; i++) {
+    layRock(world, content, mixed, i, i % NX, Math.floor(i / NX) + state.offset);
+  }
+  world.rock.set(rock);
+  world.health.set(health);
+}
+
+/** Plays a new game on coast number `coast` with the real simulation, up to `seconds`. */
+export function playGame(
+  content: Content,
+  habits: Habits,
+  coast: number,
+  seconds: number,
+  shortcut: Shortcut = { exact: Infinity, share: 0, most: 0 },
+): GameResult {
+  const state = createState(content, coast);
+  const sim = new Sim(content, state);
+  const player = new Player(content, habits, coast);
+  const moments: Partial<Record<Moment, number>> = {};
+  const purchases: Purchase[] = [];
+  const marks: Mark[] = [];
+  const spent: Record<Currency, number> = { sand: 0, gold: 0, pearls: 0, phases: 0 };
+  /** Seconds of visits that were not played. */
+  let passed = 0;
+  /** Rows carved in them that are not whole yet. */
+  let rowsLeft = 0;
+  let lookAt = player.nextLook(false);
+  const flintAt = content.layers.list[0]!.metres * ROWS_PER_METRE;
+
+  const now = (): number => state.tick / TICKS_PER_SECOND + passed;
+  const reach = (moment: Moment, at = now()): void => {
+    moments[moment] ??= at;
+  };
+  const mark = (at: number): Mark => ({
+    at,
+    sand: state.sand + spent.sand,
+    gold: state.gold + spent.gold,
+    rows: carved(state) + rowsLeft,
+  });
+  const note = ({ id, level, price, currency }: Offer): void => {
+    spent[currency] += price!;
+    purchases.push({ at: now(), id, level: level + 1, price: price!, currency });
+    reach('purchase');
+    if (id === 'res.level') reach('resonance');
+    if (id === 'crab.count') reach('crab');
+  };
+
+  /** Lets some visits like the one between `from` and `to` pass. */
+  const skip = (from: Mark, to: Mark): void => {
+    const length = to.at - from.at;
+    const skipped = Math.min(shortcut.most, Math.round((shortcut.share * to.at) / length));
+    const end = Math.min(seconds, to.at + length * skipped);
+    const perSecond = (kind: 'sand' | 'gold' | 'rows'): number => (to[kind] - from[kind]) / length;
+    const [sand, gold, rows] = [perSecond('sand'), perSecond('gold'), Math.max(0, perSecond('rows'))];
+    const start = now();
+    for (let at = start; at < end; at = now()) {
+      const next = Math.min(end, lookAt, (marks.length + 1) * 60);
+      const time = Math.max(0, next - at);
+      const deep = carved(state) + rowsLeft;
+      state.sand += sand * time;
+      state.gold += gold * time;
+      rowsLeft += rows * time;
+      passed += time;
+      if (deep < flintAt && deep + rows * time >= flintAt) reach('flint', at + (flintAt - deep) / rows);
+      if (now() >= (marks.length + 1) * 60) marks.push(mark(now()));
+      if (now() < lookAt) continue;
+      const offer = player.choose(state);
+      if (offer && buy(state, content.upgrades, offer.id) >= 0) note(offer);
+      lookAt = now() + player.nextLook(offer !== null);
+    }
+    const whole = Math.floor(rowsLeft);
+    if (whole > 0) deepen(state, content, whole);
+    rowsLeft -= whole;
+  };
+
+  let visit = 0;
+  let began = mark(0);
+  while (now() < seconds) {
+    const input = player.move(state);
+    if (player.visits !== visit) {
+      const here = mark(now());
+      if (visit > 0 && here.at >= shortcut.exact) skip(began, here);
+      visit = player.visits;
+      began = mark(now());
+      if (now() >= seconds) break;
+    }
+    let commands = NOTHING;
+    if (now() >= lookAt) {
+      const offer = player.choose(state);
+      if (offer) {
+        commands = [{ type: 'buy', id: offer.id }];
+        note(offer);
+      }
+      lookAt = now() + player.nextLook(offer !== null);
+    }
+    const events = sim.step(input, commands);
+    for (const event of events) {
+      if (event.type === 'slab') reach('slab');
+      if (event.type === 'layer' && event.layer >= FLINT) reach('flint');
+    }
+    if (state.boulders.count > 0) reach('boulder');
+    if (now() >= (marks.length + 1) * 60) marks.push(mark(now()));
+  }
+  return {
+    player: habits.name, coast, seconds, exact: shortcut.exact, moments, purchases, marks, steps: state.tick,
+  };
+}

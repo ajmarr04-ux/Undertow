@@ -64,9 +64,9 @@ Idle, casual and skilled players that swing, travel and buy. A report with the t
 
 **Done when**
 
-- [ ] Runs to 1 h of game time in under 3 minutes
-- [ ] Milestones up to 30 min land within 25%
-- [ ] Prints any gap over 4 minutes between purchases
+- [x] Runs to 1 h of game time in under 3 minutes
+- [x] Milestones up to 30 min land within 25%
+- [x] Prints any gap over 4 minutes between purchases
 
 ## 3.6 Hints
 

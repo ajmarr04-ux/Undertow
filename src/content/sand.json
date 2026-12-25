@@ -1,6 +1,6 @@
 {
-  "value": 0.2,
-  "goldValue": 0.2,
+  "value": 0.05,
+  "goldValue": 0.008,
   "wetDepth": 0.5,
   "pile": { "drySlope": 1.15, "wetSlope": 0.7, "rate": 0.22, "underCap": 1 },
   "carry": {

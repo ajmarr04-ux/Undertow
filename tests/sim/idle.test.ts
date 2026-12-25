@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { content } from '../../src/content';
 import type { IdleJob, IdleResult } from './idle-coast';
 import { inThreads } from './threads';
 
@@ -50,9 +51,9 @@ describe('a free moon', () => {
         `coast ${seed}, Resonance ${resonance}, after ${active} s of play (${r.atRelease.toFixed(0)}): ` +
           `${at}; on the beat ${r.seeking.toFixed(0)} seeking, ${r.staying.toFixed(0)} staying`,
       );
-      // It earns in every 3 minutes, to the end.
+      // It earns in every 3 minutes, to the end: at least so many units of loose sand.
       for (let m = 3; m < r.minutes.length; m += 3) {
-        expect(r.minutes[m]! - r.minutes[m - 3]!).toBeGreaterThan(100);
+        expect(r.minutes[m]! - r.minutes[m - 3]!).toBeGreaterThan(500 * content.sand.value);
       }
     }
     for (const k of [0, 3]) {

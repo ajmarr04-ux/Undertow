@@ -46,7 +46,11 @@ describe('the shop', () => {
     state.sand = 30;
     expect(open(state)).toEqual(['moon.mass']);
     state.sand = 80;
-    expect(open(state)).toEqual(['moon.mass', 'moon.grip', 'res.level', 'cliff.salt']);
+    expect(open(state)).toEqual(['moon.mass', 'res.level']);
+    state.sand = 299;
+    expect(open(state)).toEqual(['moon.mass', 'moon.reach', 'res.level']);
+    state.sand = 300;
+    expect(open(state)).toEqual(['moon.mass', 'moon.reach', 'moon.grip', 'res.level', 'cliff.salt']);
     state.sand = 750;
     expect(open(state)).not.toContain('res.ear');
     buy(state, upgrades, 'res.level');
@@ -55,15 +59,15 @@ describe('the shop', () => {
     state.gold = 1;
     expect(open(state)).toContain('sand.sieve');
     expect(open(state)).not.toContain('cliff.splash');
-    state.gold = 1499;
+    state.gold = 7.9;
     expect(open(state)).not.toContain('crab.count');
-    state.gold = 1500;
+    state.gold = 8;
     expect(open(state)).toContain('crab.count');
   });
 
   it('keeps every row open when all is spent, and after a save is read again', () => {
     const state = createState(content, 0);
-    state.sand = 400;
+    state.sand = 360;
     state.gold = 30;
     const before = open(state);
     expect(before).toContain('moon.reach');
@@ -72,7 +76,7 @@ describe('the shop', () => {
     }
     expect(state.sand).toBeLessThan(60);
     expect(open(state)).toEqual(expect.arrayContaining(before));
-    expect(earnedOf(state, upgrades, 'sand')).toBeCloseTo(400, 9);
+    expect(earnedOf(state, upgrades, 'sand')).toBeCloseTo(360, 9);
     expect(earnedOf(state, upgrades, 'gold')).toBeCloseTo(30, 9);
 
     const written = JSON.parse(JSON.stringify(takeProgress(state, newProgress(0))));
@@ -87,14 +91,15 @@ describe('the shop', () => {
     state.sand = 100;
     const offer = (id: string) => offersOf(state, upgrades).find((each) => each.id === id)!;
     expect(offer('moon.mass')).toMatchObject({ price: 60, affordable: true, now: 0, next: 5 });
-    expect(offer('res.level')).toMatchObject({ price: 200, affordable: false, now: 1, next: 2 });
-    expect(offer('cliff.salt')).toMatchObject({ price: 120, affordable: false, now: 1, next: 1.2 });
+    expect(offer('res.level')).toMatchObject({ price: 160, affordable: false, now: 1, next: 2 });
+    state.sand = 300;
+    expect(offer('cliff.salt')).toMatchObject({ price: 400, affordable: false, now: 1, next: 1.2 });
     state.sand = 1e12;
     for (let k = 0; k < 6; k++) buy(state, upgrades, 'res.level');
     expect(offer('res.level')).toMatchObject({ level: 6, price: null, affordable: false, next: null });
     // A code may hold more levels than a row has.
     state.resonance.level = 99;
-    expect(spentOn(state, upgrades, 'sand')).toBeCloseTo(920_642_700, 0);
+    expect(spentOn(state, upgrades, 'sand')).toBeCloseTo(920_641_660, 0);
   });
 
   it('can be bought from, in a step, at the price it showed', () => {
