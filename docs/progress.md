@@ -27,3 +27,4 @@
 | 3.8 | 637 unit, 53 e2e passed | 9577673 | Bot: all medians within 25% of spec 7.1. Nudge reach 9 columns after one review round |
 | 3.9 | Played by the owner | 9169678 | Crabs are useful now. Upgrades were bought as they came rather than aimed for, with no long waits; look again in 4.8. Module 3 done |
 | 4.1 | 683 unit, 58 e2e passed | e037b05 | Two with a gap raise the crest 22 to 58%; the grid needs a modelled push for it. Saves are now version 6. Step 2.91 ms average, 5.40 ms p99 with crabs and boulders. Smooth stone enters the shop in 4.2 |
+| 4.2 | 730 unit, 62 e2e passed | 778ebd2 | Waves break 4 to 24 rows earlier over a grown reef. Bot's first pearl at 58 to 72 min in 3 of 4 games. Saves are now version 7. Step 3.34 ms average, 5.24 ms p99. Bot not rerun: nothing changes for it in the first 30 min |
