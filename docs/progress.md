@@ -25,3 +25,4 @@
 | 3.5 | 592 unit, 52 e2e passed | 9e44b10 | the owner accepted: the hour is estimated, milestones judged on the middle of 8 exact games; hamlet not in the game yet |
 | 3.6 | 615 unit, 53 e2e passed | d322b2f | Six hints. Saves are now version 4. Games saved before this do not know about rhythm, crabs or travel, so those lines can show until done once more |
 | 3.8 | 637 unit, 53 e2e passed | 9577673 | Bot: all medians within 25% of spec 7.1. Nudge reach 9 columns after one review round |
+| 3.9 | Played by the owner | 9169678 | Crabs are useful now. Upgrades were bought as they came rather than aimed for, with no long waits; look again in 4.8. Module 3 done |

@@ -116,5 +116,7 @@ Crabs roam the floor and push sand into the deep, prefer large and near piles, f
 
 **Look for**
 
-- [ ] Do the crabs feel useful, and is it fun to have them near the moon?
-- [ ] Did you always know what you wanted next?
+- [x] Do the crabs feel useful, and is it fun to have them near the moon? Useful, yes. Having them near the moon was not commented on
+- [x] Did you always know what you wanted next? Not really, but it is good as it is
+
+**Second play, 2026-12-26:** the crabs are useful now, and great at collecting the piled up sand. The player mostly went along with the upgrades instead of wanting a certain one, but never waited very long between two. Prices stay. Look at this again in 4.8, when boulders, reef and hamlets give more to aim for.
