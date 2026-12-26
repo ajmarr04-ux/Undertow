@@ -6,6 +6,7 @@ import type { GameState, World } from './state';
 // Boulders that falls leave on the bed. While one lies somewhere it is part of the rock there, so the
 // water, the sand and the picture treat it as rock without knowing of it. `world.boulder` says how
 // much of the rock it is, so that it can be taken away again. Moving water does not plane it down.
+// The list here is of those that nobody has picked up. For the others see placed.ts.
 
 // Copies, for speed. See water.ts.
 const WIDTH = NX;
@@ -29,9 +30,17 @@ export function clearBoulders(boulders: Boulders): void {
   boulders.z.fill(0);
 }
 
+/** How far a boulder reaches from its middle column. */
+export const footOf = ({ wide }: BouldersContent): number => (wide - 1) / 2;
+
+/** Whether a boulder with its middle at `x`, `z` lies over column `atX`, row `atZ`. */
+export const isAt = (x: number, z: number, half: number, atX: number, atZ: number): boolean =>
+  atX >= x - half && atX <= x + half && atZ >= z - half && atZ <= z + half;
+
 /** Lays a boulder on the ground there, with a flat top. */
-function layBoulder({ rock, boulder }: World, x: number, z: number, { wide, high }: BouldersContent): void {
-  const half = (wide - 1) / 2;
+export function layBoulder({ rock, boulder }: World, x: number, z: number, content: BouldersContent): void {
+  const { high } = content;
+  const half = footOf(content);
   let ground = -Infinity;
   for (let row = z - half; row <= z + half; row++) {
     for (let i = row * WIDTH + x - half; i <= row * WIDTH + x + half; i++) {
@@ -48,8 +57,8 @@ function layBoulder({ rock, boulder }: World, x: number, z: number, { wide, high
 }
 
 /** Takes the boulder there away, and leaves the ground as it was. */
-function liftBoulder({ rock, floor, boulder }: World, x: number, z: number, { wide }: BouldersContent): void {
-  const half = (wide - 1) / 2;
+export function liftBoulder({ rock, floor, boulder }: World, x: number, z: number, content: BouldersContent): void {
+  const half = footOf(content);
   for (let row = z - half; row <= z + half; row++) {
     for (let i = row * WIDTH + x - half; i <= row * WIDTH + x + half; i++) {
       const ground = rock[i]! - boulder[i]!;
@@ -62,7 +71,7 @@ function liftBoulder({ rock, floor, boulder }: World, x: number, z: number, { wi
 
 /** The columns where a boulder was turn it into sand, as rock that slides into the open sea does. */
 function crumble(world: World, x: number, z: number, { boulders, cliff }: Content): void {
-  const half = (boulders.wide - 1) / 2;
+  const half = footOf(boulders);
   const { clearMax, clearYield } = cliff.slide;
   for (let row = z - half; row <= z + half; row++) {
     for (let i = row * WIDTH + x - half; i <= row * WIDTH + x + half; i++) {
@@ -73,7 +82,7 @@ function crumble(world: World, x: number, z: number, { boulders, cliff }: Conten
 }
 
 /** Takes boulder `k` out of the list. The others keep their order. */
-function forget(boulders: Boulders, k: number): void {
+export function forget(boulders: Boulders, k: number): void {
   const { x, z } = boulders;
   x.copyWithin(k, k + 1);
   z.copyWithin(k, k + 1);
@@ -83,8 +92,9 @@ function forget(boulders: Boulders, k: number): void {
 }
 
 /** Whether a boulder can lie there: on low ground, with no cap over it and no other boulder. */
-function hasRoom({ rock, capTop, boulder }: World, x: number, z: number, { wide, high }: BouldersContent): boolean {
-  const half = (wide - 1) / 2;
+export function hasRoom({ rock, capTop, boulder }: World, x: number, z: number, content: BouldersContent): boolean {
+  const { high } = content;
+  const half = footOf(content);
   for (let row = z - half; row <= z + half; row++) {
     for (let i = row * WIDTH + x - half; i <= row * WIDTH + x + half; i++) {
       // Higher than this, its top would count as cliff.
@@ -100,8 +110,8 @@ function hasRoom({ rock, capTop, boulder }: World, x: number, z: number, { wide,
  */
 export function leaveBoulder(state: GameState, content: Content, x: number, z: number): void {
   const { world, boulders } = state;
-  const { wide, most, search } = content.boulders;
-  const half = (wide - 1) / 2;
+  const { most, search } = content.boulders;
+  const half = footOf(content.boulders);
   const column = Math.max(half, Math.min(WIDTH - 1 - half, x));
   const last = Math.max(DEEP + half, z - search);
   let row = z;
@@ -114,6 +124,7 @@ export function leaveBoulder(state: GameState, content: Content, x: number, z: n
     crumble(world, oldX, oldZ, content);
     forget(boulders, 0);
   }
+  state.placed.seen = true;
   layBoulder(world, column, row, content.boulders);
   boulders.x[boulders.count] = column;
   boulders.z[boulders.count] = row;
@@ -129,7 +140,7 @@ export function liftBoulders({ world, boulders }: GameState, content: BouldersCo
 
 /** Lays them one row nearer the deep. One that comes too near breaks up, as the cliff does there. */
 export function slideBoulders({ world, boulders }: GameState, content: Content): void {
-  const half = (content.boulders.wide - 1) / 2;
+  const half = footOf(content.boulders);
   for (let k = 0; k < boulders.count; ) {
     const x = boulders.x[k]!;
     const z = boulders.z[k]! - 1;

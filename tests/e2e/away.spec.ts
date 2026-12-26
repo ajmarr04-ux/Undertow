@@ -158,7 +158,7 @@ test('a save from version 1 loads whole and pays for nothing, and a tester has n
     await expect(page.getByRole('dialog')).toBeHidden();
     await page.evaluate(() => window.undertow!.save());
     const now = await saved(page);
-    expect([now.version, now.away.at]).toEqual([5, T]);
+    expect([now.version, now.away.at]).toEqual([6, T]);
     expect(now.coast).toEqual(JSON.parse(old).coast);
     expect(now.progress).toEqual(JSON.parse(old).progress);
   });

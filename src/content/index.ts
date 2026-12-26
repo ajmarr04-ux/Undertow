@@ -52,7 +52,7 @@ export const content: Content = seas[0]!;
 export const idle: IdleContent = idleList;
 
 /** Numbers that only change what is drawn. */
-export const view: ViewContent = { camera, effects, spray, boulder: boulders.colour, seas: list };
+export const view: ViewContent = { camera, effects, spray, boulder: boulders.colour, placedBoulder: boulders.placedColour, seas: list };
 
 /** Numbers and words of the page around the game. */
 export const screen: ScreenContent = { loop, start, controls, hud, saving, text };

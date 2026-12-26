@@ -27,6 +27,8 @@ export function createTuning(content: Content): Tuning {
   const sand = { ...content.sand, carry };
   const claws = { ...content.crabs.claws };
   const crabs = { ...content.crabs, claws };
+  const hand = { ...content.boulders.hand };
+  const beam = { ...content.boulders.beam };
   const numbers: Content = {
     ...content,
     moon: { ...content.moon, pull },
@@ -34,6 +36,7 @@ export function createTuning(content: Content): Tuning {
     cliff: { ...content.cliff, undercut, slab: { ...cap, hang, splash } },
     sand,
     crabs,
+    boulders: { ...content.boulders, hand, beam },
   };
   /** The level of each row that `numbers` was last worked out for. None yet. */
   const levels = new Float64Array(list.length).fill(-1);
@@ -68,6 +71,8 @@ export function createTuning(content: Content): Tuning {
     claws.half = content.crabs.claws.half * larger;
     claws.ahead = content.crabs.claws.ahead * larger;
     crabs.pace = content.crabs.pace * stat('crab.pace');
+    hand.placed = Math.min(hand.most, content.boulders.hand.placed + stat('boulder.placed'));
+    beam.focus = content.boulders.beam.focus * stat('boulder.focus');
     sand.goldValue = content.sand.goldValue * stat('sand.gold');
   };
   return { numbers, follow };

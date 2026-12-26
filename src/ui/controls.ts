@@ -14,12 +14,32 @@ export interface Sight {
   slide(side: -1 | 1): number;
 }
 
+/** What a press can carry in place of the moon. See carry.ts. */
+export interface Boulders {
+  /** Picks up the boulder at a place in the window. Returns whether there is one that can be. */
+  lift(x: number, y: number, touch: boolean): boolean;
+  /** Takes one out of the hand, for a press there. Returns whether there is one. */
+  fromHand(x: number, y: number, touch: boolean): boolean;
+  move(x: number, y: number): void;
+  /** Slides the view so many columns along the coast, for a press that is held at the edge. */
+  wander(columns: number): void;
+  /** Lets it go where it is. */
+  put(): void;
+  /** Lets it go nowhere, so that it stays in the hand. */
+  drop(): void;
+  /** Lets it go under the moon, for a tap on the hand. */
+  putUnderMoon(): void;
+}
+
 /**
  * Turns fingers, mouse and arrow keys into `MoonInput`. As in the prototype, the moon does not jump
  * to the finger: it moves as the finger moves, so a drag can start anywhere.
  *
  * The coast is longer than the window. A finger that has dragged along the coast to the edge of the
  * window, and is held there, carries the moon on along the coast.
+ *
+ * A press that rests on a boulder for a moment picks it up. From then until it ends the press carries the
+ * boulder, and the moon knows nothing of it. A press that has moved before that is the moon's until it ends.
  */
 export class Controls {
   private readonly content: ScreenContent['controls'];
@@ -37,36 +57,63 @@ export class Controls {
   private towedY = 0;
   /** Columns per second that a finger at the edge carries the moon. Only the finger sets it. */
   private carry = 0;
+  private readonly boulders: Boulders | null;
+  /** The press carries a boulder and not the moon. */
+  private lifted = false;
+  /** Steps for which the press has rested where it began, or null once it has moved. */
+  private rested: number | null = null;
+  /** Where the press began, and whether with a finger. */
+  private downX = 0;
+  private downY = 0;
+  private touch = false;
+  /** The press is on the hand, and has not moved yet. */
+  private tapping = false;
   private readonly canvas: HTMLCanvasElement;
   private readonly sight: Sight;
 
-  constructor(canvas: HTMLCanvasElement, sight: Sight, content: ScreenContent['controls']) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    sight: Sight,
+    content: ScreenContent['controls'],
+    boulders: Boulders | null = null,
+  ) {
     this.content = content;
+    this.boulders = boulders;
     this.canvas = canvas;
     this.sight = sight;
     canvas.addEventListener('pointerdown', (event) => {
       if (this.pointer !== null || event.button !== 0) return;
-      this.pointer = event.pointerId;
-      this.lastX = event.clientX;
-      this.lastY = event.clientY;
-      this.stopCarrying();
-      canvas.setPointerCapture(event.pointerId);
+      this.press(event);
+      this.rested = 0;
     });
     canvas.addEventListener('pointermove', (event) => {
       if (event.pointerId !== this.pointer) return;
-      sight.drag(this.lastX, this.lastY, event.clientX, event.clientY, this.moved);
-      this.lastX = event.clientX;
-      this.lastY = event.clientY;
-      this.moveX += this.moved[0]! * content.dragGain;
-      this.moveZ += this.moved[1]! * content.dragGain;
+      const { clientX, clientY } = event;
+      if (Math.hypot(clientX - this.downX, clientY - this.downY) > content.boulder.still) {
+        this.rested = null;
+        this.tapping = false;
+      }
+      if (this.lifted) this.boulders!.move(clientX, clientY);
+      else {
+        sight.drag(this.lastX, this.lastY, clientX, clientY, this.moved);
+        this.moveX += this.moved[0]! * content.dragGain;
+        this.moveZ += this.moved[1]! * content.dragGain;
+      }
+      this.lastX = clientX;
+      this.lastY = clientY;
       this.tow();
       this.carry = this.findCarry();
     });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
       canvas.addEventListener(type, (event) => {
         if (event.pointerId !== this.pointer) return;
-        this.pointer = null;
-        this.stopCarrying();
+        if (this.lifted) {
+          // Only a press that ends by itself lets the boulder go. The others are taken by the browser.
+          if (type !== 'pointerup') this.boulders!.drop();
+          else if (this.tapping) this.boulders!.putUnderMoon();
+          else this.boulders!.put();
+        }
+        this.end();
       });
     }
     // A long press or a right click would open a menu over the game.
@@ -83,12 +130,37 @@ export class Controls {
     window.addEventListener('blur', () => this.releaseKeys());
   }
 
+  /** A press on the hand. It takes a boulder out of it, and carries that over the bay. */
+  takeFromHand(event: PointerEvent): void {
+    if (this.pointer !== null || event.button !== 0) return;
+    const touch = event.pointerType === 'touch';
+    if (!this.boulders?.fromHand(event.clientX, event.clientY, touch)) return;
+    this.press(event);
+    this.lifted = this.tapping = true;
+  }
+
+  private press(event: PointerEvent): void {
+    this.pointer = event.pointerId;
+    this.lastX = this.downX = event.clientX;
+    this.lastY = this.downY = event.clientY;
+    this.touch = event.pointerType === 'touch';
+    this.stopCarrying();
+    this.canvas.setPointerCapture(event.pointerId);
+  }
+
+  private end(): void {
+    this.pointer = null;
+    this.lifted = this.tapping = false;
+    this.rested = null;
+    this.stopCarrying();
+  }
+
   /** Lets go of everything, for example when the page is hidden. */
   release(): void {
-    this.pointer = null;
+    if (this.lifted) this.boulders!.drop();
+    this.end();
     this.moveX = 0;
     this.moveZ = 0;
-    this.stopCarrying();
     this.releaseKeys();
   }
 
@@ -106,13 +178,27 @@ export class Controls {
   take(): MoonInput {
     const { input, keys, content } = this;
     const step = content.keySpeed * DT;
-    input.held = this.pointer !== null;
+    this.rest();
+    if (this.lifted) this.boulders!.wander(this.carry * DT);
+    input.held = this.pointer !== null && !this.lifted;
     input.moveX =
-      this.moveX + this.carry * DT + (Number(keys.ArrowRight) - Number(keys.ArrowLeft)) * step;
+      this.moveX + (this.lifted ? 0 : this.carry * DT) + (Number(keys.ArrowRight) - Number(keys.ArrowLeft)) * step;
     input.moveZ = this.moveZ + (Number(keys.ArrowUp) - Number(keys.ArrowDown)) * step;
     this.moveX = 0;
     this.moveZ = 0;
     return input;
+  }
+
+  /** One more step for a press that has not moved. After enough of them it picks up what is there. */
+  private rest(): void {
+    if (this.rested === null || !this.boulders) return;
+    if (++this.rested < Math.round(this.content.boulder.holdSeconds / DT)) return;
+    this.rested = null;
+    if (!this.boulders.lift(this.lastX, this.lastY, this.touch)) return;
+    this.lifted = true;
+    // What the moon has not been told yet, it never hears.
+    this.moveX = this.moveZ = 0;
+    this.stopCarrying();
   }
 
   private tow(): void {

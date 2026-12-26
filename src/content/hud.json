@@ -1,6 +1,7 @@
 {
   "everyTicks": 6,
   "announceSeconds": 5,
+  "tellSeconds": 5,
   "hints": {
     "seconds": 30,
     "slabColumns": 8,

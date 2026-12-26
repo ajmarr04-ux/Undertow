@@ -22,11 +22,14 @@ export interface CameraContent {
   readonly columns: number;
   /** Middle share of those columns in which the moon can move before the camera follows it. */
   readonly still: number;
+  /** The share of the way back to the moon that a camera which has wandered off takes in each step. */
+  readonly back: number;
   /**
    * At an end of the coast the camera stops before the moon does. The moon then stays within this
-   * share of the window, 1 being its edge, or in the still zone where there is no room for more.
+   * share of the window, 1 being its edge, or in the still zone where there is no room for more. When it
+   * goes along the coast without the moon, its middle comes to `alone` columns from the end.
    */
-  readonly ends: { readonly share: number };
+  readonly ends: { readonly share: number; readonly alone: number };
   /** The picture is never drawn with more pixels per CSS pixel than this. */
   readonly maxPixelRatio: number;
   /** Half the angle the window covers from top to bottom, in radians. */
@@ -108,6 +111,11 @@ export interface EffectsContent {
   };
   /** `throughWater` is how clearly crabs show through the water, from 0 to 1. */
   readonly crabs: { readonly throughWater: number };
+  /**
+   * A boulder that is carried is drawn so far `above` the water. Those that are placed, and where that one
+   * will land, show through the water as clearly as `throughWater`.
+   */
+  readonly boulders: { readonly above: number; readonly throughWater: number };
 }
 
 /** Small cubes that are only drawn: spray, bits of rock and falling sand. Speeds are per second. */
@@ -153,7 +161,9 @@ export interface ViewContent {
   readonly camera: CameraContent;
   readonly effects: EffectsContent;
   readonly spray: SprayContent;
+  /** Of a boulder that nobody has moved, and of the player's own. */
   readonly boulder: Colour;
+  readonly placedBoulder: Colour;
   /** From the first sea to the third. */
   readonly seas: readonly SeaLook[];
 }

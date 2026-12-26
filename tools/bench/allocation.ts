@@ -45,19 +45,6 @@ if (known < STEPS * 64 || sink.length !== 8) {
   throw new Error(`the heap grew ${known} bytes for ${STEPS} arrays, so this cannot measure it`);
 }
 
-const bay = new Bay(1, true, true);
-const play = (steps: number): void => {
-  for (let t = 0; t < steps; t++) bay.step();
-};
-play(WARM_UP);
-const grew: number[] = [];
-const kept: number[] = [];
-for (let k = 0; k < STRETCHES; k++) {
-  const stretch = growth(() => play(STEPS));
-  grew.push(stretch.grown / STEPS);
-  kept.push(stretch.kept / STEPS);
-}
-if (Math.min(...grew) < 0) throw new Error('the engine collected during a stretch: give it more room');
 // The engine sometimes compiles a function again, and boxes more until it has. What a step allocates
 // by itself is there in every stretch, so the middle one shows it.
 const judge = (name: string, each: readonly number[], limit: number): void => {
@@ -70,5 +57,27 @@ const judge = (name: string, each: readonly number[], limit: number): void => {
   console.error('step allocates');
   process.exitCode = 1;
 };
-judge('allocated', grew, LIMIT);
-judge('kept', kept, KEPT_LIMIT);
+
+/** Plays a bay until the engine is done with starting up, and then measures it. */
+function judgeBay(name: string, bay: Bay): void {
+  const play = (steps: number): void => {
+    for (let t = 0; t < steps; t++) bay.step();
+  };
+  play(WARM_UP);
+  const grew: number[] = [];
+  const kept: number[] = [];
+  for (let k = 0; k < STRETCHES; k++) {
+    const stretch = growth(() => play(STEPS));
+    grew.push(stretch.grown / STEPS);
+    kept.push(stretch.kept / STEPS);
+  }
+  if (Math.min(...grew) < 0) throw new Error('the engine collected during a stretch: give it more room');
+  judge(`${name}, allocated`, grew, LIMIT);
+  judge(`${name}, kept`, kept, KEPT_LIMIT);
+}
+
+// Crabs first, alone. With boulders from the start they take rare paths of the code so late that the engine
+// is still compiling those while this measures. After the first bay it is done with them, so the second
+// has both, as the coast of a player does.
+judgeBay('a bay full of crabs', new Bay(1, true, true, 0, true, false));
+judgeBay('a bay full of crabs with every boulder placed', new Bay(1, true, true));

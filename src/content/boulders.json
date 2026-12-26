@@ -1,1 +1,20 @@
-{ "wide": 3, "high": 5, "most": 48, "search": 14, "colour": [0.84, 0.87, 0.9] }
+{
+  "wide": 3,
+  "high": 5,
+  "most": 48,
+  "search": 14,
+  "hand": { "placed": 1, "most": 6, "near": 3 },
+  "roll": { "speed": 36, "rate": 0.15, "climb": 1.5 },
+  "beam": {
+    "pull": 36,
+    "focus": 1,
+    "half": 10,
+    "rows": 12,
+    "keep": 0.94,
+    "gap": { "narrow": 4, "wide": 8, "most": 12 },
+    "skew": 3,
+    "most": 720
+  },
+  "colour": [0.84, 0.87, 0.9],
+  "placedColour": [0.98, 0.86, 0.66]
+}

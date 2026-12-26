@@ -2,6 +2,7 @@ import { DT, G, N, NX, NZ, SEA, TILE_Z, TILES, WATER_END } from './constants';
 import type { MoonContent, WaterContent } from './content';
 import type { Moon } from './moon';
 import { ALL_AWAKE, type Awake } from './sleep';
+import type { Beams } from './placed';
 import type { World } from './state';
 
 // Shallow water on a staggered grid, ported from the prototype. Depth sits in the middle of a
@@ -236,7 +237,10 @@ function settleFlow(world: World, content: WaterContent, { runs }: Awake): void 
   }
 }
 
-/** Moves the water by one step under a moon that pulls with `pull`, times `strength`. */
+/**
+ * Moves the water by one step under a moon that pulls with `pull`, times `strength`, and with the beams
+ * behind the gaps between boulders, if there are any.
+ */
 export function stepWater(
   world: World,
   moon: Moon,
@@ -245,6 +249,7 @@ export function stepWater(
   strength: number,
   scratch: WaterScratch,
   awake: Awake = ALL_AWAKE,
+  beams: Beams | null = null,
 ): void {
   // Nothing crosses the edges of a tile that sleeps.
   if (awake.count < TILES) {
@@ -252,6 +257,11 @@ export function stepWater(
     scratch.outZ.fill(0);
   }
   pushEdges(moon, pull, strength, scratch);
+  if (beams !== null && beams.any) {
+    const { push } = beams;
+    const { pushX } = scratch;
+    for (let i = 0; i < WET; i++) pushX[i]! += push[i]!;
+  }
   const h = DT / content.substeps;
   for (let k = 0; k < content.substeps; k++) {
     crossEdges(world, content, scratch, awake, true, h);

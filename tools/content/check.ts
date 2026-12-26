@@ -116,9 +116,10 @@ function checkShop(
   if (!isText(value) || !value.includes('{}')) report('shop.value', 'must have {} in it');
   if (scale !== undefined && !isPrice(scale)) report('shop.scale', 'must be a number above 0');
   if (base !== undefined && !isNumber(base)) report('shop.base', 'must be a number');
-  if (!isObject(opens)) return report('shop.opens', 'must be { earned, levels }');
-  onlyFields(opens, ['earned', 'levels'], report, 'shop.opens.');
-  const { earned = {}, levels = {} } = opens;
+  if (!isObject(opens)) return report('shop.opens', 'must be { earned, levels, boulder }');
+  onlyFields(opens, ['earned', 'levels', 'boulder'], report, 'shop.opens.');
+  const { earned = {}, levels = {}, boulder } = opens;
+  if (boulder !== undefined && boulder !== true) report('shop.opens.boulder', 'must be true or left out');
   if (!isObject(earned)) report('shop.opens.earned', 'must name currencies');
   else {
     for (const [currency, least] of Object.entries(earned)) {

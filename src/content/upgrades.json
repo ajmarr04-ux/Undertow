@@ -47,7 +47,8 @@
     { "id": "resonance", "name": "Resonance", "icon": "M1 5h1v2H1zM3 3h1v6H3zM5 1h2v10H5zM8 3h1v6H8zM10 5h1v2h-1z" },
     { "id": "cliff", "name": "Cliff", "icon": "M1 10h10v1H1zM2 2h7v2H2zM2 4h4v2H2zM2 6h3v2H2zM2 8h5v2H2z" },
     { "id": "sand", "name": "Sand", "icon": "M5 2h2v2H5zM4 4h4v2H4zM3 6h6v2H3zM1 8h10v2H1z" },
-    { "id": "crabs", "name": "Crabs", "icon": "M1 2h2v3H1zM9 2h2v3H9zM3 5h6v4H3zM1 6h2v1H1zM9 6h2v1H9zM1 9h2v1H1zM9 9h2v1H9zM4 3h1v2H4zM7 3h1v2H7z" }
+    { "id": "crabs", "name": "Crabs", "icon": "M1 2h2v3H1zM9 2h2v3H9zM3 5h6v4H3zM1 6h2v1H1zM9 6h2v1H9zM1 9h2v1H1zM9 9h2v1H9zM4 3h1v2H4zM7 3h1v2H7z" },
+    { "id": "boulders", "name": "Boulders", "icon": "M3 1h4v1H3zM2 2h6v2H2zM1 4h8v3H1zM2 7h6v1H2zM8 7h3v1H8zM7 8h5v3H7zM0 9h6v2H0z" }
   ],
   "list": [
     { "id": "moon.mass", "name": "Heavier moon", "currency": "sand", "max": 20, "cost": { "base": 60, "growth": 1.7 }, "effects": [{ "stat": "moon.pull", "add": 0.05 }],
@@ -78,7 +79,8 @@
     { "id": "crab.grip", "name": "Quick feet", "currency": "gold", "max": 5, "cost": { "base": 40, "growth": 2.2 }, "effects": [{ "stat": "crab.pace", "add": 0.2 }],
       "shop": { "system": "crabs", "touches": ["crabs"], "line": "Crabs walk, push and dig faster.", "label": "Speed", "value": "+{}%", "scale": 100, "opens": { "earned": { "gold": 20 }, "levels": { "crab.count": 1 } } } },
     { "id": "crab.surf", "name": "Surfing crabs", "currency": "pearls", "max": 1, "cost": { "base": 40, "growth": 1 }, "effects": [{ "stat": "crab.surf", "add": 1 }] },
-    { "id": "boulder.hold", "name": "Boulder hand", "currency": "gold", "max": 5, "cost": { "base": 50, "growth": 2.3 }, "effects": [{ "stat": "boulder.placed", "add": 1 }] },
+    { "id": "boulder.hold", "name": "Boulder hand", "currency": "gold", "max": 5, "cost": { "base": 50, "growth": 2.3 }, "effects": [{ "stat": "boulder.placed", "add": 1 }],
+      "shop": { "system": "boulders", "touches": ["boulders"], "line": "Place one more boulder. Two with a gap focus the waves.", "label": "Boulders", "value": "{}", "base": 1, "opens": { "boulder": true } } },
     { "id": "boulder.smooth", "name": "Smooth stone", "currency": "pearls", "max": 5, "cost": { "base": 15, "growth": 1.8 }, "effects": [{ "stat": "boulder.focus", "add": 0.1 }] },
     { "id": "reef.seed", "name": "Reef seed", "currency": "gold", "max": 5, "cost": { "base": 80, "growth": 2.5 }, "effects": [{ "stat": "reef.count", "add": 1 }] },
     { "id": "reef.lime", "name": "Lime", "currency": "gold", "max": 5, "cost": { "base": 120, "growth": 2 }, "effects": [{ "stat": "reef.growth", "add": 0.25 }] },

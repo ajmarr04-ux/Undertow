@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { content, screen, seas } from '../../src/content';
+import { readCode, writeCode } from '../../src/save/code';
 import { newProgress, readProgress, restoreGame, takeProgress } from '../../src/save/progress';
+import { leaveBoulder } from '../../src/sim/boulders';
+import { pickUp } from '../../src/sim/placed';
 import { Sim } from '../../src/sim/sim';
 import { earnedOf, offersOf, spentOn } from '../../src/sim/shop';
 import { createState, type GameState } from '../../src/sim/state';
 import { buy } from '../../src/sim/upgrades';
+import { context } from '../save/games';
 
 const { upgrades } = content;
 const STILL = { held: false, moveX: 0, moveZ: 0 };
@@ -84,6 +88,29 @@ describe('the shop', () => {
     const restored = createState(content, 0);
     restoreGame(restored, seas, progress, null, screen.start.maxResonance);
     expect(open(restored)).toEqual(open(state));
+  });
+
+  it('opens Boulder hand when a fall has left the first boulder, and keeps it open', () => {
+    const state = createState(content, 0, 200);
+    state.sand = state.gold = 1e6;
+    expect(open(state)).not.toContain('boulder.hold');
+    leaveBoulder(state, content, 100, 30);
+    expect(offersOf(state, upgrades).find(({ id }) => id === 'boulder.hold')).toMatchObject({
+      system: 'boulders', price: 50, currency: 'gold', now: 1, next: 2, max: 5,
+    });
+    // Pearls cannot be earned yet, so what costs them is not shown.
+    expect(open(state)).not.toContain('boulder.smooth');
+    // Without the coast on which it lay, in a save or in a code, whether it was picked up or not.
+    for (const lift of [false, true]) {
+      if (lift) expect(pickUp(state, content.boulders, 100, 30)).toBe(true);
+      const progress = takeProgress(state, newProgress(0));
+      const code = readCode(writeCode(progress), context);
+      expect(code).toEqual({ kind: 'ok', progress });
+      const restored = createState(content, 0);
+      restoreGame(restored, seas, progress, null, screen.start.maxResonance);
+      expect(open(restored)).toContain('boulder.hold');
+      expect([restored.placed.count, restored.placed.hand]).toEqual([0, lift ? 1 : 0]);
+    }
   });
 
   it('says what a level costs and does, and whether it can be bought', () => {

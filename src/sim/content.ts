@@ -389,6 +389,42 @@ export interface BouldersContent {
   readonly most: number;
   /** A boulder comes to rest at most so many rows in front of where it fell. */
   readonly search: number;
+  /**
+   * The player can have `placed` boulders, on the bed and in the hand together. Upgrades add to that, and
+   * there is room for `most`. One that is let go comes down at most `near` columns away from there.
+   */
+  readonly hand: { readonly placed: number; readonly most: number; readonly near: number };
+  /**
+   * Water faster than `speed` over the whole of a placed boulder rolls it, by `rate` columns a second for
+   * each bit that it is faster, onto ground at most `climb` higher.
+   */
+  readonly roll: { readonly speed: number; readonly rate: number; readonly climb: number };
+  readonly beam: BeamContent;
+}
+
+/**
+ * Water that rushes toward the cliff through the gap between two placed boulders draws in the water on
+ * both sides behind them. See placed.ts. Speeds are in columns per second.
+ */
+export interface BeamContent {
+  /** How hard it draws, in speed per second for each bit of speed in the gap. */
+  readonly pull: number;
+  /** That many times as hard. Only upgrades change it. */
+  readonly focus: number;
+  /** It draws from so many columns to each side of the middle of the gap, over so many rows behind. */
+  readonly half: number;
+  readonly rows: number;
+  /** The share of the rush that is left after a step, so that it lasts until the crest is there. */
+  readonly keep: number;
+  /**
+   * A gap from `narrow` to `wide` columns counts in full. A narrower one lets less through. A wider one
+   * draws less and less, and with more than `most` the two are apart.
+   */
+  readonly gap: { readonly narrow: number; readonly wide: number; readonly most: number };
+  /** The two lie at most so many rows apart. */
+  readonly skew: number;
+  /** However many gaps draw at a place, together they never draw harder than this, times `focus`. */
+  readonly most: number;
 }
 
 /** Mud in the water. */
@@ -532,10 +568,14 @@ export interface ShopRow {
   /** The number is `base` with the effect of each level, times `scale`. */
   readonly scale?: number;
   readonly base?: number;
-  /** When the row opens: so much earned in all, and so many levels of other rows. */
+  /**
+   * When the row opens: so much earned in all, so many levels of other rows, and with `boulder` a fall
+   * must have left the first boulder.
+   */
   readonly opens: {
     readonly earned?: Readonly<Partial<Record<Currency, number>>>;
     readonly levels?: Readonly<Record<string, number>>;
+    readonly boulder?: true;
   };
 }
 

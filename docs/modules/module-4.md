@@ -13,9 +13,9 @@ Boulders from flint, hold and drag, placement limit, rolling and return.
 
 **Done when**
 
-- [ ] Two boulders with a gap raise the crest behind them by at least 20%, tested
-- [ ] Dragging a boulder never drags the moon
-- [ ] A boulder is never lost
+- [x] Two boulders with a gap raise the crest behind them by at least 20%, tested
+- [x] Dragging a boulder never drags the moon
+- [x] A boulder is never lost
 
 ## 4.2 Reef
 

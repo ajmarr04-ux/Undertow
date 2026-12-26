@@ -1,4 +1,5 @@
 import { liftBoulders, slideBoulders } from './boulders';
+import { liftPlaced, slidePlaced } from './placed';
 import { CLIFF_TOP, DEEP, NX, NZ, Z0 } from './constants';
 import type { Content } from './content';
 import { slideCrabs } from './crabs';
@@ -39,6 +40,7 @@ function slideRow(state: GameState, content: Content): void {
   const mixed = mixSeed(state.seed);
   state.offset++;
   liftBoulders(state, content.boulders);
+  liftPlaced(state, content.boulders);
   for (let z = FIRST; z < ROWS - 1; z++) {
     for (let x = 0; x < WIDTH; x++) {
       const i = z * WIDTH + x;
@@ -74,6 +76,7 @@ function slideRow(state: GameState, content: Content): void {
     layRock(world, content, mixed, i, x, ROWS - 1 + state.offset);
   }
   slideBoulders(state, content);
+  slidePlaced(state, content.boulders);
   slideCrabs(state);
 }
 

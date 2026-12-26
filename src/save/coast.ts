@@ -3,11 +3,12 @@ import type { Content } from '../sim/content';
 import type { GameState, World } from '../sim/state';
 import { crc32, packChars, unpackChars } from './bytes';
 import { applyCrabs, type SavedCrabs } from './crabs';
+import type { SavedPlaced } from './placed';
 
 // The coast as it is at one moment: every field of the state that progress does not hold, to the last
 // bit, so that a game carries on as if it had never stopped. All of it is laid out as one long run of
 // 32-bit words. Equal words that follow each other are written once, which shrinks it a lot.
-// Crabs are not in it. See crabs.ts.
+// Crabs are not in it, nor which of the boulders are placed ones. See crabs.ts and placed.ts.
 
 /** The coast as it is written in a save. */
 export interface CoastData {
@@ -141,6 +142,8 @@ export interface Coast {
   readonly words: Uint32Array;
   /** Left out when the save has none, or damaged ones. */
   readonly crabs?: SavedCrabs;
+  /** Where the player's boulders lie. Left out in the same way, and then they are in the hand. */
+  readonly placed?: SavedPlaced;
 }
 
 const whole = (value: number, least: number, most: number): boolean =>

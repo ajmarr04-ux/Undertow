@@ -31,6 +31,7 @@ const most: Progress = {
   keepsakes: Array.from({ length: 36 }, (_, k) => k),
   played: Number.MAX_SAFE_INTEGER,
   suggested: true,
+  boulders: 6,
 };
 
 const some: Progress = { ...newProgress(3), sand: 4321.5, gold: 12, upgrades: { 'res.level': 2 } };
@@ -90,7 +91,18 @@ describe('a save code', () => {
   });
 
   it('says that a code is from a newer game', () => {
-    expect(read(writeCode(some).replace('UT1', 'UT2'))).toEqual({ kind: 'newer' });
+    expect(read(writeCode(some).replace('UT1', 'UT3'))).toEqual({ kind: 'newer' });
+  });
+
+  it('has a new version only when there are boulders in it, and an old one still reads', () => {
+    expect(writeCode(some)).toMatch(/^UT1-/);
+    const boulders = writeCode({ ...some, boulders: 3 });
+    expect(boulders).toMatch(/^UT2-/);
+    expect(read(boulders)).toEqual({ kind: 'ok', progress: { ...some, boulders: 3 } });
+    // One of a game that has them, as a game without them would write it, and the other way round.
+    expect(read(boulders.replace('UT2', 'UT1'))).toEqual({ kind: 'wrong' });
+    expect(read(writeCode(some).replace('UT1', 'UT2'))).toEqual({ kind: 'wrong' });
+    expect(read(writeCode({ ...some, boulders: 7 }))).toEqual({ kind: 'wrong' });
   });
 
   it('is not handed out when it would not work', () => {

@@ -37,11 +37,25 @@ export interface ScreenContent {
       /** The way the finger goes is measured over this many CSS pixels. */
       readonly lead: number;
     };
+    /** Picking up a boulder. */
+    readonly boulder: {
+      /** A press that rests on one for so long picks it up. */
+      readonly holdSeconds: number;
+      /** It rests as long as it stays within so many CSS pixels. */
+      readonly still: number;
+      /** How far from the middle of a boulder a press may be, in CSS pixels, with a mouse and a finger. */
+      readonly reach: number;
+      readonly touchReach: number;
+      /** A boulder lands so many CSS pixels above a finger that has carried it, so as to be seen. */
+      readonly lift: number;
+    };
   };
   readonly hud: {
     readonly everyTicks: number;
     /** New rows and earnings are said to screen readers at most this often. */
     readonly announceSeconds: number;
+    /** A line about boulders stays for so long. */
+    readonly tellSeconds: number;
     readonly hints: HintNumbers;
   };
   readonly text: {
@@ -52,6 +66,16 @@ export interface ScreenContent {
     readonly multiplier: string;
     /** Never more than 12 words. */
     readonly hints: Readonly<Record<Lesson, string>>;
+    /** What is said about boulders. `{}` is how many. Never more than 12 words. */
+    readonly boulders: {
+      /** The name of the hand, for screen readers. */
+      readonly hand: string;
+      readonly more: string;
+      readonly full: string;
+      readonly noRoom: string;
+      readonly kept: string;
+      readonly returned: string;
+    };
     /** Names of the two arrows, for screen readers. */
     readonly views: { readonly left: string; readonly right: string };
     /** What the sea brought in while nobody was there. Never more than 12 words in a line. */

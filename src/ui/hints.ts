@@ -36,24 +36,27 @@ export interface HintWorld {
   readonly bought: boolean;
   readonly resonance: number;
   readonly crabs: number;
+  /** Boulders that lie on the coast. */
+  readonly boulders: number;
   /** Steps of the game played, over all visits. */
   readonly played: number;
 }
 
 /** `played` is in steps, over all visits. */
 export function worldOf(state: GameState, offers: readonly Offer[], played: number): HintWorld {
-  const { resonance, upgrades } = state;
+  const { resonance, upgrades, boulders, placed } = state;
   return {
     affordable: offers.some((offer) => offer.affordable),
     bought: resonance.level > 0 || Object.values(upgrades).some((level) => level > 0),
     resonance: resonance.level,
     crabs: upgrades['crab.count'] ?? 0,
+    boulders: boulders.count + placed.count,
     played,
   };
 }
 
 /** The order in which they are offered. */
-export const ORDER: readonly Lesson[] = ['drag', 'back', 'shop', 'rhythm', 'push', 'travel'];
+export const ORDER: readonly Lesson[] = ['drag', 'back', 'shop', 'rhythm', 'push', 'boulder', 'travel'];
 
 export class Hints {
   private readonly numbers: HintNumbers;
@@ -122,14 +125,16 @@ export class Hints {
         if (this.hits >= this.numbers.hits) this.learn('rhythm');
       } else if (event.type === 'miss' || event.type === 'fade') {
         this.hits = 0;
+      } else if (event.type === 'lifted') {
+        this.learn('boulder');
       }
     }
     if (!visible || this.now === null) return;
     const seen = (this.seen.get(this.now) ?? 0) + 1;
     this.seen.set(this.now, seen);
-    // There is nothing to do about this one but to read it.
-    if (this.now === 'push' && seen >= this.numbers.seconds * TICKS_PER_SECOND) {
-      this.learn('push');
+    // There is nothing to do about the one on crabs but to read it, and boulders can wait.
+    if ((this.now === 'push' || this.now === 'boulder') && seen >= this.numbers.seconds * TICKS_PER_SECOND) {
+      this.learn(this.now);
     }
   }
 
@@ -187,6 +192,8 @@ export class Hints {
         return world.resonance > 0;
       case 'push':
         return world.crabs > 0;
+      case 'boulder':
+        return world.boulders > 0;
       case 'travel':
         return (
           this.done.has('drag') &&

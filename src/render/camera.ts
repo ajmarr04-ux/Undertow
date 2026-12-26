@@ -1,4 +1,4 @@
-import { DT, MOON_Y, NX, SEA, Z0 } from '../sim/constants';
+import { DT, MOON_Y, NX, NZ, SEA, Z0 } from '../sim/constants';
 import type { MoonContent } from '../sim/content';
 import type { CameraContent, Framing } from './content';
 
@@ -49,6 +49,8 @@ export class Camera {
   readonly matrix = new Float32Array(16);
   /** The column in the middle of the view. */
   middle = NX / 2;
+  /** The view has gone along the coast without the moon, and is not back yet. */
+  private wandering = false;
   /** Where the moon is, as far as the camera has been told. */
   private moonX = NX / 2;
   /** How far the moon can be from the middle at the left and right end of the coast. */
@@ -72,6 +74,9 @@ export class Camera {
   private right: Vector = [1, 0, 0];
   private up: Vector = [0, 1, 0];
   private back: Vector = [0, 0, 1];
+  /** What `look` found: the eye, and the way it looks. */
+  private readonly eye = new Float64Array(3);
+  private readonly ray = new Float64Array(3);
   /** A change of view, or null when there is none. `done` goes from 0 to 1. */
   private change: { readonly from: Framing; done: number } | null = null;
   private readonly content: CameraContent;
@@ -224,19 +229,38 @@ export class Camera {
     this.right = right;
     this.up = up;
     this.back = back;
-    this.middle = this.wanted();
+    if (!this.wandering) this.middle = this.wanted();
     this.place();
   }
 
   /**
    * Slides along the coast when the moon leaves the middle of the view. Near an end of the coast it
-   * comes to rest softly, before the moon does.
+   * comes to rest softly, before the moon does. With `away` it stays where `wander` has taken it, and
+   * otherwise it comes back from there.
    */
-  follow(moonX: number): void {
+  follow(moonX: number, away = false): void {
     this.moonX = moonX;
+    if (this.wandering && away) return;
     const middle = this.wanted();
-    if (middle === this.middle) return;
-    this.middle = middle;
+    if (middle === this.middle) {
+      this.wandering = false;
+      return;
+    }
+    const left = middle - this.middle;
+    if (this.wandering && Math.abs(left) > 0.05) this.middle += left * this.content.back;
+    else {
+      this.wandering = false;
+      this.middle = middle;
+    }
+    this.place();
+  }
+
+  /** Slides so many columns along the coast without the moon, until an end of the coast is in view. */
+  wander(columns: number): void {
+    if (columns === 0) return;
+    const { alone } = this.content.ends;
+    this.wandering = true;
+    this.middle = Math.max(alone, Math.min(NX - alone, this.middle + columns));
     this.place();
   }
 
@@ -346,16 +370,47 @@ export class Camera {
 
   /** The column and row that a place in the window shows, at the height of the moon. */
   private pick(px: number, py: number, out: Float64Array): void {
-    const { right, up, back, distance } = this;
+    this.look(px, py);
+    const { eye, ray } = this;
+    const far = (MOON_Y - eye[1]!) / ray[1]!;
+    out[0] = eye[0]! + ray[0]! * far;
+    out[1] = -(eye[2]! + ray[2]! * far);
+  }
+
+  /**
+   * The ground that a place in the window shows through the water: its column and row, not rounded.
+   * Returns whether there is any. `heightAt` is the top of the ground in a column.
+   */
+  ground(px: number, py: number, heightAt: (i: number) => number, out: Float64Array): boolean {
+    this.look(px, py);
+    const { eye, ray } = this;
+    // From the height of the moon, which is over everything, down in steps that miss no column.
+    if (ray[1]! >= 0) return false;
+    const step = 0.2 / Math.hypot(ray[0]!, ray[1]!, ray[2]!);
+    for (let far = (MOON_Y - eye[1]!) / ray[1]!; ; far += step) {
+      const y = eye[1]! + ray[1]! * far;
+      if (y < 0) return false;
+      const x = eye[0]! + ray[0]! * far;
+      const row = -(eye[2]! + ray[2]! * far);
+      if (x < 0 || x >= NX || row < 0 || row >= NZ) continue;
+      if (y > heightAt(Math.floor(row) * NX + Math.floor(x))) continue;
+      out[0] = x;
+      out[1] = row;
+      return true;
+    }
+  }
+
+  /** Works out the ray from the eye through a place in the window. */
+  private look(px: number, py: number): void {
+    const { right, up, back, distance, eye, ray } = this;
     const { aside, lookAt } = this.framing;
     const x = ((px / this.width) * 2 - 1) * this.tanX - aside / distance;
     const y = (1 - (py / this.height) * 2) * this.tanY;
-    const rayX = right[0] * x + up[0] * y - back[0];
-    const rayY = right[1] * x + up[1] * y - back[1];
-    const rayZ = right[2] * x + up[2] * y - back[2];
-    const far = (MOON_Y - lookAt.y - back[1] * distance) / rayY;
-    out[0] = this.middle + back[0] * distance + right[0] * aside + rayX * far;
-    out[1] = lookAt.row - back[2] * distance - right[2] * aside - rayZ * far;
+    const middle = [this.middle, lookAt.y, -lookAt.row] as const;
+    for (let k = 0; k < 3; k++) {
+      ray[k] = right[k]! * x + up[k]! * y - back[k]!;
+      eye[k] = middle[k]! + back[k]! * distance + right[k]! * aside;
+    }
   }
 
   /** Where in the window, in CSS pixels, a place in the bay is seen. */

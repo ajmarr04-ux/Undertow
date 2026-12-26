@@ -21,7 +21,10 @@ import { createState, type GameState } from './sim/state';
 import type { StartOptions } from './start';
 import { Announcer, type Earned } from './ui/announcer';
 import { AwayScreen } from './ui/away-screen';
+import { Carry } from './ui/carry';
 import { Controls } from './ui/controls';
+import { fill } from './ui/format';
+import { Hand } from './ui/hand';
 import { worldOf } from './ui/hints';
 import { Hud } from './ui/hud';
 import { SavePanel } from './ui/save-panel';
@@ -48,6 +51,8 @@ export class Game {
   private effects: Effects;
   private spray: Spray;
   private readonly controls: Controls;
+  private readonly carry: Carry;
+  private readonly hand: Hand;
   private readonly hud: Hud;
   private readonly arrows: ViewArrows;
   private readonly clock = new Clock(screen.loop);
@@ -107,7 +112,20 @@ export class Game {
     canvas.setAttribute('aria-label', screen.text.bay);
     app.append(canvas);
     this.hud = new Hud(app, screen);
-    this.controls = new Controls(canvas, this.camera, screen.controls);
+    const { boulders: words } = screen.text;
+    this.carry = new Carry(this.state, this.camera, () => canvas, screen.controls.boulder, {
+      ask: (command) => this.commands.push(command),
+      numbers: () => this.sim.numbers,
+      full: (most) =>
+        this.tell(fill(most < content.boulders.hand.most ? words.more : words.full, most)),
+      noRoom: () => this.tell(words.noRoom),
+      kept: () => this.tell(words.kept),
+    });
+    this.controls = new Controls(canvas, this.camera, screen.controls, this.carry);
+    this.hand = new Hand(app, words, {
+      press: (event) => this.controls.takeFromHand(event),
+      put: () => this.carry.putUnderMoon(),
+    });
     this.arrows = new ViewArrows(app, screen.text.views, (side) => this.turn(side));
     this.arrows.show((side) => this.camera.canTurn(side));
     // Before the save button, so that Tab goes from the system buttons on into the shop.
@@ -134,7 +152,7 @@ export class Game {
     );
     // After the save panel, which covers it while it is open.
     this.away = new AwayScreen(app, screen.text.away, () => canvas.focus());
-    this.renderer = Renderer.create(canvas, view, SEA, content.crabs.most);
+    this.renderer = Renderer.create(canvas, view, SEA, content.crabs.most, content.boulders.hand.most);
     if (!this.renderer) {
       this.hud.say(screen.text.noWebGL);
       return;
@@ -230,9 +248,14 @@ export class Game {
     );
   }
 
+  /** Says one thing about boulders for a while. */
+  private tell(line: string): void {
+    this.hud.hold(line, screen.hud.tellSeconds * TICKS_PER_SECOND);
+  }
+
   /** Asks for one level of an upgrade, once however often it is pressed before the next step. */
   buy(id: string): void {
-    if (this.commands.some((command) => command.id === id)) return;
+    if (this.commands.some((command) => command.type === 'buy' && command.id === id)) return;
     this.commands.push({ type: 'buy', id });
   }
 
@@ -251,10 +274,16 @@ export class Game {
     const earned = this.earned();
     this.hud.count(this.state, earned, worldOf(this.state, offers, this.played));
     this.shop.update(offers);
+    this.showHand();
     this.announcer.note(offers, earned);
   }
 
-  /** For whatever sells something: a purchase is saved at once. */
+  /** The hand holds one less while one of its boulders is carried. */
+  private showHand(): void {
+    this.hand.show(Math.max(0, this.state.placed.hand - (this.carry.active ? 1 : 0)));
+  }
+
+  /** What the player has bought or moved is saved at once. */
   purchased(): void {
     this.save();
   }
@@ -324,8 +353,12 @@ export class Game {
     const paidGold = buying ? spentOn(state, content.upgrades, 'gold') - spentGold : 0;
     commands.length = 0;
     this.meter.add(state.sand - sand + paidSand, state.gold - gold + paidGold, state.moon.idle);
+    for (const { type } of events) {
+      if (type === 'refused') this.tell(screen.text.boulders.noRoom);
+      if (type === 'returned') this.tell(screen.text.boulders.returned);
+    }
     camera.step();
-    camera.follow(state.moon.x);
+    camera.follow(state.moon.x, this.carry.active);
     const from = camera.from;
     const to = from + view.camera.columns;
     this.effects.step(state, events, from, to);
@@ -333,9 +366,10 @@ export class Game {
     const { moon } = state;
     const covered = this.shop.isOpen || (this.away?.isOpen ?? false);
     this.hud.step(input, moon.targetX - targetX, moon.targetZ - targetZ, events, covered);
+    const moved = events.some(({ type }) => type === 'placed' || type === 'lifted');
     const bought = buying && events.some(({ type }) => type === 'bought');
-    if (bought || state.tick % screen.hud.everyTicks === 0) this.refresh();
-    if (bought) this.purchased();
+    if (bought || moved || state.tick % screen.hud.everyTicks === 0) this.refresh();
+    if (bought || moved) this.purchased();
     this.announcer.step();
     this.pulse.step();
     this.played++;
@@ -355,7 +389,7 @@ export class Game {
     const { effects, state } = this;
     const still = this.calm.matches;
     this.shake(still ? 0 : effects.shake);
-    this.renderer?.draw(state, this.camera, effects, this.spray, this.pulse, still);
+    this.renderer?.draw(state, this.camera, effects, this.spray, this.pulse, still, this.carry.held());
     this.hud.draw(state, still ? 0 : effects.flash * view.effects.flash.grow);
   }
 

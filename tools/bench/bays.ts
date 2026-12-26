@@ -3,12 +3,15 @@ import { NX, ROWS_PER_METRE, TILES } from '../../src/sim/constants';
 import type { Content } from '../../src/sim/content';
 import { layerAtDepth } from '../../src/sim/land';
 import { Sim } from '../../src/sim/sim';
+import { putDown } from '../../src/sim/placed';
 import { createAwake, wakeTiles } from '../../src/sim/sleep';
 import { createState } from '../../src/sim/state';
 
 /** Levels of a player with several upgrades, and with all the crabs there can be. */
 const LEVELS = { 'moon.mass': 10 };
 const ALL_CRABS = { 'crab.count': content.crabs.most };
+/** Where all the boulders there can be lie: in one line, because that makes the most gaps, which is 5. */
+const BOULDERS = { row: 32, columns: [-20, -12, -4, 4, 12, 20] } as const;
 /** A streak of up to 16 steps, which is a multiplier of up to ×5. */
 const RESONANCE = 4;
 
@@ -35,9 +38,10 @@ export class Bay {
   /**
    * `metres` is how far the coast has been carved. The rock there wears as fast as the first chalk
    * does, as it will for a player with the upgrades of that time, so that it falls and slumps. A busy
-   * bay is full of crabs, but for `crabs` as false.
+   * bay is full of crabs, but for `crabs` as false, and has every boulder placed in front of the moon, but
+   * for `boulders` as false.
    */
-  constructor(coast: number, busy: boolean, sleeping: boolean, metres = 0, crabs = busy) {
+  constructor(coast: number, busy: boolean, sleeping: boolean, metres = 0, crabs = busy, boulders = busy) {
     const rows = metres * ROWS_PER_METRE;
     const { undercut } = cliff;
     const { hardness } = layers.list[layerAtDepth(layers, rows)]!;
@@ -49,6 +53,13 @@ export class Bay {
     this.sim = new Sim(numbers, createState(numbers, coast, rows));
     this.sim.state.resonance.level = busy ? RESONANCE : 0;
     if (busy) Object.assign(this.sim.state.upgrades, LEVELS);
+    if (boulders) {
+      const { state } = this.sim;
+      for (const aside of BOULDERS.columns) {
+        state.placed.hand++;
+        putDown(state, numbers.boulders, NX / 2 + aside, BOULDERS.row);
+      }
+    }
     if (crabs) Object.assign(this.sim.state.upgrades, ALL_CRABS);
     this.busy = busy;
   }

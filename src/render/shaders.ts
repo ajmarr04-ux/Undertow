@@ -3,6 +3,8 @@
 
 /** Added to the number of the layer where a boulder lies. */
 export const BOULDER = 16;
+/** Added where one of the player's own lies. */
+export const PLACED = 32;
 /** Most layers in one sea. */
 export const LAYERS = 4;
 
@@ -14,7 +16,7 @@ uniform float time,glow,flash,offset;
 // Columns and rows in the textures.
 uniform int wide,rows,pass;
 // A: rock, sand, water surface, foam. B: cap bottom, cap top, gold, mud in the water.
-// C: floor, ore, health, layer, and ${BOULDER} more where a boulder lies.
+// C: floor, ore, health, layer, and ${BOULDER} more where a boulder lies, or ${PLACED} more for one of the player's.
 uniform sampler2D A,B,C;
 float h3(vec3 p){p=fract(p*vec3(.1031,.1130,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 `;
@@ -37,9 +39,9 @@ a=texelFetch(A,c,0);bb=texelFetch(B,c,0);cc=texelFetch(C,c,0);
 }`;
 
 export const COLUMN_FRAGMENT = `${HEAD}
-uniform vec3 rockColour[${LAYERS}],bandColour[${LAYERS}],boulderColour,mud,sky;
-// How strongly the cliff and the sand are pointed out, from 0 to 1.
-uniform float pointRock,pointSand;
+uniform vec3 rockColour[${LAYERS}],bandColour[${LAYERS}],boulderColour,placedColour,mud,sky;
+// How strongly the cliff, the sand and the boulders are pointed out, from 0 to 1.
+uniform float pointRock,pointSand,pointBoulder;
 in vec3 pos;flat in vec3 nor;flat in ivec2 cel;flat in vec4 a,bb,cc;flat in vec4 near4;flat in float hi;out vec4 o;
 void main(){
   vec2 f=vec2(pos.x-float(cel.x),pos.z+float(cel.y)+1.);float zw=float(cel.y)+offset,y=floor(pos.y-nor.y*.02-.001);
@@ -65,7 +67,7 @@ void main(){
     // Sand under the water shows through it.
     if(a.y>.05)lit=mix(lit,vec3(1.,.84,.36),pointSand*.75);
     // A boulder shows through the water over it.
-    if(cc.w>${BOULDER - 1}.5)cover*=.78;
+    if(cc.w>${BOULDER - 1}.5){cover*=.78;lit=mix(lit,vec3(.62,1.,.90),pointBoulder*.75);}
     o=vec4(lit,cover);return;
   }
   vec3 col;float solidTop=pass==1?bb.y:a.x;
@@ -73,11 +75,11 @@ void main(){
   if(loose){col=vec3(.91,.76,.53)*(.92+.14*r);if(h3(vec3(float(cel.x)*3.1,y*1.7,zw*2.3))<bb.z*1.6)col=vec3(1.,.77,.22);}
   else if(pass==0&&y<cc.x){col=mix(vec3(.17,.17,.32),vec3(.22,.21,.38),r);if(mod(y+floor(2.*sin(float(cel.x)*.13)),4.)<1.)col*=.82;}
   else{
-    bool boulder=cc.w>${BOULDER - 1}.5;int layer=int(cc.w+.5)-(boulder?${BOULDER}:0);
+    bool boulder=cc.w>${BOULDER - 1}.5,own=cc.w>${PLACED - 1}.5;int layer=int(cc.w+.5)-(own?${PLACED}:boulder?${BOULDER}:0);
     float v=y+3.*sin(float(cel.x)/11.)+2.*sin(zw/9.);
     col=rockColour[layer]*(.93+.12*r);if(mod(v,7.)<1.7)col=bandColour[layer]*(.92+.16*r);
     vec3 q=floor(vec3(float(cel.x),y,zw)*.5);if(h3(q+vec3(9.,3.,5.))<cc.y)col=vec3(1.,.74,.24)*(.9+.2*r);
-    if(boulder&&y>=cc.x)col=boulderColour*(.85+.4*r);
+    if(boulder&&y>=cc.x)col=(own?placedColour:boulderColour)*(.85+.4*r);
     if(solidTop>24.&&solidTop-y<2.4&&a.y<.05)col=mix(vec3(.30,.45,.40),vec3(.38,.55,.44),r);
     if(pass==0&&y<23.&&y>11.&&a.x>21.)col*=mix(.55,1.,clamp(cc.z,0.,1.))*(y<19.?.86:1.);
   }
@@ -88,6 +90,7 @@ void main(){
   vec3 done=col*(light+sideLift)*ao*1.06;
   // Sand is what lies loose. The cliff is the rock that stands clear of the bed.
   if(loose)done=mix(done,vec3(1.,.84,.36),pointSand*.75);
+  else if(cc.w>${BOULDER - 1}.5&&y>=cc.x)done=mix(done,vec3(.62,1.,.90),pointBoulder*.75);
   else if(y>=cc.x&&solidTop>24.)done=mix(done,vec3(.62,1.,.90),pointRock*.65);
   o=vec4(done,1);
 }`;

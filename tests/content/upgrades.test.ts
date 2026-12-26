@@ -70,6 +70,7 @@ describe('the upgrades file', () => {
     ['no rule to open by', (f) => delete shop(f, 'moon.mass').opens, 'row moon.mass, field shop.opens'],
     ['a rule on an unknown currency', (f) => (shop(f, 'moon.mass').opens = { earned: { shells: 1 } }), 'row moon.mass, field shop.opens.earned.shells'],
     ['a rule on a level too high', (f) => (shop(f, 'res.ear').opens = { levels: { 'res.level': 9 } }), 'row res.ear, field shop.opens.levels.res.level'],
+    ['a rule on boulders that is not one', (f) => (shop(f, 'boulder.hold').opens = { boulder: 1 }), 'row boulder.hold, field shop.opens.boulder'],
     ['two effects in a row with one value', (f) => (row(f, 'moon.mass').effects = [{ stat: 'moon.pull', add: 1 }, { stat: 'moon.pull', add: 1 }]), 'row moon.mass, field effects'],
   ])('is refused with %s, and says where', (_, change, where) => {
     expect(checkUpgrades(changed(change))).toEqual([expect.stringContaining(`${where}:`)]);

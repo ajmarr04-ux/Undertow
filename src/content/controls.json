@@ -1,5 +1,6 @@
 {
   "dragGain": 1.15,
   "keySpeed": 55,
-  "edge": { "width": 0.12, "full": 0.25, "slide": 0.7, "fastest": 110, "lead": 24 }
+  "edge": { "width": 0.12, "full": 0.25, "slide": 0.7, "fastest": 110, "lead": 24 },
+  "boulder": { "holdSeconds": 0.4, "still": 8, "reach": 18, "touchReach": 30, "lift": 48 }
 }

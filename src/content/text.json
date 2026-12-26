@@ -10,7 +10,16 @@
     "shop": "You can buy something now. Open the shop below.",
     "rhythm": "Swing as the waves come. Their glow shows the rhythm.",
     "push": "Crabs push sand to the deep. The moon nudges them aside.",
+    "boulder": "Hold still on a boulder, then carry it over the bed.",
     "travel": "The coast goes on. Move the moon along it."
+  },
+  "boulders": {
+    "hand": "Boulders in your hand: {}. Drag one onto the bed.",
+    "more": "You can keep {} so far. Boulder hand gives you more.",
+    "full": "You can keep {}. Move one of yours instead.",
+    "noRoom": "No room there. Drag the boulder from your hand instead.",
+    "kept": "The boulder is in your hand. Drag it from there.",
+    "returned": "The deep gave a boulder back. Drag it from your hand."
   },
   "views": { "left": "Turn the view left", "right": "Turn the view right" },
   "away": {

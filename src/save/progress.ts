@@ -1,10 +1,12 @@
 import { averageFace } from '../sim/coast';
 import { Z0 } from '../sim/constants';
 import type { Content } from '../sim/content';
+import { ownedBoulders } from '../sim/placed';
 import { boughtLevels, RESONANCE, setLevels } from '../sim/upgrades';
 import { buildWorld, type GameState } from '../sim/state';
 import { applyCoast, type Coast } from './coast';
 import type { SaveContent } from './content';
+import { applyPlaced } from './placed';
 
 /** What a player has earned and bought. None of it is ever lost to a damaged coast. */
 export interface Progress {
@@ -22,6 +24,11 @@ export interface Progress {
   readonly phases: number;
   /** Level of each upgrade that has been bought, by its ID. */
   readonly upgrades: Readonly<Record<string, number>>;
+  /**
+   * How many boulders are the player's, on the bed and in the hand together. Left out until a fall has
+   * left the first one. Where they lie is kept with the coast. See placed.ts.
+   */
+  readonly boulders?: number;
   /** Numbers of the keepsakes found. */
   readonly keepsakes: readonly number[];
   /** Steps of the game played, over all visits and coasts. */
@@ -63,11 +70,12 @@ export function readProgress(
 ): Progress | null {
   if (!isObject(value)) return null;
   const { seed, sea, distance, layer, sand, gold, pearls, phases, upgrades, keepsakes } = value;
-  const { played, suggested } = value;
+  const { played, suggested, boulders } = value;
   if (!isCount(seed, 0xffffffff) || !isCount(sea, seas.length - 1)) return null;
   if (!isCount(distance, FARTHEST) || !isCount(layer, seas[sea]!.layers.list.length - 1)) return null;
   if (!isAmount(sand) || !isAmount(gold) || !isAmount(pearls) || !isAmount(phases)) return null;
   if (!isCount(played) || typeof suggested !== 'boolean') return null;
+  if (boulders !== undefined && !isCount(boulders, seas[sea]!.boulders.hand.most)) return null;
   if (!isObject(upgrades) || Object.keys(upgrades).length > limits.mostUpgrades) return null;
   for (const [id, level] of Object.entries(upgrades)) {
     if (!ID.test(id) || id.length > limits.longestUpgradeId || !isCount(level, 1000)) return null;
@@ -78,6 +86,7 @@ export function readProgress(
     seed, sea, distance, layer, sand, gold, pearls, phases, played, suggested,
     upgrades: { ...(upgrades as Record<string, number>) },
     keepsakes: [...(keepsakes as number[])],
+    ...(boulders !== undefined && { boulders }),
   };
 }
 
@@ -89,8 +98,11 @@ export function takeProgress(state: GameState, kept: Progress): Progress {
   const { level } = state.resonance;
   const upgrades = { ...kept.upgrades, ...boughtLevels(state) };
   if (level > 0) upgrades[RESONANCE] = level;
+  // One that has been seen once always has been.
+  const boulders = state.placed.seen || kept.boulders !== undefined ? ownedBoulders(state) : undefined;
   return {
     ...kept,
+    ...(boulders !== undefined && { boulders }),
     seed: state.seed,
     distance: Math.max(0, Math.floor(state.offset + averageFace(state.world) - Z0)),
     layer: state.layer,
@@ -104,7 +116,7 @@ export function takeProgress(state: GameState, kept: Progress): Progress {
 
 /**
  * Puts a saved game into `state`. Without a coast, one is built again from seed, sea and distance.
- * The moon and the rhythm then start afresh.
+ * The moon and the rhythm then start afresh, and all the player's boulders are in the hand.
  */
 export function restoreGame(
   state: GameState,
@@ -113,13 +125,15 @@ export function restoreGame(
   coast: Coast | null,
   maxResonance: number,
 ): void {
+  const content = seas[progress.sea]!;
   if (coast) {
     state.seed = progress.seed;
     applyCoast(state, coast);
   } else {
-    buildWorld(state, seas[progress.sea]!, progress.seed, progress.distance);
+    buildWorld(state, content, progress.seed, progress.distance);
     state.layer = Math.max(state.layer, progress.layer);
   }
+  applyPlaced(state, coast?.placed ?? [], progress.boulders, content.boulders);
   state.sand = progress.sand;
   state.gold = progress.gold;
   state.pearls = progress.pearls;

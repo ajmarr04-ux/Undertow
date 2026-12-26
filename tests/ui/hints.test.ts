@@ -5,6 +5,7 @@ import { makeCode, readCode } from '../../src/save/code';
 import { readSave, writeSave } from '../../src/save/format';
 import { knownFrom, type Lesson } from '../../src/save/learned';
 import { newProgress, takeProgress, type Progress } from '../../src/save/progress';
+import { leaveBoulder } from '../../src/sim/boulders';
 import { NX, TICKS_PER_SECOND } from '../../src/sim/constants';
 import { offersOf } from '../../src/sim/shop';
 import { Sim, type SimEvent } from '../../src/sim/sim';
@@ -108,6 +109,7 @@ function needing(lesson: Lesson): Rig {
   if (lesson === 'shop') state.sand = 100;
   if (lesson === 'rhythm') state.resonance.level = 1;
   if (lesson === 'push') state.upgrades['crab.count'] = 1;
+  if (lesson === 'boulder') leaveBoulder(state, content, 120, 34);
   if (lesson === 'travel') rig.played = NUMBERS.travelAfterSeconds * TICKS_PER_SECOND;
   return rig;
 }
@@ -122,13 +124,17 @@ const DO: Record<Lesson, (rig: Rig) => void> = {
   shop: (rig) => rig.hints.learn('shop'), // as `Hud.openedShop` does
   rhythm: (rig) => rig.swing(30),
   push: (rig) => rig.wait(NUMBERS.seconds + 1),
+  boulder: (rig) => {
+    const [lifted] = rig.sim.step(STILL, [{ type: 'lift', x: 120, z: 34 }]);
+    rig.hints.step(STILL, 0, 0, [lifted!], true);
+  },
   travel: (rig) => rig.dragTo(NX / 2 + NUMBERS.travelColumns + 5, rig.state.moon.targetZ, 120),
 };
 
 describe('the words of the hints', () => {
   it('are one line of at most 12 words, one for every lesson', () => {
     expect(Object.keys(screen.text.hints).sort()).toEqual([...ORDER].sort());
-    expect(ORDER.length).toBe(6);
+    expect(ORDER.length).toBe(7);
     for (const line of Object.values(screen.text.hints)) {
       expect(line.trim().length).toBeGreaterThan(0);
       expect(line).not.toContain('\n');

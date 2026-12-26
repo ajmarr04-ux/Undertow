@@ -27,8 +27,9 @@ export function isOpen(state: GameState, content: UpgradesContent, { id, shop }:
   if (!shop) return false;
   // What has been bought once is always there.
   if (levelOf(state, id) > 0) return true;
-  const { earned = {}, levels = {} } = shop.opens;
+  const { earned = {}, levels = {}, boulder = false } = shop.opens;
   return (
+    (!boulder || state.placed.seen) &&
     Object.entries(levels).every(([other, least]) => levelOf(state, other) >= least) &&
     (Object.entries(earned) as [Currency, number][]).every(
       ([currency, least]) => earnedOf(state, content, currency) >= least - ROUNDING,
