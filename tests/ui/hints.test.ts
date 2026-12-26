@@ -107,7 +107,7 @@ function needing(lesson: Lesson): Rig {
   if (lesson === 'back') rig.hints.step(STILL, 0, 0, [{ type: 'slab', columns: 20, x: 0, z: 0 }], true);
   if (lesson === 'shop') state.sand = 100;
   if (lesson === 'rhythm') state.resonance.level = 1;
-  if (lesson === 'crabs') state.upgrades['crab.count'] = 1;
+  if (lesson === 'push') state.upgrades['crab.count'] = 1;
   if (lesson === 'travel') rig.played = NUMBERS.travelAfterSeconds * TICKS_PER_SECOND;
   return rig;
 }
@@ -121,7 +121,7 @@ const DO: Record<Lesson, (rig: Rig) => void> = {
   },
   shop: (rig) => rig.hints.learn('shop'), // as `Hud.openedShop` does
   rhythm: (rig) => rig.swing(30),
-  crabs: (rig) => rig.wait(NUMBERS.seconds + 1),
+  push: (rig) => rig.wait(NUMBERS.seconds + 1),
   travel: (rig) => rig.dragTo(NX / 2 + NUMBERS.travelColumns + 5, rig.state.moon.targetZ, 120),
 };
 
@@ -288,6 +288,27 @@ describe('a game saved before there was a list', () => {
     expect(read(JSON.stringify(made))).toEqual(['travel']);
     made.learned = ['crabs'];
     expect(read(JSON.stringify(made))).toEqual(['drag', 'back', 'shop']);
+  });
+});
+
+describe('a player who knew the line that crabs like calm water', () => {
+  it('sees the new line about crabs once', () => {
+    const save = readSave(
+      readFileSync(new URL('../save/version-4.json', import.meta.url), 'utf8').trim(), context,
+    );
+    if (save.kind !== 'ok') throw new Error(save.kind);
+    expect(save.save.learned).toContain('crabs');
+    const rig = new Rig([...save.save.learned, 'travel']);
+    // Also with an upgrade that taught the old line by itself.
+    Object.assign(rig.state.upgrades, { 'crab.count': 12, 'crab.grip': 2 });
+    expect(rig.wanted()).toBe('push');
+    expect(screen.text.hints.push).toMatch(/push/);
+    rig.wait(NUMBERS.seconds + 1);
+    expect(rig.wanted()).toBeNull();
+    const again = rig.reloaded();
+    again.state.upgrades['crab.count'] = 12;
+    again.wait(1);
+    expect(again.shown.size).toBe(0);
   });
 });
 

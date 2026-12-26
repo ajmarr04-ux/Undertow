@@ -182,7 +182,7 @@ The final game must keep this shape: the best tempo earns at least 3 times the t
 | Cliff | Undercut and dropped | A cove focuses waves, a headland splits them. Slabs make splash waves | Sand, gold, boulders |
 | Sand | Carried and piled | Shallows steepen and slow waves | Income, crabs, reef |
 | Resonance | Raised by crests in time | Stronger pull and bite | Pearls, glass, kelp |
-| Crabs | Swept off the beach by strong waves, then they swim back | Burrows loosen sand, so it moves 30% more easily | Sand from places waves cannot reach |
+| Crabs | Almost nothing. A moon close by nudges them aside | They push sand along the bed, which changes its shape and so the waves. Burrows loosen sand, so it moves 30% more easily | Sand that lies on the floor |
 | Boulders | Rolled slowly by the strongest surges | Waves bend around them and meet behind | Focused hits on basalt |
 | Reef | Fed by sand settling in calm water, chipped by hard surges | Raises the bed, so waves break earlier and steeper | Pearls |
 | Kelp | Sways, and torn loose above speed 30, then regrows | Calms side slosh and clears clouded water | Holds glow and releases it on a ×3 crest |
@@ -192,7 +192,13 @@ The final game must keep this shape: the best tempo earns at least 3 times the t
 
 ### 6.1 Crabs
 
-Crabs gather dry sand above the water line and walk it along the coast to a chute at the nearest edge of the wet beach, where the undertow takes it. A wave faster than 16 sweeps them into the bay. They swim back in 6 s and drop their load where they fell. Calm and storm therefore pull in opposite directions, and the player chooses a stretch for each.
+Crabs roam the sea floor and push loose sand into the deep. The sand stays real sand on the bed all the way, so where they work the floor changes, and the waves with it.
+
+- **Choosing:** each crab looks for sand by itself. It prefers large piles and near ones, leaves alone what another crab is after, and finds a way around rock.
+- **Water:** waves and currents do not move them, not even strong ones.
+- **The moon:** when it comes close, within about one more radius of the ball the player sees, it nudges them slowly aside. The reach of its pull does not matter here, and Wider moon does not change it. They keep to the floor, are never thrown, and go back to work when it has passed. A player can herd them, but does not have to avoid them.
+- **Backup:** when little sand is left near a crab, it climbs the cliff, digs some loose at a burrow behind the edge and brings it down to the floor. It goes back to pushing once there is enough again.
+- **Upgrades:** each one helps both pushing and digging, so none is wasted on a crab that does the other.
 
 ### 6.2 Boulders
 
@@ -269,10 +275,10 @@ All values live in `src/content/*.json`. Costs follow base × growth^level. Thes
 | `cliff.weight` | Long overhangs | Slabs hang 0.5 further before falling | 5 | 3k sand × 3 | Bigger splash waves |
 | `cliff.splash` | Falling thunder | Slab splash wave +25% | 5 | 25 gold × 2.4 | Splash can hold a streak |
 | `sand.sieve` | Fine sieve | Gold +15% | 8 | 800 sand × 2.1 | |
-| `crab.count` | Crabs | +1 crab | 24 | 15 gold × 1.28 | Dry sand |
-| `crab.carry` | Bigger claws | Load +40% | 8 | 30 gold × 1.9 | |
-| `crab.grip` | Barnacle feet | Swept off at speed +4 | 5 | 40 gold × 2.2 | Work in rougher water |
-| `crab.surf` | Surfing crabs | A swept crab delivers its load | 1 | 40 pearls | Storms help crabs |
+| `crab.count` | Crabs | +1 crab | 24 | 15 gold × 1.28 | Sand on the sea floor |
+| `crab.carry` | Bigger claws | Pushes and digs 40% more at a time | 8 | 30 gold × 1.9 | |
+| `crab.grip` | Quick feet | Walks, pushes and digs 20% faster | 5 | 40 gold × 2.2 | |
+| `crab.surf` | Surfing crabs | To be decided: crabs are no longer swept off | 1 | 40 pearls | |
 | `boulder.hold` | Boulder hand | +1 placed boulder | 5 | 50 gold × 2.3 | Wave focusing |
 | `boulder.smooth` | Smooth stone | Focused waves +10% | 5 | 15 pearls × 1.8 | Basalt |
 | `reef.seed` | Reef seed | +1 reef | 5 | 80 gold × 2.5 | Pearls |

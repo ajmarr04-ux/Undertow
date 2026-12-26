@@ -402,23 +402,70 @@ export interface CloudContent {
   readonly least: number;
 }
 
-/** Crabs carry sand from the top of the cliff to the water. See crabs.ts. Upgrades change the first few. */
+/** Crabs push sand over the sea floor into the deep. See crabs.ts. Upgrades change the first few. */
 export interface CrabsContent {
   /** There is room for so many. */
   readonly most: number;
   readonly count: number;
-  /** Sand that one can carry. */
+  /** Sand that one moves ahead of it at full speed, and that it brings down from the cliff at a time. */
   readonly load: number;
-  /** Water faster than this sweeps them off. */
-  readonly sweptOver: number;
-  /** Whether the load of one that is swept off rides on to the deep. */
-  readonly surf: boolean;
+  /** How many times as fast they walk, push, climb, dig and pour. */
+  readonly pace: number;
+  /** Where along the coast they arrive: the first at that share of it, each next one so much farther. */
+  readonly home: { readonly first: number; readonly next: number };
+  readonly pile: {
+    /**
+     * They look for sand up to so many columns and rows of walking away, and up to `far` when there is
+     * nothing to dig either.
+     */
+    readonly reach: number;
+    readonly far: number;
+    /** A pile is worth its sand divided by the way to it and this. */
+    readonly near: number;
+    /** It reaches so many columns and rows to each side. */
+    readonly half: number;
+    /** A pile of less than `least` is left alone. One that digs comes back for `enough`. */
+    readonly least: number;
+    readonly enough: number;
+    /** They walk so many rows around it before they push. */
+    readonly behind: number;
+    /** So far around another crab the sand is left to that one. */
+    readonly apart: { readonly columns: number; readonly rows: number };
+  };
   /**
-   * Where along the coast they live: the first at that share of it, and each next one so much
-   * farther, around and around. They look for sand and for a burrow up to `reach` columns from there.
+   * The sand they shove lies up to `half` to each side of them, up to `ahead` in front and `behind`.
+   * The sides go inward by `cup` for each column forward. Rock higher than the sand by more than
+   * `climb` stops it. Less than `least` is not worth going on with.
    */
-  readonly home: { readonly first: number; readonly next: number; readonly reach: number };
-  /** They dig in a patch that reaches so many columns and rows to each side. */
+  readonly claws: {
+    readonly half: number;
+    readonly ahead: number;
+    readonly behind: number;
+    readonly cup: number;
+    readonly climb: number;
+    readonly least: number;
+  };
+  /**
+   * How fast they walk, push and climb, how high a step they take without climbing, and the share of
+   * the way to where they want to face that they turn in a step.
+   */
+  readonly walk: {
+    readonly speed: number;
+    readonly push: number;
+    readonly climb: number;
+    readonly stepUp: number;
+    readonly turn: number;
+  };
+  /**
+   * How fast the moon moves one that is right under it, and how far from its middle it no longer does.
+   * That is about twice the ball the player sees, and has nothing to do with how far the moon pulls.
+   */
+  readonly nudge: { readonly speed: number; readonly reach: number };
+  /** Seconds after which they look for something else: on the way, and with too little to push. */
+  readonly patience: { readonly walk: number; readonly push: number };
+  /** One with nothing to do looks again after this. */
+  readonly restSeconds: number;
+  /** In the backup they dig in a patch that reaches so many columns and rows to each side. */
   readonly patch: { readonly columns: number; readonly rows: number };
   /**
    * They look for columns with at least so much dry sand, up to `rows` from the edge of the cliff, and
@@ -426,6 +473,8 @@ export interface CrabsContent {
    */
   readonly dry: { readonly least: number; readonly rows: number; readonly share: number };
   readonly burrow: {
+    /** They look for a place, and for a way down, up to so many columns away. */
+    readonly reach: number;
     /** Rows behind the edge of the cliff, from the nearest to the farthest, and how far to try next. */
     readonly behind: number;
     readonly every: number;
@@ -440,27 +489,8 @@ export interface CrabsContent {
     readonly loosened: number;
     readonly around: { readonly columns: number; readonly front: number; readonly back: number };
   };
-  /**
-   * They pour where the sea is `minDepth` deep, up to `reach` columns away and past so many rows of
-   * shallows.
-   */
-  readonly chute: { readonly reach: number; readonly rows: number; readonly minDepth: number };
-  /**
-   * How fast they walk and climb, how high over `SEA` they cling to the cliff, and how high a step they
-   * take without climbing.
-   */
-  readonly walk: {
-    readonly speed: number;
-    readonly climb: number;
-    readonly above: number;
-    readonly stepUp: number;
-  };
   readonly digSeconds: number;
   readonly pourSeconds: number;
-  /** One with nothing to do looks again after this. */
-  readonly restSeconds: number;
-  /** One that was swept off is back after this. At first it is adrift. */
-  readonly swim: { readonly seconds: number; readonly adrift: number };
 }
 
 /** What an upgrade is paid in. Each is a number in the state. */

@@ -7,8 +7,11 @@ import { crc32, crcOfText, packChars, unpackChars } from '../../src/save/bytes';
 import { decodeCoast, encodeCoast } from '../../src/save/coast';
 import { readOldGame, readSave, VERSION, writeSave, type Save } from '../../src/save/format';
 import { newProgress, restoreGame, takeProgress, type Progress } from '../../src/save/progress';
+import { CARRIES, createLoosened, CRAB_ARRAYS, DIGS, PUSHES, stepCrabs } from '../../src/sim/crabs';
+import { isFloor } from '../../src/sim/crab-paths';
 import { hashState } from '../../src/sim/hash';
 import { createState, type GameState } from '../../src/sim/state';
+import { createTuning } from '../../src/sim/tuning';
 import { metresCarved } from '../../src/ui/hud';
 import { context, play, playedGame } from './games';
 
@@ -298,6 +301,69 @@ describe('a save of version 2', () => {
   });
 });
 
+describe('a save of version 4', () => {
+  // Written by the game of session 3.6, with 12 crabs at work, some of them loaded or swimming. It is
+  // never to be written again.
+  const file = readFileSync(new URL('version-4.json', import.meta.url), 'utf8').trim();
+  type Old = { version: number; crabs: number[][]; crabsCheck: number; coast: unknown };
+  const old = JSON.parse(file) as Old;
+  const loads = old.crabs.reduce((sum, crab) => sum + crab[5]!, 0);
+  const golden = old.crabs.reduce((sum, crab) => sum + crab[5]! * crab[6]!, 0);
+  const sandOf = ({ world }: GameState): number => world.sand.reduce((sum, n) => sum + n, 0);
+
+  it('keeps all it had, and its crabs begin again on the floor', () => {
+    expect([old.version, old.crabs.length]).toEqual([4, 12]);
+    expect(loads).toBeGreaterThan(20);
+    const save = ok(file);
+    expect(save.view).toBe('corner');
+    expect(save.learned).toEqual(['drag', 'back', 'shop', 'rhythm', 'crabs']);
+    expect(save.progress).toEqual((old as unknown as { progress: Progress }).progress);
+    expect(save.progress.upgrades).toMatchObject({ 'crab.count': 12, 'crab.grip': 2, 'crab.carry': 1 });
+    const back = restored(save);
+    // Bit for bit.
+    expect(encodeCoast(back)).toEqual(old.coast);
+    expect(back.crabs.count).toBe(12);
+
+    // They arrive with what they had on their backs, and put it down. Nothing else changes.
+    const tuning = createTuning(content);
+    tuning.follow(back);
+    const before = sandOf(back);
+    const goldBefore = back.world.sand.reduce((sum, n, i) => sum + n * back.world.gold[i]!, 0);
+    stepCrabs(back, tuning.numbers, createLoosened());
+    expect(sandOf(back) - before).toBeCloseTo(loads, 1);
+    const gold = back.world.sand.reduce((sum, n, i) => sum + n * back.world.gold[i]!, 0);
+    expect(gold - goldBefore).toBeCloseTo(golden, 1);
+    for (let k = 0; k < 12; k++) {
+      expect(back.crabs.load[k]).toBe(0);
+      expect(isFloor(back.world, Math.floor(back.crabs.z[k]!) * NX + Math.floor(back.crabs.x[k]!))).toBe(true);
+    }
+    play(back, 1, 900);
+    expect([...back.crabs.doing.subarray(0, 12)].some((doing) => doing === PUSHES)).toBe(true);
+    const again = JSON.parse(writeSave(back, save.progress, 'corner', context));
+    expect(again.version).toBe(VERSION);
+    expect(again.crabs[0]).toHaveLength(CRAB_ARRAYS.length);
+  });
+
+  it('loses no more than its crabs when those are damaged', () => {
+    for (const damage of [
+      (save: Old) => (save.crabs[0]![5]! += 1),
+      (save: Old) => {
+        save.crabs[3]!.pop();
+        save.crabsCheck = crcOfText(JSON.stringify(save.crabs));
+      },
+    ]) {
+      const save = JSON.parse(file) as Old;
+      damage(save);
+      const read = ok(JSON.stringify(save));
+      expect(read.coast!.crabs).toBeUndefined();
+      const back = restored(read);
+      expect(encodeCoast(back)).toEqual(old.coast);
+      play(back, 1, 1);
+      expect(back.crabs.count).toBe(12);
+    }
+  });
+});
+
 describe('the crabs in a save', () => {
   type Crabs = { crabs: number[][]; crabsCheck: number };
   /** A game in which nine crabs have been at work, and its save. */
@@ -323,14 +389,32 @@ describe('the crabs in a save', () => {
     expect(back.crabs).toEqual(busy.crabs);
   });
 
-  it('begin again at their burrows when they are damaged, and cost neither coast nor progress', () => {
+  it('go on exactly as those that were never saved, whatever they were doing', () => {
+    const straight = own(playedGame(7, 0));
+    const seen = new Set<number>();
+    for (let stop = 0; stop < 4; stop++) {
+      play(straight, 3 + stop, 350);
+      for (const doing of straight.crabs.doing.subarray(0, 9)) seen.add(doing);
+      const text = writeSave(straight, takeProgress(straight, bought), 'corner', context);
+      const stopped = restored(ok(text));
+      play(straight, 9, 250);
+      play(stopped, 9, 250);
+      expect(stopped.crabs).toEqual(straight.crabs);
+      expect(hashState(stopped)).toBe(hashState(straight));
+    }
+    // Pushing and digging were both among it.
+    expect(seen.has(PUSHES)).toBe(true);
+    expect(seen.has(DIGS) || seen.has(CARRIES)).toBe(true);
+  });
+
+  it('begin again on the floor when they are damaged, and cost neither coast nor progress', () => {
     const texts = [
-      crabby((crabs) => (crabs[0]![2]! += 1), false),
+      crabby((crabs) => (crabs[0]![3]! += 1), false),
       crabby((crabs) => (crabs[0]![0] = 99)),
-      crabby((crabs) => (crabs[1]![2] = -5)),
-      crabby((crabs) => (crabs[2]![7] = 400)),
-      crabby((crabs) => (crabs[2]![7] = crabs[2]![7]! < 0 ? 3 : -1)),
-      crabby((crabs) => (crabs[3]![5] = NaN)),
+      crabby((crabs) => (crabs[1]![3] = -5)),
+      crabby((crabs) => (crabs[2]![10] = 400)),
+      crabby((crabs) => (crabs[2]![14] = crabs[2]![14]! < 0 ? 3 : -1)),
+      crabby((crabs) => (crabs[3]![8] = NaN)),
       crabby((crabs) => crabs[3]!.pop()),
       crabby((crabs) => crabs.push(...crabs, ...crabs)),
       crabby((crabs) => ((crabs[4] as unknown) = 'crab')),

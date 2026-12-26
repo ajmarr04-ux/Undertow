@@ -97,6 +97,8 @@ export class Renderer {
   private readonly content: CameraContent;
   private readonly moonSwell: number;
   private readonly crabSwell: number;
+  /** How clearly crabs show through the water, from 0 to 1. */
+  private readonly crabsThroughWater: number;
   /** The colours of the layers one after another, and of what they leave behind. */
   private readonly rockColours: Float32Array;
   private readonly bandColours: Float32Array;
@@ -123,7 +125,7 @@ export class Renderer {
     canvas: HTMLCanvasElement, view: ViewContent, sea: number, crabs: number,
   ): Renderer | null {
     const gl = canvas.getContext('webgl2', {
-      antialias: true, alpha: true, premultipliedAlpha: true,
+      antialias: true, alpha: true, premultipliedAlpha: true, stencil: true,
     });
     return gl && new Renderer(gl, canvas, view, sea, crabs);
   }
@@ -141,6 +143,7 @@ export class Renderer {
     this.content = view.camera;
     this.moonSwell = view.effects.pulse.moonSwell;
     this.crabSwell = view.effects.pulse.crabSwell;
+    this.crabsThroughWater = view.effects.crabs.throughWater;
     this.rockColours = new Float32Array(layers.flatMap(({ colour }) => [...colour]));
     this.bandColours = new Float32Array(layers.flatMap(({ band }) => [...band]));
     this.boulderColour = new Float32Array(view.boulder);
@@ -355,7 +358,7 @@ export class Renderer {
     gl.clearColor(0, 0, 0, 0);
     gl.colorMask(true, true, true, true);
     gl.depthMask(true);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);
     gl.depthFunc(gl.LEQUAL);
@@ -397,14 +400,21 @@ export class Renderer {
     // From here on each cube says itself where it is.
     gl.uniform3f(cube.at, 0, 0, 0);
     gl.uniform1f(cube.swell, 0);
+    let crabCount = 0;
+    const lit = pulse.of('crabs', still);
     if (state.crabs.count > 0) {
-      const lit = pulse.of('crabs', still);
       const count = crabCubes(state, 1 + (still ? 0 : lit * this.crabSwell), still, this.crabNumbers);
       gl.bindVertexArray(resources.crabBoxes);
       gl.uniform1f(cube.tint, lit);
       gl.bindBuffer(gl.ARRAY_BUFFER, resources.crabBuffer);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.crabNumbers, 0, count * CUBE_NUMBERS);
+      // The stencil keeps where one can be seen, with nothing but water before it.
+      gl.enable(gl.STENCIL_TEST);
+      gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+      gl.stencilFunc(gl.ALWAYS, 1, 255);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, BOX_VERTICES, count);
+      gl.stencilFunc(gl.ALWAYS, 0, 255);
+      crabCount = count;
     }
     if (spray.count > 0) {
       this.readSpray(spray, effects.glow);
@@ -416,6 +426,8 @@ export class Renderer {
       gl.drawArraysInstanced(gl.TRIANGLES, 0, BOX_VERTICES, spray.count);
     }
 
+    gl.disable(gl.STENCIL_TEST);
+
     // Water: depth first, then only the nearest surface is blended over the sea bed.
     gl.useProgram(resources.columns);
     gl.bindVertexArray(resources.columnBox);
@@ -426,6 +438,29 @@ export class Renderer {
     gl.enable(gl.BLEND);
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     this.drawColumns(column.pass, 2);
+    if (crabCount > 0) this.drawCrabsAgain(resources, crabCount, lit);
+  }
+
+  /** Crabs work on the bed, where they would hardly be seen. So they are drawn over the water too. */
+  private drawCrabsAgain({ cubes, cubeUniforms: cube, crabBoxes }: Resources, count: number, lit: number): void {
+    const { gl } = this;
+    gl.enable(gl.STENCIL_TEST);
+    gl.stencilFunc(gl.EQUAL, 1, 255);
+    gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(cubes);
+    gl.uniform1f(cube.tint, lit);
+    gl.bindVertexArray(crabBoxes);
+    // Depth first here too, so that only the nearest of its cubes is blended.
+    gl.depthFunc(gl.LEQUAL);
+    gl.colorMask(false, false, false, false);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, BOX_VERTICES, count);
+    gl.colorMask(true, true, true, true);
+    gl.depthFunc(gl.EQUAL);
+    gl.blendColor(0, 0, 0, this.crabsThroughWater);
+    gl.blendFuncSeparate(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA, gl.ZERO, gl.ONE);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, BOX_VERTICES, count);
+    gl.disable(gl.STENCIL_TEST);
   }
 
   private drawColumns(at: WebGLUniformLocation | null, pass: number): void {

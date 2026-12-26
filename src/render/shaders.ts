@@ -98,6 +98,7 @@ precision highp float;uniform mat4 view;uniform vec3 at;
 // The moon pointed out: larger by \`swell\`, and turned toward the glow by \`tint\`.
 uniform float swell,tint;
 layout(location=0) in vec3 P;layout(location=1) in vec3 Q;layout(location=2) in vec4 I;layout(location=3) in vec3 K;out vec3 c;
+invariant gl_Position;
 void main(){c=mix(K,vec3(.62,1.,.90),tint*.85)*(Q.y>.5?1.:Q.z>.5?.88:.72);gl_Position=view*vec4(at+(I.xyz+(P-.5)*I.w)*(1.+swell),1);}`;
 
 export const CUBE_FRAGMENT = `#version 300 es

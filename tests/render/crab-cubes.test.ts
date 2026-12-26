@@ -3,7 +3,7 @@ import { content } from '../../src/content';
 import { CUBES_PER_CRAB, crabCubes } from '../../src/render/crab-cubes';
 import { CUBE_NUMBERS } from '../../src/render/moon-cubes';
 import { NX, NZ } from '../../src/sim/constants';
-import { SWIMS } from '../../src/sim/crabs';
+import { DIGS, GOES, LOOKS, PUSHES } from '../../src/sim/crabs';
 import { hashState } from '../../src/sim/hash';
 import { Sim } from '../../src/sim/sim';
 import { createState, type GameState } from '../../src/sim/state';
@@ -47,6 +47,7 @@ describe('the crabs in the picture', () => {
 
   it('show what a crab carries', () => {
     const state = played(1, 60);
+    state.crabs.doing[0] = DIGS;
     state.crabs.load[0] = 0;
     const empty = cubes(state).length;
     state.crabs.load[0] = 6;
@@ -56,9 +57,44 @@ describe('the crabs in the picture', () => {
     expect(cubes(state)).toHaveLength(empty + 2);
   });
 
+  it('face where they go', () => {
+    const state = played(1, 60);
+    const { crabs } = state;
+    crabs.doing[0] = LOOKS;
+    // Its claws are the cubes that reach out farthest from its middle.
+    for (const [headX, headZ] of [[0, -1], [0, 1], [1, 0], [-0.6, 0.8]] as const) {
+      [crabs.headX[0], crabs.headZ[0]] = [headX, headZ];
+      const out = cubes(state).slice(-13).map(([x, , z]) => (x! - crabs.x[0]!) * headX + (-z! - crabs.z[0]!) * headZ);
+      expect(Math.max(...out)).toBeCloseTo(1.6, 3);
+      expect(Math.min(...out)).toBeCloseTo(-0.9, 3);
+    }
+  });
+
+  it('point out the sand in front of one that pushes, where it really lies', () => {
+    const state = played(1, 60);
+    const { crabs, world } = state;
+    const [x, z] = [120, 30];
+    world.sand.fill(0);
+    Object.assign(crabs.doing, { 0: PUSHES });
+    [crabs.x[0], crabs.z[0], crabs.headX[0], crabs.headZ[0]] = [x + 0.5, z + 0.5, 0, -1];
+    const bare = cubes(state).length;
+    const i = (z - 2) * NX + x;
+    world.sand[i] = 3;
+    // Behind it and far away there may be more, but that is not what it pushes.
+    world.sand[(z + 2) * NX + x] = 3;
+    world.sand[(z - 9) * NX + x] = 3;
+    const drawn = cubes(state);
+    expect(drawn).toHaveLength(bare + 1);
+    const top = world.rock[i]! + 3;
+    const cube = drawn.find(([cx, , cz]) => cx === x + 0.5 && cz === -(z - 1.5))!;
+    expect(cube[1]! + cube[3]! / 2).toBeCloseTo(top, 0);
+    crabs.doing[0] = GOES;
+    expect(cubes(state)).toHaveLength(bare);
+  });
+
   it('wriggle, but not with reduced motion', () => {
     const state = played(1, 60);
-    state.crabs.doing[0] = SWIMS;
+    state.crabs.doing[0] = GOES;
     const [first, stillFirst] = [cubes(state), cubes(state, 1, true)];
     state.tick += 3;
     expect(cubes(state)).not.toEqual(first);

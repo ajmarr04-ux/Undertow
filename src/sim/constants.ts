@@ -27,6 +27,8 @@ export const WATER_END = Z0 + 26;
 export const LOOSE_END = Z0 + 30;
 /** Rock higher than this is cliff. */
 export const CLIFF_TOP = SEA + 3;
+/** Rock no higher than this is sea floor, where crabs walk. */
+export const FLOOR_TOP = SEA - 2;
 export const ROWS_PER_METRE = 2;
 /** The bay is split into tiles of this many columns and rows, which sleep when they are calm. */
 export const TILE_X = 20;

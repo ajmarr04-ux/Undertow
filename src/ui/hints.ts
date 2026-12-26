@@ -36,8 +36,6 @@ export interface HintWorld {
   readonly bought: boolean;
   readonly resonance: number;
   readonly crabs: number;
-  /** Levels of the upgrade that helps crabs hold on. */
-  readonly grip: number;
   /** Steps of the game played, over all visits. */
   readonly played: number;
 }
@@ -50,13 +48,12 @@ export function worldOf(state: GameState, offers: readonly Offer[], played: numb
     bought: resonance.level > 0 || Object.values(upgrades).some((level) => level > 0),
     resonance: resonance.level,
     crabs: upgrades['crab.count'] ?? 0,
-    grip: upgrades['crab.grip'] ?? 0,
     played,
   };
 }
 
 /** The order in which they are offered. */
-export const ORDER: readonly Lesson[] = ['drag', 'back', 'shop', 'rhythm', 'crabs', 'travel'];
+export const ORDER: readonly Lesson[] = ['drag', 'back', 'shop', 'rhythm', 'push', 'travel'];
 
 export class Hints {
   private readonly numbers: HintNumbers;
@@ -131,8 +128,8 @@ export class Hints {
     const seen = (this.seen.get(this.now) ?? 0) + 1;
     this.seen.set(this.now, seen);
     // There is nothing to do about this one but to read it.
-    if (this.now === 'crabs' && seen >= this.numbers.seconds * TICKS_PER_SECOND) {
-      this.learn('crabs');
+    if (this.now === 'push' && seen >= this.numbers.seconds * TICKS_PER_SECOND) {
+      this.learn('push');
     }
   }
 
@@ -166,7 +163,6 @@ export class Hints {
   /** The lesson whose hint is wanted now, or null. */
   choose(world: HintWorld): Lesson | null {
     if (world.bought) this.learn('shop');
-    if (world.grip > 0) this.learn('crabs');
     const limit = this.numbers.seconds * TICKS_PER_SECOND;
     this.now =
       ORDER.find(
@@ -189,7 +185,7 @@ export class Hints {
         return world.affordable;
       case 'rhythm':
         return world.resonance > 0;
-      case 'crabs':
+      case 'push':
         return world.crabs > 0;
       case 'travel':
         return (

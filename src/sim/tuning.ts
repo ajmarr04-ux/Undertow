@@ -25,7 +25,8 @@ export function createTuning(content: Content): Tuning {
   const splash = { ...cap.splash };
   const carry = { ...content.sand.carry };
   const sand = { ...content.sand, carry };
-  const crabs = { ...content.crabs };
+  const claws = { ...content.crabs.claws };
+  const crabs = { ...content.crabs, claws };
   const numbers: Content = {
     ...content,
     moon: { ...content.moon, pull },
@@ -62,8 +63,11 @@ export function createTuning(content: Content): Tuning {
     carry.towardDeep = content.sand.carry.towardDeep * stat('sand.carry');
     crabs.count = Math.min(crabs.most, content.crabs.count + stat('crab.count'));
     crabs.load = content.crabs.load * stat('crab.load');
-    crabs.sweptOver = content.crabs.sweptOver + stat('crab.grip');
-    crabs.surf = stat('crab.surf') > 0;
+    // Claws that move more sand are as much larger in area, or most of it would slip past them.
+    const larger = Math.sqrt(stat('crab.load'));
+    claws.half = content.crabs.claws.half * larger;
+    claws.ahead = content.crabs.claws.ahead * larger;
+    crabs.pace = content.crabs.pace * stat('crab.pace');
     sand.goldValue = content.sand.goldValue * stat('sand.gold');
   };
   return { numbers, follow };

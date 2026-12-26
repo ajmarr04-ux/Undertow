@@ -5,8 +5,11 @@ import type { Progress } from './progress';
 // What the player has already done, so that no hint teaches it again. A save keeps the list. An old
 // save and a save code have none, so it is worked out from what they do hold.
 
-/** What can be taught, one hint each. See ui/hints.ts. */
-export type Lesson = 'drag' | 'back' | 'shop' | 'rhythm' | 'crabs' | 'travel';
+/**
+ * What can be taught, one hint each. See ui/hints.ts. A line that comes to say something else needs a
+ * new name, or nobody who knew the old one sees it. `crabs` was that crabs like calm water.
+ */
+export type Lesson = 'drag' | 'back' | 'shop' | 'rhythm' | 'push' | 'travel';
 
 /**
  * What a game with this progress has surely learned. The free moon earns sand but buys nothing, so

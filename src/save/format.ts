@@ -4,7 +4,7 @@ import { isSoundAway, readAway, type Away } from './away';
 import { crcOfText } from './bytes';
 import { decodeCoast, encodeSoundCoast, type Coast, type CoastData } from './coast';
 import type { SaveContent } from './content';
-import { isSoundCrabs, takeCrabs } from './crabs';
+import { isSoundCrabs, readOldCrabs, takeCrabs } from './crabs';
 import { knownFrom, readLearned } from './learned';
 import { isObject, newProgress, readProgress, type Progress } from './progress';
 
@@ -15,7 +15,7 @@ import { isObject, newProgress, readProgress, type Progress } from './progress';
 // so that damage to one of the others leaves the progress whole. Every version to come keeps `app` and `version`, so that an
 // older game knows to leave it alone.
 
-export const VERSION = 4;
+export const VERSION = 5;
 const APP = 'undertow';
 
 /** Enough to read and check a save. */
@@ -55,6 +55,12 @@ const MIGRATIONS: readonly ((old: Envelope, context: SaveContext) => Envelope)[]
   (old) => ({ ...old, version: 3 }),
   // Version 4 added `learned`. Without it, `readEnvelope` works it out.
   (old) => ({ ...old, version: 4 }),
+  // Version 5 changed what a crab is. Those of before begin again, with the sand they had.
+  (old, { seas }) => {
+    const sound = old.crabs !== undefined && crcOfText(JSON.stringify(old.crabs)) === old.crabsCheck;
+    const crabs = (sound && readOldCrabs(old.crabs, seas[0]!.crabs)) || undefined;
+    return { ...old, version: 5, crabs, crabsCheck: crabs && crcOfText(JSON.stringify(crabs)) };
+  },
 ];
 
 export function migrate(old: Envelope, context: SaveContext): Envelope {

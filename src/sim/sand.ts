@@ -29,7 +29,7 @@ export function addSand(world: World, i: number, golds: Float32Array, from: numb
 }
 
 /** Moves up to `load` of sand to another column. */
-function moveSand(world: World, from: number, to: number): void {
+export function moveSand(world: World, from: number, to: number): void {
   const { sand, gold } = world;
   const n = Math.min(load[0]!, sand[from]!);
   if (n <= 0.001) return;

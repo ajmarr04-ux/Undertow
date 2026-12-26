@@ -175,7 +175,7 @@ for (const viewport of sizes) {
       }
     });
   }
-  // Crabs at work, some of them in the water. Then pointed out, close to the first beat's peak.
+  // Crabs at work, most of them on the sea floor. Then pointed out, close to the first beat's peak.
   for (const [view, lit] of [...views.map((view) => [view, false] as const), ['corner', true] as const]) {
     const name = `crabs-${view}${lit ? '-pulse' : ''}-${viewport.width}x${viewport.height}.png`;
     test(name, async ({ page }) => {

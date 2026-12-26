@@ -88,5 +88,33 @@ Play from a new save for 30 minutes.
 
 **Look for**
 
+- [x] Did you always know what you wanted next? Yes
+- [x] Did crabs change where you swing? No, so 3.8 changes the crabs
+
+**First play, 2026-12-25:** it feels like a game now, and works well. Crabs did not convince: sand from the cliff top is not what holds the player back, the sand on the floor is. See 3.8.
+
+## 3.8 Crabs on the sea floor
+
+- **Builder:** `session-builder`
+- **Read:** spec 6, 6.1, the crab rows of 7
+
+Crabs roam the floor and push sand into the deep, prefer large and near piles, find a way around rock, are not moved by water, are nudged by a near moon, and dig at the cliff only as a backup.
+
+**Done when**
+
+- [x] With crabs, more floor sand reaches the deep than without, on several coasts
+- [x] A crab goes to a large pile before a small one as near, and to a near one before a far one as large
+- [x] The strongest swell does not move a crab, and a moon close by nudges it a little
+- [x] Crabs dig at the cliff only when little sand is near, and go back to pushing after
+- [x] Bigger claws and Quick feet each make both pushing and digging bring in more
+- [x] No sand appears or vanishes, and older saves load
+- [x] 24 crabs cost less than 0.3 ms a tick
+
+## 3.9 Play it again
+
+- **Builder:** `needs-me`
+
+**Look for**
+
+- [ ] Do the crabs feel useful, and is it fun to have them near the moon?
 - [ ] Did you always know what you wanted next?
-- [ ] Did crabs change where you swing?

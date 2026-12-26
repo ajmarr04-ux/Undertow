@@ -3,5 +3,6 @@
   "flash": { "keep": 0.93, "grow": 0.3 },
   "shake": { "minColumns": 8, "fullAt": 70, "base": 2, "size": 5, "keep": 0.9, "least": 0.3 },
   "newLayer": { "ease": 0.012, "lift": 0.35, "keep": 0.985 },
-  "pulse": { "seconds": 1.8, "beats": 3, "moonSwell": 0.35, "crabSwell": 0.35 }
+  "pulse": { "seconds": 1.8, "beats": 3, "moonSwell": 0.35, "crabSwell": 0.35 },
+  "crabs": { "throughWater": 0.7 }
 }

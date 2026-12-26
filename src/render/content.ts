@@ -106,6 +106,8 @@ export interface EffectsContent {
     readonly moonSwell: number;
     readonly crabSwell: number;
   };
+  /** `throughWater` is how clearly crabs show through the water, from 0 to 1. */
+  readonly crabs: { readonly throughWater: number };
 }
 
 /** Small cubes that are only drawn: spray, bits of rock and falling sand. Speeds are per second. */

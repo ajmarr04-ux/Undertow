@@ -1,13 +1,28 @@
 {
   "most": 24,
   "count": 0,
-  "load": 6,
-  "sweptOver": 16,
-  "surf": false,
-  "home": { "first": 0.5, "next": 0.618034, "reach": 10 },
+  "load": 16,
+  "pace": 1,
+  "home": { "first": 0.5, "next": 0.618034 },
+  "pile": {
+    "reach": 45,
+    "far": 160,
+    "near": 10,
+    "half": 2,
+    "least": 3,
+    "enough": 10,
+    "behind": 2,
+    "apart": { "columns": 6, "rows": 6 }
+  },
+  "claws": { "half": 3, "ahead": 1.8, "behind": 0.8, "cup": 0.5, "climb": 1.5, "least": 1 },
+  "walk": { "speed": 12, "push": 9, "climb": 18, "stepUp": 1, "turn": 0.15 },
+  "nudge": { "speed": 6, "reach": 9 },
+  "patience": { "walk": 20, "push": 0.6 },
+  "restSeconds": 2,
   "patch": { "columns": 2, "rows": 1 },
   "dry": { "least": 0.5, "rows": 16, "share": 0.5 },
   "burrow": {
+    "reach": 12,
     "behind": 2,
     "every": 3,
     "farthest": 14,
@@ -17,10 +32,6 @@
     "loosened": 1.3,
     "around": { "columns": 4, "front": 10, "back": 2 }
   },
-  "chute": { "reach": 30, "rows": 4, "minDepth": 2 },
-  "walk": { "speed": 10, "climb": 14, "above": 1, "stepUp": 1 },
-  "digSeconds": 2,
-  "pourSeconds": 1.2,
-  "restSeconds": 1,
-  "swim": { "seconds": 6, "adrift": 1.5 }
+  "digSeconds": 1.5,
+  "pourSeconds": 0.8
 }
