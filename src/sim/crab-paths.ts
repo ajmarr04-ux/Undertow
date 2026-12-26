@@ -15,8 +15,8 @@ const END_CELL = LOOSE_END * WIDTH;
 const HIGHEST = FLOOR_TOP;
 
 /** Whether column `i` is open sea floor: no cliff, nothing hanging over it, and no fallen stone. */
-export const isFloor = ({ rock, capTop, boulder }: World, i: number): boolean =>
-  rock[i]! <= HIGHEST && capTop[i] === 0 && boulder[i] === 0;
+export const isFloor = ({ rock, capTop, boulder, coral }: World, i: number): boolean =>
+  rock[i]! <= HIGHEST && capTop[i] === 0 && boulder[i] === 0 && coral[i] === 0;
 
 /**
  * What a column is to a crab. Off the floor, floor, or floor with none but floor for `ROOM` columns

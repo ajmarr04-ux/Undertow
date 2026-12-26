@@ -1,35 +1,42 @@
-import type { ScreenContent } from './content';
+import type { Kind } from './carry';
 import { fill } from './format';
 
 const SVG = 'http://www.w3.org/2000/svg';
-/** A boulder, on a grid of 12 by 12. */
-const BOULDER = 'M4 1h4v1H4zM2 2h8v2H2zM1 4h10v5H1zM2 9h8v2H2z';
+/** What is in a hand, on a grid of 12 by 12. */
+const ICONS = {
+  boulder: 'M4 1h4v1H4zM2 2h8v2H2zM1 4h10v5H1zM2 9h8v2H2z',
+  // Three branches with a wide foot.
+  seed: 'M1 1h2v2H1zM9 1h2v2H9zM5 0h2v2H5zM1 3h10v5H1zM2 8h8v2H2zM0 10h12v2H0z',
+} as const;
+const IDS = { boulder: 'hand', seed: 'seeds' } as const;
 
 export interface HandActions {
-  /** A press on the hand, which may become a drag that takes a boulder from it. */
+  /** A press on the hand, which may become a drag that takes something from it. */
   press(event: PointerEvent): void;
   /** Pressed with the keyboard, or by a screen reader. */
   put(): void;
 }
 
-/** The boulders in the player's hand: a button that is there only while there are any. */
+/** The boulders or the reef seeds in the player's hand: a button that is there only while there are any. */
 export class Hand {
   private readonly button = document.createElement('button');
   private readonly number = document.createElement('b');
-  private readonly text: ScreenContent['text']['boulders'];
+  /** Its name for screen readers, with `{}` for how many. */
+  private readonly name: string;
   private shown = 0;
 
-  constructor(parent: HTMLElement, text: ScreenContent['text']['boulders'], actions: HandActions) {
-    this.text = text;
+  constructor(parent: HTMLElement, kind: Kind, name: string, actions: HandActions) {
+    this.name = name;
     const { button, number } = this;
     button.type = 'button';
-    button.id = 'hand';
+    button.id = IDS[kind];
+    button.className = 'hand';
     button.hidden = true;
     const svg = document.createElementNS(SVG, 'svg');
     svg.setAttribute('viewBox', '0 0 12 12');
     svg.setAttribute('aria-hidden', 'true');
     const path = document.createElementNS(SVG, 'path');
-    path.setAttribute('d', BOULDER);
+    path.setAttribute('d', ICONS[kind]);
     svg.append(path);
     button.append(svg, number);
     button.addEventListener('pointerdown', (event) => actions.press(event));
@@ -51,6 +58,6 @@ export class Hand {
     if (count === 0 && document.activeElement === this.button) document.querySelector('canvas')?.focus();
     this.button.hidden = count === 0;
     this.number.textContent = String(count);
-    this.button.setAttribute('aria-label', fill(this.text.hand, count));
+    this.button.setAttribute('aria-label', fill(this.name, count));
   }
 }

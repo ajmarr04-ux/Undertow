@@ -6,17 +6,18 @@ import { decodeCoast, encodeSoundCoast, type Coast, type CoastData } from './coa
 import type { SaveContent } from './content';
 import { isSoundCrabs, readOldCrabs, takeCrabs } from './crabs';
 import { isSoundPlaced, takePlaced } from './placed';
+import { isSoundReefs, takeReefs } from './reefs';
 import { knownFrom, readLearned } from './learned';
 import { isObject, newProgress, readProgress, type Progress } from './progress';
 
 // A save is JSON, so that one that was cut off cannot be read at all:
 //   { app, version, view, progress, check, away, awayCheck, coast: { check, data }, crabs, crabsCheck,
-//     placed, placedCheck, learned, learnedCheck }
-// Progress, coast, crabs, placed boulders, what is kept for the time away and what has been learned are checked apart,
+//     placed, placedCheck, reefs, reefsCheck, learned, learnedCheck }
+// Progress, coast, crabs, placed boulders, reefs, what is kept for the time away and what has been learned are checked apart,
 // so that damage to one of the others leaves the progress whole. Every version to come keeps `app` and `version`, so that an
 // older game knows to leave it alone.
 
-export const VERSION = 6;
+export const VERSION = 7;
 const APP = 'undertow';
 
 /** Enough to read and check a save. */
@@ -64,6 +65,8 @@ const MIGRATIONS: readonly ((old: Envelope, context: SaveContext) => Envelope)[]
   },
   // Version 6 added `placed`, and `boulders` in the progress. Nobody could pick one up before.
   (old) => ({ ...old, version: 6 }),
+  // Version 7 added `reefs`, and the coral of the coast. Nobody could buy a seed before.
+  (old) => ({ ...old, version: 7 }),
 ];
 
 export function migrate(old: Envelope, context: SaveContext): Envelope {
@@ -112,7 +115,7 @@ function readEnvelope(envelope: Envelope, context: SaveContext): Read {
   const progress = checkedProgress(migrated, context);
   if (!progress) return DAMAGED;
   const { view, coast, away, awayCheck, crabs, crabsCheck } = migrated;
-  const { learned, learnedCheck, placed, placedCheck } = migrated;
+  const { learned, learnedCheck, placed, placedCheck, reefs, reefsCheck } = migrated;
   const content = context.seas[progress.sea]!;
   const land = readCoast(coast, content);
   // Without its coast a crab would stand in the air.
@@ -127,6 +130,11 @@ function readEnvelope(envelope: Envelope, context: SaveContext): Read {
     placed !== undefined &&
     crcOfText(JSON.stringify(placed)) === placedCheck &&
     isSoundPlaced(placed, content.boulders);
+  const growing =
+    land !== null &&
+    reefs !== undefined &&
+    crcOfText(JSON.stringify(reefs)) === reefsCheck &&
+    isSoundReefs(reefs, content.reef);
   const kept = away !== undefined && crcOfText(JSON.stringify(away)) === awayCheck;
   const told = learned !== undefined && crcOfText(JSON.stringify(learned)) === learnedCheck;
   const before = kept ? readAway(away) : undefined;
@@ -138,7 +146,9 @@ function readEnvelope(envelope: Envelope, context: SaveContext): Read {
         (told ? readLearned(learned) : null) ??
         knownFrom(progress, before?.touched ?? progress.sand > 0, context.limits),
       view: typeof view === 'string' ? view : null,
-      coast: land && { ...land, ...(walked && { crabs }), ...(lying && { placed }) },
+      coast: land && {
+        ...land, ...(walked && { crabs }), ...(lying && { placed }), ...(growing && { reefs }),
+      },
       ...(before && { away: before }),
     },
   };
@@ -201,6 +211,8 @@ export function writeSave(
   const crabs = isSoundCrabs(walking, content.crabs) ? walking : undefined;
   const lying = takePlaced(state.placed);
   const placed = isSoundPlaced(lying, content.boulders) ? lying : undefined;
+  const growing = takeReefs(state.reefs);
+  const reefs = isSoundReefs(growing, content.reef) ? growing : undefined;
   return JSON.stringify({
     app: APP,
     version: VERSION,
@@ -214,6 +226,8 @@ export function writeSave(
     crabsCheck: crabs && crcOfText(JSON.stringify(crabs)),
     placed,
     placedCheck: placed && crcOfText(JSON.stringify(placed)),
+    reefs,
+    reefsCheck: reefs && crcOfText(JSON.stringify(reefs)),
     learned,
     learnedCheck: learned && crcOfText(JSON.stringify(learned)),
   });

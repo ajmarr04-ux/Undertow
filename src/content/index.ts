@@ -16,6 +16,7 @@ import land from './land.json';
 import layers from './layers.json';
 import loop from './loop.json';
 import moon from './moon.json';
+import reef from './reef.json';
 import resonance from './resonance.json';
 import sand from './sand.json';
 import saving from './save.json';
@@ -42,7 +43,7 @@ const upgrades = upgradeRows as UpgradesContent;
 export const seas: readonly Content[] = list.map((sea) => ({
   seaBed: sea.bed,
   layers: { ...layers, ore: sea.ore, list: sea.layers },
-  land, bed, boulders, cloud, moon, water, cliff, sand, resonance, sleep, crabs, upgrades,
+  land, bed, boulders, reef, cloud, moon, water, cliff, sand, resonance, sleep, crabs, upgrades,
 }));
 
 /** The first sea, where a new game begins. */
@@ -52,7 +53,7 @@ export const content: Content = seas[0]!;
 export const idle: IdleContent = idleList;
 
 /** Numbers that only change what is drawn. */
-export const view: ViewContent = { camera, effects, spray, boulder: boulders.colour, placedBoulder: boulders.placedColour, seas: list };
+export const view: ViewContent = { camera, effects, spray, boulder: boulders.colour, placedBoulder: boulders.placedColour, reef, seas: list };
 
 /** Numbers and words of the page around the game. */
 export const screen: ScreenContent = { loop, start, controls, hud, saving, text };

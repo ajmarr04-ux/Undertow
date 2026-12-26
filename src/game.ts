@@ -16,7 +16,7 @@ import { ROWS_PER_METRE, TICKS_PER_SECOND } from './sim/constants';
 import { awayEarnings, IdleMeter } from './sim/idle';
 import { earnedOf, offersOf, spentOn } from './sim/shop';
 import type { MoonInput } from './sim/moon';
-import { Sim, type Command } from './sim/sim';
+import { Sim, type Command, type SimEvent } from './sim/sim';
 import { createState, type GameState } from './sim/state';
 import type { StartOptions } from './start';
 import { Announcer, type Earned } from './ui/announcer';
@@ -32,6 +32,8 @@ import { Shop, type ShopEntry } from './ui/shop';
 import { ViewArrows, type Side } from './ui/view-arrows';
 
 const NO_COMMANDS: readonly Command[] = [];
+/** What the player has moved by hand. */
+const MOVED: ReadonlySet<SimEvent['type']> = new Set(['placed', 'lifted', 'planted', 'uprooted']);
 /** The rows that the shop can show. */
 const SHOP_ROWS: readonly ShopEntry[] = content.upgrades.list.flatMap(({ id, name, shop }) =>
   shop ? [{ id, name, ...shop }] : [],
@@ -53,6 +55,7 @@ export class Game {
   private readonly controls: Controls;
   private readonly carry: Carry;
   private readonly hand: Hand;
+  private readonly seeds: Hand;
   private readonly hud: Hud;
   private readonly arrows: ViewArrows;
   private readonly clock = new Clock(screen.loop);
@@ -112,19 +115,24 @@ export class Game {
     canvas.setAttribute('aria-label', screen.text.bay);
     app.append(canvas);
     this.hud = new Hud(app, screen);
-    const { boulders: words } = screen.text;
+    const { boulders: words, reefs } = screen.text;
     this.carry = new Carry(this.state, this.camera, () => canvas, screen.controls.boulder, {
       ask: (command) => this.commands.push(command),
       numbers: () => this.sim.numbers,
       full: (most) =>
         this.tell(fill(most < content.boulders.hand.most ? words.more : words.full, most)),
-      noRoom: () => this.tell(words.noRoom),
-      kept: () => this.tell(words.kept),
+      rooted: () => this.tell(reefs.rooted),
+      noRoom: (kind) => this.tell((kind === 'seed' ? reefs : words).noRoom),
+      kept: (kind) => this.tell((kind === 'seed' ? reefs : words).kept),
     });
     this.controls = new Controls(canvas, this.camera, screen.controls, this.carry);
-    this.hand = new Hand(app, words, {
+    this.hand = new Hand(app, 'boulder', words.hand, {
       press: (event) => this.controls.takeFromHand(event),
-      put: () => this.carry.putUnderMoon(),
+      put: () => this.carry.putUnderMoon('boulder'),
+    });
+    this.seeds = new Hand(app, 'seed', reefs.hand, {
+      press: (event) => this.controls.takeFromHand(event, 'seed'),
+      put: () => this.carry.putUnderMoon('seed'),
     });
     this.arrows = new ViewArrows(app, screen.text.views, (side) => this.turn(side));
     this.arrows.show((side) => this.camera.canTurn(side));
@@ -248,7 +256,7 @@ export class Game {
     );
   }
 
-  /** Says one thing about boulders for a while. */
+  /** Says one thing about boulders or reefs for a while. */
   private tell(line: string): void {
     this.hud.hold(line, screen.hud.tellSeconds * TICKS_PER_SECOND);
   }
@@ -265,6 +273,7 @@ export class Game {
     return {
       sand: earnedOf(state, content.upgrades, 'sand') - this.granted,
       gold: earnedOf(state, content.upgrades, 'gold'),
+      pearls: earnedOf(state, content.upgrades, 'pearls'),
     };
   }
 
@@ -278,9 +287,11 @@ export class Game {
     this.announcer.note(offers, earned);
   }
 
-  /** The hand holds one less while one of its boulders is carried. */
+  /** The hand holds one less while something of it is carried. */
   private showHand(): void {
-    this.hand.show(Math.max(0, this.state.placed.hand - (this.carry.active ? 1 : 0)));
+    const { carry } = this;
+    this.hand.show(Math.max(0, carry.inHand('boulder') - (carry.what === 'boulder' ? 1 : 0)));
+    this.seeds.show(Math.max(0, carry.inHand('seed') - (carry.what === 'seed' ? 1 : 0)));
   }
 
   /** What the player has bought or moved is saved at once. */
@@ -356,6 +367,8 @@ export class Game {
     for (const { type } of events) {
       if (type === 'refused') this.tell(screen.text.boulders.noRoom);
       if (type === 'returned') this.tell(screen.text.boulders.returned);
+      if (type === 'crowded') this.tell(screen.text.reefs.noRoom);
+      if (type === 'washed') this.tell(screen.text.reefs.washed);
     }
     camera.step();
     camera.follow(state.moon.x, this.carry.active);
@@ -366,7 +379,7 @@ export class Game {
     const { moon } = state;
     const covered = this.shop.isOpen || (this.away?.isOpen ?? false);
     this.hud.step(input, moon.targetX - targetX, moon.targetZ - targetZ, events, covered);
-    const moved = events.some(({ type }) => type === 'placed' || type === 'lifted');
+    const moved = events.some(({ type }) => MOVED.has(type));
     const bought = buying && events.some(({ type }) => type === 'bought');
     if (bought || moved || state.tick % screen.hud.everyTicks === 0) this.refresh();
     if (bought || moved) this.purchased();

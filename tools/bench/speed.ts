@@ -99,6 +99,7 @@ for (let round = 1; round <= ROUNDS && late.length > 0; round++) {
     const within = withinBudget(result);
     console.log(
       `  coast ${coast} in ${content.layers.list[bay.sim.state.layer]!.id}, ${bay.slabs} slabs, ` +
+        `${bay.sim.state.reefs.count} reefs at the end, ` +
         `multiplier ${(bay.multiplier / bay.steps).toFixed(1)}: ` +
         `${show(result)}${within ? '' : ', OVER BUDGET'}`,
     );

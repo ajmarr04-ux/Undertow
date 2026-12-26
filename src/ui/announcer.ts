@@ -5,9 +5,10 @@ import { fill, formatValue } from './format';
 export interface Earned {
   readonly sand: number;
   readonly gold: number;
+  readonly pearls: number;
 }
 
-const KINDS = ['sand', 'gold'] as const;
+const KINDS = ['sand', 'gold', 'pearls'] as const;
 
 /**
  * Says to screen readers which rows have opened and what has come in, at most once in so many
@@ -21,8 +22,8 @@ export class Announcer {
   private wait = 0;
   private readonly known = new Set<string>();
   private readonly opened: string[] = [];
-  private earned: Earned = { sand: 0, gold: 0 };
-  private said: Earned = { sand: 0, gold: 0 };
+  private earned: Earned = { sand: 0, gold: 0, pearls: 0 };
+  private said: Earned = { sand: 0, gold: 0, pearls: 0 };
 
   constructor(
     parent: HTMLElement,

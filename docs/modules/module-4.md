@@ -26,8 +26,8 @@ Seeding, growth from settling sand, raised bed, pearls, chipping.
 
 **Done when**
 
-- [ ] A grown reef makes waves break earlier, tested by foam position
-- [ ] Reefs grow in calm sand and do not grow in clean fast water
+- [x] A grown reef makes waves break earlier, tested by foam position
+- [x] Reefs grow in calm sand and do not grow in clean fast water
 
 ## 4.3 Tide memory
 

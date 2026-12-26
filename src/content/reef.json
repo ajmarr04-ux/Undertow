@@ -1,0 +1,25 @@
+{
+  "count": 0,
+  "most": 5,
+  "wild": 3,
+  "near": 3,
+  "highest": 10,
+  "root": 2,
+  "shape": [
+    [0, 0.6, 0.8, 0.9, 0.75, 0.6, 0],
+    [0.6, 0.9, 1, 1, 1, 0.85, 0.6],
+    [0.75, 1, 1, 1, 1, 1, 0.7],
+    [0.6, 0.85, 1, 1, 1, 0.9, 0.6],
+    [0, 0.6, 0.75, 0.9, 0.8, 0.6, 0]
+  ],
+  "high": 7,
+  "seed": 0.5,
+  "tread": 0.25,
+  "grown": 5,
+  "grow": { "everyTicks": 10, "speed": 6, "keep": 0.99, "reach": 2, "least": 0.1, "rate": 0.12, "perSand": 8 },
+  "crest": { "multiplier": 2, "pearls": 1 },
+  "chip": { "speed": 40, "endsBelow": 0.7, "height": 2.5, "pearls": 3, "spill": false, "throw": 8 },
+  "colour": [0.95, 0.45, 0.52],
+  "tipColour": [1, 0.93, 0.88],
+  "deadColour": [0.72, 0.68, 0.74]
+}

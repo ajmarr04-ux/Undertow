@@ -5,5 +5,6 @@
   "newLayer": { "ease": 0.012, "lift": 0.35, "keep": 0.985 },
   "pulse": { "seconds": 1.8, "beats": 3, "moonSwell": 0.35, "crabSwell": 0.35 },
   "crabs": { "throughWater": 0.7 },
-  "boulders": { "above": 2, "throughWater": 0.75 }
+  "boulders": { "above": 2, "throughWater": 0.75 },
+  "reefs": { "above": 2, "throughWater": 0.75 }
 }

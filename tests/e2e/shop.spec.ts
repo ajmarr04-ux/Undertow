@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { difference, moonNow, withGame } from './open';
+import { difference, moonNow, setReef, withGame } from './open';
 
 // The shop. The clock stands still where it can, and the tests take each step themselves.
 
@@ -202,7 +202,8 @@ test('an icon lights its system in the bay, and only in the picture', async ({ p
       });
     const picture = () => page.locator('canvas').screenshot();
     await play(page, 90);
-    // A new coast has no loose sand yet, so some is laid on it, and as many boulders are put down as there are crabs.
+    // A new coast has no loose sand yet, so some is laid on it. As many boulders are put down as there
+    // are crabs, and five reefs are planted.
     await page.evaluate(() => {
       const { placed } = window.undertow!.state;
       placed.seen = true;
@@ -210,15 +211,19 @@ test('an icon lights its system in the bay, and only in the picture', async ({ p
       for (const x of [100, 108, 116, 124, 132, 140]) {
         window.undertow!['commands'].push({ type: 'place', x, z: 34 });
       }
+      window.undertow!.state.upgrades['reef.seed'] = 5;
+      for (const x of [96, 108, 120, 132, 144]) window.undertow!['commands'].push({ type: 'plant', x, z: 26 });
       window.undertow!.step({ held: true, moveX: 0, moveZ: 0 });
       window.undertow!['refresh']();
       const { sand } = window.undertow!.state.world;
       sand.fill(2, 20 * 240, 30 * 240);
       window.undertow!.draw();
     });
+    expect(await page.evaluate(() => window.undertow!.state.reefs.count)).toBe(5);
+    for (let k = 0; k < 5; k++) await setReef(page, k, 6);
     for (const [name, id] of [
       ['moon', 'moon.mass'], ['resonance', 'res.level'], ['cliff', 'cliff.salt'], ['sand', 'cliff.salt'],
-      ['crabs', 'crab.count'], ['boulders', 'boulder.hold'],
+      ['crabs', 'crab.count'], ['boulders', 'boulder.hold'], ['reef', 'reef.seed'],
     ] as const) {
       const shop = { 'res.level': 'resonance', 'crab.count': 'crabs', 'boulder.hold': 'boulders' }[id as string];
       await system(page, shop ?? id.split('.')[0]!).click();
@@ -264,24 +269,28 @@ for (const [width, height] of [
   test(`the shop meets nothing and leaves the coast at ${width} by ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await withGame(page, 'debug=paused', async () => {
-      // With a boulder in the hand.
+      // With a boulder and a seed in the hand, and pearls.
       await page.evaluate(() => {
         const { placed } = window.undertow!.state;
         placed.seen = true;
         placed.hand = 1;
+        window.undertow!.state.upgrades['reef.seed'] = 1;
+        window.undertow!.state.pearls = 1234;
+        // One step makes the numbers of the game know.
+        window.undertow!.step({ held: true, moveX: 0, moveZ: 0 });
       });
       await give(page, 1e8, 1e4);
       const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
       type Box = Awaited<ReturnType<typeof box>>;
       const apart = (a: Box, b: Box): boolean =>
         a.x >= b.x + b.width || b.x >= a.x + a.width || a.y >= b.y + b.height || b.y >= a.y + a.height;
-      // Six buttons, with the boulders, beside the save button or in two rows.
-      await expect(system(page, 'boulders')).toBeVisible();
+      // Seven buttons, with the reefs, beside the save button or in two rows.
+      await expect(system(page, 'reef')).toBeVisible();
       const buttons = [
-        ...['moon', 'resonance', 'cliff', 'sand', 'crabs', 'boulders'].map((s) => `#systems [data-system="${s}"]`),
-        '#save', '.turn.left', '.turn.right', '#hand',
+        ...['moon', 'resonance', 'cliff', 'sand', 'crabs', 'boulders', 'reef'].map((s) => `#systems [data-system="${s}"]`),
+        '#save', '.turn.left', '.turn.right', '#hand', '#seeds',
       ];
-      const words = ['header #sand', 'header #gold', 'header #distance'];
+      const words = ['header #sand', 'header #gold', 'header #distance', 'header #pearls'];
       const check = async (selectors: string[], within: { width: number; height: number }) => {
         const boxes = await Promise.all(selectors.map(box));
         boxes.forEach((a, i) => {
@@ -359,7 +368,7 @@ for (const [width, height] of [
     await withGame(page, 'debug=paused', async () => {
       await page.evaluate(() => (window.undertow!.state.placed.seen = true));
       await give(page, 1e8, 1e4);
-      await expect(system(page, 'boulders')).toBeVisible();
+      await expect(system(page, 'reef')).toBeVisible();
       /** Whether no system button that is seen lies under or over what `selector` names. */
       const clear = (selector: string) =>
         page.evaluate((selector) => {

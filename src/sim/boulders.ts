@@ -91,14 +91,17 @@ export function forget(boulders: Boulders, k: number): void {
   z[boulders.count] = 0;
 }
 
-/** Whether a boulder can lie there: on low ground, with no cap over it and no other boulder. */
-export function hasRoom({ rock, capTop, boulder }: World, x: number, z: number, content: BouldersContent): boolean {
+/** Whether a boulder can lie there: on low ground, with no cap over it, no other boulder and no reef. */
+export function hasRoom(
+  { rock, capTop, boulder, coral }: World, x: number, z: number, content: BouldersContent,
+): boolean {
   const { high } = content;
   const half = footOf(content);
   for (let row = z - half; row <= z + half; row++) {
     for (let i = row * WIDTH + x - half; i <= row * WIDTH + x + half; i++) {
       // Higher than this, its top would count as cliff.
-      if (rock[i]! > CLIFF_TOP - high - 0.5 || capTop[i] !== 0 || boulder[i] !== 0) return false;
+      if (rock[i]! > CLIFF_TOP - high - 0.5 || capTop[i] !== 0) return false;
+      if (boulder[i] !== 0 || coral[i] !== 0) return false;
     }
   }
   return true;

@@ -6,6 +6,7 @@ import { buildLand, layerAtDepth } from './land';
 import { clearPlaced, createPlaced, type Placed } from './placed';
 import { resetMoon, type Moon } from './moon';
 import { createRandom, seedRandom } from './random';
+import { clearReefs, createReefs, type Reefs } from './reefs';
 import { createResonance, resetResonance, type Resonance } from './resonance';
 import { createLevels, setLevels } from './upgrades';
 
@@ -34,6 +35,8 @@ export interface World {
   readonly ore: Float32Array;
   /** How much of `rock` is a boulder that lies on it. 0 where there is none. */
   readonly boulder: Float32Array;
+  /** How much of `rock` is the coral of a reef. Never where there is a boulder. */
+  readonly coral: Float32Array;
   /** The bed the water feels. It follows `rock + sand`, but smoothly. */
   readonly bed: Float32Array;
   /** Water depth above `bed`. */
@@ -62,8 +65,9 @@ export interface GameState {
   /** Sand and gold earned. */
   sand: number;
   gold: number;
-  /** Nothing earns these yet. */
+  /** Reefs make them. */
   pearls: number;
+  /** Nothing earns these yet. */
   phases: number;
   /** Level of each upgrade, by its ID. See upgrades.ts. */
   readonly upgrades: Record<string, number>;
@@ -77,6 +81,7 @@ export interface GameState {
   readonly resonance: Resonance;
   readonly boulders: Boulders;
   readonly placed: Placed;
+  readonly reefs: Reefs;
   readonly crabs: Crabs;
   readonly world: World;
 }
@@ -101,6 +106,7 @@ export function createState(content: Content, seed: number, offset = 0): GameSta
     resonance: createResonance(),
     boulders: createBoulders(content.boulders),
     placed: createPlaced(content.boulders),
+    reefs: createReefs(content.reef),
     crabs: createCrabs(content.crabs),
     world: {
       floor: column(),
@@ -114,6 +120,7 @@ export function createState(content: Content, seed: number, offset = 0): GameSta
       rockType: new Uint8Array(N),
       ore: column(),
       boulder: column(),
+      coral: column(),
       bed: column(),
       water: column(),
       flowX: column(),
@@ -145,6 +152,7 @@ export function buildWorld(state: GameState, content: Content, seed: number, off
   resetResonance(state.resonance, content.resonance);
   clearBoulders(state.boulders);
   clearPlaced(state.placed);
+  clearReefs(state.reefs);
   clearCrabs(state.crabs);
   for (const array of Object.values(state.world) as (Float32Array | Uint8Array)[]) array.fill(0);
   buildLand(state.world, content, state.seed, offset);

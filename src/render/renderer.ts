@@ -7,7 +7,8 @@ import { CUBES_PER_CRAB, crabCubes } from './crab-cubes';
 import type { Effects } from './effects';
 import { CUBE_NUMBERS, moonCubes } from './moon-cubes';
 import type { Pulse } from './pulse';
-import { BOULDER, PLACED, COLUMN_FRAGMENT, COLUMN_VERTEX, CUBE_FRAGMENT, CUBE_VERTEX } from './shaders';
+import { reefCubeCount, reefCubes } from './reef-cubes';
+import { BOULDER, PLACED, REEF, COLUMN_FRAGMENT, COLUMN_VERTEX, CUBE_FRAGMENT, CUBE_VERTEX } from './shaders';
 import { CUBE, GOLD, ROCK, SAND, WATER, type Spray } from './spray';
 
 /** Corners of the four faces of a box that can be seen: top, front, right and left. */
@@ -26,9 +27,10 @@ const NO_WATER = -9;
 /** Less water than this is not drawn. */
 const LEAST_WATER = 0.25;
 
-/** What the stencil holds where a crab is seen, and where a placed boulder is or will be. */
+/** What the stencil holds where a crab is seen, and where a placed boulder or a reef is or will be. */
 const CRABS = 1;
 const BOULDERS = 2;
+const REEFS = 3;
 
 const SPRAY_COLOURS: Readonly<Record<number, readonly [number, number, number]>> = {
   [WATER]: [0.9, 0.97, 0.95],
@@ -39,8 +41,8 @@ const SPRAY_COLOURS: Readonly<Record<number, readonly [number, number, number]>>
 
 const COLUMN_UNIFORMS = [
   'view', 'moon', 'time', 'glow', 'flash', 'offset', 'wide', 'rows', 'pass', 'A', 'B', 'C',
-  'rockColour', 'bandColour', 'boulderColour', 'placedColour', 'mud', 'sky', 'pointRock', 'pointSand',
-  'pointBoulder',
+  'rockColour', 'bandColour', 'boulderColour', 'placedColour', 'reefColour', 'mud', 'sky', 'pointRock', 'pointSand',
+  'pointBoulder', 'pointReef',
 ] as const;
 const CUBE_UNIFORMS = ['view', 'at', 'swell', 'tint'] as const;
 
@@ -60,6 +62,8 @@ interface Resources {
   readonly crabBuffer: WebGLBuffer;
   readonly boulderBoxes: WebGLVertexArrayObject;
   readonly boulderBuffer: WebGLBuffer;
+  readonly reefBoxes: WebGLVertexArrayObject;
+  readonly reefBuffer: WebGLBuffer;
   readonly textures: readonly WebGLTexture[];
 }
 
@@ -113,6 +117,8 @@ export class Renderer {
   private readonly boulderColour: Float32Array;
   private readonly placedColour: Colour;
   private readonly boulderLook: ViewContent['effects']['boulders'];
+  private readonly reef: ViewContent['reef'];
+  private readonly reefLook: ViewContent['effects']['reefs'];
   private readonly mud: Float32Array;
   private resources: Resources | null = null;
 
@@ -126,6 +132,7 @@ export class Renderer {
   private readonly sprayNumbers: Float32Array;
   private readonly crabNumbers: Float32Array;
   private readonly boulderNumbers: Float32Array;
+  private readonly reefNumbers: Float32Array;
   /** 1 for each column where one of the player's boulders lies. */
   private readonly own = new Uint8Array(N);
   private readonly moonNumbers = moonCubes();
@@ -164,11 +171,14 @@ export class Renderer {
     this.boulderColour = new Float32Array(view.boulder);
     this.placedColour = view.placedBoulder;
     this.boulderLook = view.effects.boulders;
+    this.reef = view.reef;
+    this.reefLook = view.effects.reefs;
     this.mud = new Float32Array(cloud);
     this.texels = Array.from({ length: TEXTURES }, () => new Float32Array(N * 4));
     this.sprayNumbers = new Float32Array(view.spray.max * CUBE_NUMBERS);
     this.crabNumbers = new Float32Array(crabs * CUBES_PER_CRAB * CUBE_NUMBERS);
     this.boulderNumbers = new Float32Array(boulderCubeCount(placed) * CUBE_NUMBERS);
+    this.reefNumbers = new Float32Array(reefCubeCount(view.reef) * CUBE_NUMBERS);
     this.start();
   }
 
@@ -204,6 +214,9 @@ export class Renderer {
     const boulderBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, boulderBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, this.boulderNumbers.byteLength, gl.DYNAMIC_DRAW);
+    const reefBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, reefBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, this.reefNumbers.byteLength, gl.DYNAMIC_DRAW);
 
     this.resources = {
       columns,
@@ -218,6 +231,8 @@ export class Renderer {
       crabBuffer,
       boulderBoxes: this.createBox(box, boulderBuffer),
       boulderBuffer,
+      reefBoxes: this.createBox(box, reefBuffer),
+      reefBuffer,
       textures: Array.from({ length: TEXTURES }, (_, k) => this.createTexture(k)),
     };
     this.fresh = true;
@@ -273,7 +288,7 @@ export class Renderer {
   /** Copies the coast into `texels`, and notes what changed. */
   private read({ world, placed }: GameState): void {
     const { rock, sand, gold, capBottom, capTop, health, floor, ore, bed, water, foam } = world;
-    const { cloud, rockType, boulder } = world;
+    const { cloud, rockType, boulder, coral } = world;
     const { firstChanged, lastChanged } = this;
     const [a, b, c] = this.texels as [Float32Array, Float32Array, Float32Array];
     const { own } = this;
@@ -314,7 +329,7 @@ export class Renderer {
           b[k + 3] = mud;
           changedB = true;
         }
-        const layer = rockType[i]! + (boulder[i]! > 0 ? (own[i] === 1 ? PLACED : BOULDER) : 0);
+        const layer = rockType[i]! + (boulder[i]! > 0 ? (own[i] === 1 ? PLACED : BOULDER) : coral[i]! > 0 ? REEF : 0);
         if (
           c[k] !== floor[i] || c[k + 1] !== ore[i] || c[k + 2] !== health[i] || c[k + 3] !== layer
         ) {
@@ -375,7 +390,7 @@ export class Renderer {
 
   /**
    * Draws the state as it is now. It never changes it. With `still`, light on water stands still. `held` is
-   * the boulder that is carried.
+   * the boulder or the reef seed that is carried.
    */
   draw(
     state: GameState, camera: Camera, effects: Effects, spray: Spray, pulse: Pulse, still: boolean,
@@ -408,12 +423,14 @@ export class Renderer {
     gl.uniform1f(column.pointRock, pulse.of('cliff', still));
     gl.uniform1f(column.pointSand, pulse.of('sand', still));
     gl.uniform1f(column.pointBoulder, pulse.of('boulders', still));
+    gl.uniform1f(column.pointReef, pulse.of('reef', still));
     gl.uniform1f(column.flash, effects.flash);
     gl.uniform1f(column.offset, state.offset);
     gl.uniform3fv(column.rockColour, this.rockColours);
     gl.uniform3fv(column.bandColour, this.bandColours);
     gl.uniform3fv(column.boulderColour, this.boulderColour);
     gl.uniform3fv(column.placedColour, this.placedColour);
+    gl.uniform3fv(column.reefColour, this.reef.colour);
     gl.uniform3fv(column.mud, this.mud);
     gl.uniform3fv(column.sky, effects.light);
     gl.uniform1i(column.wide, NX);
@@ -452,23 +469,25 @@ export class Renderer {
       gl.stencilFunc(gl.ALWAYS, 0, 255);
       crabCount = count;
     }
+    const boulderHeld = held && !held.seed ? held : null;
     let onBed = 0;
     const litBoulders = pulse.of('boulders', still);
-    if (held || state.placed.count > 0) {
-      const cubes = boulderCubes(state, held, this.boulderLook.above, this.placedColour, this.boulderNumbers);
+    if (boulderHeld || state.placed.count > 0) {
+      const cubes = boulderCubes(
+        state, boulderHeld, this.boulderLook.above, this.placedColour, this.boulderNumbers,
+      );
       onBed = cubes.onBed;
-      const { carried } = cubes;
-      gl.bindVertexArray(resources.boulderBoxes);
-      gl.uniform1f(cube.tint, litBoulders);
-      gl.bindBuffer(gl.ARRAY_BUFFER, resources.boulderBuffer);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.boulderNumbers, 0, (onBed + carried) * CUBE_NUMBERS);
-      // The stencil keeps where those on the bed can be seen, and not where the carried one hides them.
-      gl.enable(gl.STENCIL_TEST);
-      gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
-      gl.stencilFunc(gl.ALWAYS, BOULDERS, 255);
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, BOX_VERTICES, onBed);
-      gl.stencilFunc(gl.ALWAYS, 0, 255);
-      if (carried > 0) this.drawFrom(resources.boulderBuffer, onBed, carried);
+      const { boulderBoxes, boulderBuffer } = resources;
+      this.drawLying(resources, boulderBoxes, boulderBuffer, this.boulderNumbers, cubes, litBoulders, BOULDERS);
+    }
+    const seedHeld = held?.seed ? held : null;
+    let reefCount = 0;
+    const litReefs = pulse.of('reef', still);
+    if (seedHeld || state.reefs.count > 0) {
+      const cubes = reefCubes(state, seedHeld, this.reefLook.above, this.reef, this.reef, this.reefNumbers);
+      reefCount = cubes.onBed;
+      const { reefBoxes, reefBuffer } = resources;
+      this.drawLying(resources, reefBoxes, reefBuffer, this.reefNumbers, cubes, litReefs, REEFS);
     }
     if (spray.count > 0) {
       this.readSpray(spray, effects.glow);
@@ -500,6 +519,30 @@ export class Renderer {
         resources, resources.boulderBoxes, onBed, litBoulders, BOULDERS, this.boulderLook.throughWater,
       );
     }
+    if (reefCount > 0) {
+      this.drawAgain(resources, resources.reefBoxes, reefCount, litReefs, REEFS, this.reefLook.throughWater);
+    }
+  }
+
+  /**
+   * Draws what the player has put on the bed, and what is carried over it. The stencil keeps `mark` where
+   * those on the bed can be seen, and not where the carried one hides them.
+   */
+  private drawLying(
+    { cubeUniforms: cube }: Resources, boxes: WebGLVertexArrayObject, buffer: WebGLBuffer, numbers: Float32Array,
+    { onBed, carried }: { readonly onBed: number; readonly carried: number }, lit: number, mark: number,
+  ): void {
+    const { gl } = this;
+    gl.bindVertexArray(boxes);
+    gl.uniform1f(cube.tint, lit);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, numbers, 0, (onBed + carried) * CUBE_NUMBERS);
+    gl.enable(gl.STENCIL_TEST);
+    gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+    gl.stencilFunc(gl.ALWAYS, mark, 255);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, BOX_VERTICES, onBed);
+    gl.stencilFunc(gl.ALWAYS, 0, 255);
+    if (carried > 0) this.drawFrom(buffer, onBed, carried);
   }
 
   /** Draws `count` cubes of a buffer from number `first` on. */
@@ -516,7 +559,7 @@ export class Renderer {
   }
 
   /**
-   * What is on the bed would hardly be seen. So crabs and the player's boulders are drawn over the water
+   * What is on the bed would hardly be seen. So crabs, reefs and the player's boulders are drawn over the water
    * too, as clearly as `through`, where the stencil holds `mark`.
    */
   private drawAgain(

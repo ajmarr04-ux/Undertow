@@ -1,5 +1,7 @@
 import { expect, type Page } from '@playwright/test';
+import reef from '../../src/content/reef.json' with { type: 'json' };
 import type { Game } from '../../src/game';
+import { sandForHeight } from '../../src/sim/reefs';
 import { serveBuild } from '../subfolder';
 
 declare global {
@@ -45,6 +47,30 @@ export async function playSteps(page: Page, steps: number): Promise<void> {
     timeout: 10 * 60_000,
   });
 }
+
+/**
+ * Makes reef `k` as high as that, as if it had grown in the meantime, with `scar` for how much of it a surge
+ * has broken off.
+ */
+export const setReef = (page: Page, k: number, height: number, scar = 0): Promise<void> =>
+  page.evaluate(
+    ({ k, height, scar, sand, shape, tread }) => {
+      const { reefs, world } = window.undertow!.state;
+      reefs.sand[k] = sand;
+      reefs.scar[k] = scar;
+      shape.forEach((row, r) =>
+        row.forEach((share, c) => {
+          if (share === 0) return;
+          const i = (reefs.z[k]! + r - (shape.length - 1) / 2) * 240 + reefs.x[k]! + c - (row.length - 1) / 2;
+          world.rock[i]! -= world.coral[i]!;
+          world.coral[i] = Math.max(1, Math.round((height * share) / tread)) * tread;
+          world.rock[i]! += world.coral[i]!;
+        }),
+      );
+    },
+    // A little more than that, so that it does not fall short of a tread.
+    { k, height, scar, sand: sandForHeight(reef, height + 0.01), shape: reef.shape, tread: reef.tread },
+  );
 
 /** How far apart two screenshots are: the mean difference of a colour, from 0 to 255. */
 export const difference = (page: Page, a: Buffer, b: Buffer): Promise<number> =>

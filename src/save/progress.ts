@@ -7,6 +7,7 @@ import { buildWorld, type GameState } from '../sim/state';
 import { applyCoast, type Coast } from './coast';
 import type { SaveContent } from './content';
 import { applyPlaced } from './placed';
+import { applyReefs } from './reefs';
 
 /** What a player has earned and bought. None of it is ever lost to a damaged coast. */
 export interface Progress {
@@ -116,7 +117,8 @@ export function takeProgress(state: GameState, kept: Progress): Progress {
 
 /**
  * Puts a saved game into `state`. Without a coast, one is built again from seed, sea and distance.
- * The moon and the rhythm then start afresh, and all the player's boulders are in the hand.
+ * The moon and the rhythm then start afresh, and all the player's boulders and reef seeds are
+ * in the hand.
  */
 export function restoreGame(
   state: GameState,
@@ -140,4 +142,6 @@ export function restoreGame(
   state.phases = progress.phases;
   setLevels(state, progress.upgrades);
   state.resonance.level = Math.min(maxResonance, progress.upgrades[RESONANCE] ?? 0);
+  // Last, because the levels say how many seeds there are.
+  applyReefs(state, coast?.reefs ?? [], content);
 }

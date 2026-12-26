@@ -155,10 +155,10 @@ header b {
   outline: 3px solid var(--moon);
 }
 
-/* The boulders in the hand: over the arrow on the right, where a thumb can drag them onto the bed. */
-#hand {
+/* What is in the hand, where a thumb can drag it onto the bed: boulders over the arrow on the right, and
+   reef seeds over the one on the left. */
+.hand {
   position: fixed;
-  right: calc(var(--side) + max(8px, env(safe-area-inset-right)));
   bottom: calc(var(--sheet) + (100% - var(--sheet)) * 0.3 + 56px);
   display: grid;
   place-items: center;
@@ -173,13 +173,22 @@ header b {
   touch-action: none;
 }
 
-#hand[hidden],
-#app:has(#save-panel:not([hidden])) #hand,
-#app:has(#away:not([hidden])):not([data-shop]) #hand {
+#hand {
+  right: calc(var(--side) + max(8px, env(safe-area-inset-right)));
+}
+
+#seeds {
+  left: max(8px, env(safe-area-inset-left));
+  color: #ff9aa2;
+}
+
+.hand[hidden],
+#app:has(#save-panel:not([hidden])) .hand,
+#app:has(#away:not([hidden])):not([data-shop]) .hand {
   display: none;
 }
 
-#hand svg {
+.hand svg {
   grid-area: 1 / 1;
   width: 32px;
   height: 32px;
@@ -187,14 +196,14 @@ header b {
   shape-rendering: crispEdges;
 }
 
-#hand b {
+.hand b {
   grid-area: 1 / 1;
   color: #181b42;
   font-size: 20px;
   line-height: 1;
 }
 
-#hand:focus-visible {
+.hand:focus-visible {
   outline: 3px solid var(--moon);
   outline-offset: 2px;
 }
@@ -206,7 +215,7 @@ header b {
   bottom: calc(var(--sheet) + max(12px, env(safe-area-inset-bottom)));
 }
 
-/* Six fit beside the save button on most phones. On a narrower window the rest go in a second row. */
+/* Six fit beside the save button on most phones, and seven on a large one. The rest go in a second row. */
 #systems {
   position: fixed;
   right: calc(var(--side) + max(8px, env(safe-area-inset-right)) + 67px);
@@ -589,13 +598,51 @@ header b {
   }
 }
 
+@media (max-width: 420px) {
+  #app:has(.system:nth-child(7):not([hidden])) #hint {
+    bottom: calc(136px + env(safe-area-inset-bottom));
+  }
+}
+
 @media (max-width: 356px), (max-width: 640px) and (max-height: 420px) {
   #app[data-shop]:has(.system:nth-child(6):not([hidden])) .turn {
     bottom: calc(var(--sheet) + 120px + env(safe-area-inset-bottom));
   }
 
-  #app[data-shop]:has(.system:nth-child(6):not([hidden])) #hand {
+  #app[data-shop]:has(.system:nth-child(6):not([hidden])) .hand {
     bottom: calc(var(--sheet) + 176px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 420px), (max-width: 760px) and (max-height: 420px) {
+  #app[data-shop]:has(.system:nth-child(7):not([hidden])) .turn {
+    bottom: calc(var(--sheet) + 120px + env(safe-area-inset-bottom));
+  }
+
+  #app[data-shop]:has(.system:nth-child(7):not([hidden])) .hand {
+    bottom: calc(var(--sheet) + 176px + env(safe-area-inset-bottom));
+  }
+}
+
+/* With pearls there are four numbers at the top. */
+@media (max-width: 480px) {
+  header:has(#pearls:not([hidden])) {
+    gap: 12px;
+  }
+
+  header:has(#pearls:not([hidden])) b {
+    font-size: 22px;
+  }
+}
+
+/* The same beside the shop on a phone that lies on its side. */
+@media (max-width: 760px) and (max-height: 420px) {
+  #app[data-shop] header:has(#pearls:not([hidden])) {
+    gap: 12px;
+  }
+
+  #app[data-shop] header:has(#pearls:not([hidden])) b {
+    font-size: 22px;
   }
 }
 

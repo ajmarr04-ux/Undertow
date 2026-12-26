@@ -110,6 +110,7 @@ function needing(lesson: Lesson): Rig {
   if (lesson === 'rhythm') state.resonance.level = 1;
   if (lesson === 'push') state.upgrades['crab.count'] = 1;
   if (lesson === 'boulder') leaveBoulder(state, content, 120, 34);
+  if (lesson === 'reef') state.upgrades['reef.seed'] = 1;
   if (lesson === 'travel') rig.played = NUMBERS.travelAfterSeconds * TICKS_PER_SECOND;
   return rig;
 }
@@ -128,13 +129,17 @@ const DO: Record<Lesson, (rig: Rig) => void> = {
     const [lifted] = rig.sim.step(STILL, [{ type: 'lift', x: 120, z: 34 }]);
     rig.hints.step(STILL, 0, 0, [lifted!], true);
   },
+  reef: (rig) => {
+    const [planted] = rig.sim.step(STILL, [{ type: 'plant', x: 120, z: 34 }]);
+    rig.hints.step(STILL, 0, 0, [planted!], true);
+  },
   travel: (rig) => rig.dragTo(NX / 2 + NUMBERS.travelColumns + 5, rig.state.moon.targetZ, 120),
 };
 
 describe('the words of the hints', () => {
   it('are one line of at most 12 words, one for every lesson', () => {
     expect(Object.keys(screen.text.hints).sort()).toEqual([...ORDER].sort());
-    expect(ORDER.length).toBe(7);
+    expect(ORDER.length).toBe(8);
     for (const line of Object.values(screen.text.hints)) {
       expect(line.trim().length).toBeGreaterThan(0);
       expect(line).not.toContain('\n');
@@ -158,6 +163,7 @@ describe.each(ALL)('the hint to %s', (lesson) => {
     again.state.sand = 100;
     again.state.resonance.level = 1;
     again.state.upgrades['crab.count'] = 1;
+    again.state.upgrades['reef.seed'] = 2;
     again.played = 100_000;
     again.hints.step(STILL, 0, 0, [{ type: 'slab', columns: 20, x: 0, z: 0 }], true);
     again.shown.clear();

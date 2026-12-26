@@ -2,10 +2,14 @@ import type { Held } from '../render/boulder-cubes';
 import { NX } from '../sim/constants';
 import type { Content } from '../sim/content';
 import { gripAt, restFor } from '../sim/placed';
+import { isRooted, seedRestFor, seedsInHand } from '../sim/reefs';
 import type { Command } from '../sim/sim';
 import type { GameState } from '../sim/state';
 import type { Boulders } from './controls';
 import type { ScreenContent } from './content';
+
+/** What is carried. */
+export type Kind = 'boulder' | 'seed';
 
 /** What a boulder in the hand needs to know of the picture. The camera is one. */
 export interface BedSight {
@@ -21,16 +25,18 @@ export interface CarryActions {
   numbers(): Content;
   /** There was a boulder, but the player has as many as there can be: `most`. */
   full(most: number): void;
+  /** There was a reef that has taken root. */
+  rooted(): void;
   /** It could not land where it was let go. */
-  noRoom(): void;
+  noRoom(kind: Kind): void;
   /** The browser took the press away, so it was not let go anywhere. */
-  kept(): void;
+  kept(kind: Kind): void;
 }
 
 /**
- * The boulder that a press carries over the bed. The press itself is in controls.ts. Nothing here changes
- * the state: what it wants goes to the simulation as commands. While a boulder is carried the simulation
- * counts it as in the hand, so it is never lost, however the press ends.
+ * The boulder or the reef seed that a press carries over the bed. The press itself is in controls.ts.
+ * Nothing here changes the state: what it wants goes to the simulation as commands. While something is
+ * carried the simulation counts it as in the hand, so it is never lost, however the press ends.
  */
 export class Carry implements Boulders {
   private readonly state: GameState;
@@ -39,6 +45,7 @@ export class Carry implements Boulders {
   private readonly content: ScreenContent['controls']['boulder'];
   private readonly actions: CarryActions;
   private carrying = false;
+  private kind: Kind = 'boulder';
   /** Where the press is, and where it was when it took the boulder. */
   private x = 0;
   private y = 0;
@@ -73,46 +80,70 @@ export class Carry implements Boulders {
     return this.carrying;
   }
 
+  /** What is carried, or null. */
+  get what(): Kind | null {
+    return this.carrying ? this.kind : null;
+  }
+
   lift(x: number, y: number, touch: boolean): boolean {
     const { state, sight, content } = this;
-    const { world } = state;
+    const { world, reefs } = state;
     let nearest = touch ? content.touchReach : content.reach;
     let at: { x: number; z: number } | null = null;
-    for (const list of [state.placed, state.boulders]) {
+    let reef = -1;
+    for (const list of [state.placed, state.boulders, reefs]) {
       for (let k = 0; k < list.count; k++) {
         const [column, row] = [list.x[k]!, list.z[k]!];
         const i = row * NX + column;
-        const seen = sight.project(column + 0.5, world.rock[i]! - world.boulder[i]! / 2, row + 0.5);
+        const high = world.boulder[i]! + world.coral[i]!;
+        const seen = sight.project(column + 0.5, world.rock[i]! - high / 2, row + 0.5);
         const far = Math.hypot(seen.x - x, seen.y - y);
         if (far >= nearest) continue;
         nearest = far;
         at = { x: column, z: row };
+        reef = list === reefs ? k : -1;
       }
     }
     if (!at) return false;
-    const { boulders } = this.actions.numbers();
-    if (gripAt(state, boulders, at.x, at.z) !== 'free') {
-      this.actions.full(boulders.hand.placed);
-      return false;
+    const { boulders, reef: numbers } = this.actions.numbers();
+    if (reef >= 0) {
+      if (isRooted(state, numbers, reef)) {
+        this.actions.rooted();
+        return false;
+      }
+      this.actions.ask({ type: 'uproot', ...at });
+    } else {
+      if (gripAt(state, boulders, at.x, at.z) !== 'free') {
+        this.actions.full(boulders.hand.placed);
+        return false;
+      }
+      this.actions.ask({ type: 'lift', ...at });
     }
-    this.actions.ask({ type: 'lift', ...at });
     const i = at.z * NX + at.x;
-    const ground = world.rock[i]! - world.boulder[i]! + world.sand[i]!;
+    const ground = world.rock[i]! - world.boulder[i]! - world.coral[i]! + world.sand[i]!;
     const from = sight.project(at.x + 0.5, ground, at.z + 0.5);
-    this.begin(x, y, touch, at);
+    this.begin(reef >= 0 ? 'seed' : 'boulder', x, y, touch, at);
     this.asideX = from.x - x;
     this.asideY = from.y - y;
     return true;
   }
 
-  fromHand(x: number, y: number, touch: boolean): boolean {
-    if (this.state.placed.hand === 0) return false;
-    this.begin(x, y, touch, null);
+  /** How many of that kind the player has in the hand, with the one that is carried. */
+  inHand(kind: Kind): number {
+    return kind === 'seed' ? seedsInHand(this.state, this.actions.numbers().reef) : this.state.placed.hand;
+  }
+
+  fromHand(kind: Kind, x: number, y: number, touch: boolean): boolean {
+    if (this.inHand(kind) === 0) return false;
+    this.begin(kind, x, y, touch, null);
     return true;
   }
 
-  private begin(x: number, y: number, touch: boolean, home: { x: number; z: number } | null): void {
+  private begin(
+    kind: Kind, x: number, y: number, touch: boolean, home: { x: number; z: number } | null,
+  ): void {
     this.carrying = true;
+    this.kind = kind;
     this.x = this.startX = x;
     this.y = this.startY = y;
     this.asideX = this.asideY = 0;
@@ -135,38 +166,46 @@ export class Carry implements Boulders {
   put(): void {
     const { rest } = this.held()!;
     this.carrying = false;
-    if (rest) this.actions.ask({ type: 'place', ...rest });
-    else this.actions.noRoom();
+    if (rest) this.ask(this.kind, rest.x, rest.z);
+    else this.actions.noRoom(this.kind);
   }
 
   drop(): void {
     if (!this.carrying) return;
     this.carrying = false;
-    this.actions.kept();
+    this.actions.kept(this.kind);
   }
 
   /** Puts one from the hand down under the moon, for a tap on the hand and for the keyboard. */
-  putUnderMoon(): void {
+  putUnderMoon(kind: Kind = this.kind): void {
     this.carrying = false;
-    const { moon, placed } = this.state;
-    if (placed.hand === 0) return;
-    this.actions.ask({ type: 'place', x: Math.floor(moon.x), z: Math.floor(moon.z) });
+    if (this.inHand(kind) === 0) return;
+    const { moon } = this.state;
+    this.ask(kind, Math.floor(moon.x), Math.floor(moon.z));
+  }
+
+  private ask(kind: Kind, x: number, z: number): void {
+    this.actions.ask({ type: kind === 'seed' ? 'plant' : 'place', x, z });
   }
 
   /** What to draw, or null when nothing is carried. */
   held(): Held | null {
     if (!this.carrying) return null;
-    const { state, found, home } = this;
+    const { state, found, home, kind } = this;
+    const { boulders, reef } = this.actions.numbers();
     const over = home !== null || this.look();
     if (!home && over) {
       this.overX = Math.floor(found[0]!);
       this.overZ = Math.floor(found[1]!);
     }
     const [x, z] = [this.overX, this.overZ];
-    const i = over ? restFor(state, this.actions.numbers().boulders, x, z) : -1;
-    if (i < 0) return { x, z, rest: null };
+    const lies = (): number =>
+      kind === 'seed' ? seedRestFor(state, reef, x, z) : restFor(state, boulders, x, z);
+    const i = over ? lies() : -1;
+    const seed = kind === 'seed' ? ({ seed: true } as const) : {};
+    if (i < 0) return { x, z, rest: null, ...seed };
     const rest = { x: i % NX, z: Math.floor(i / NX) };
-    return { ...rest, rest };
+    return { ...rest, rest, ...seed };
   }
 
   /** Finds the ground that the boulder is held over. Returns whether there is any. */

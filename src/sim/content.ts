@@ -427,6 +427,58 @@ export interface BeamContent {
   readonly most: number;
 }
 
+/** Reefs grow on the sea bed out of the sand that settles there. See reefs.ts. */
+export interface ReefContent {
+  /** How many seeds the player has. Upgrades add to it, and there is room for `most`. */
+  readonly count: number;
+  readonly most: number;
+  /** There is room for so many more that grow from chipped pieces. */
+  readonly wild: number;
+  /** A seed that is let go is planted at most so many columns away from there. */
+  readonly near: number;
+  /** It holds on to no ground higher than this, so that no reef is ever as high as the cliff. */
+  readonly highest: number;
+  /** From this height on it has taken root, and can no longer be picked up. */
+  readonly root: number;
+  /** Rows of columns, with the share of the height that each has. 0 is no part of the reef. */
+  readonly shape: readonly (readonly number[])[];
+  /** How high it can grow in its middle, and how high a seed is. */
+  readonly high: number;
+  readonly seed: number;
+  /** The coral of each column has a whole number of steps this high. */
+  readonly tread: number;
+  /** From this height on it is grown. */
+  readonly grown: number;
+  readonly grow: {
+    readonly everyTicks: number;
+    /** It grows where the water over it has lately been slower than this, taken together. */
+    readonly speed: number;
+    /** The share of a speed that still counts after a step. */
+    readonly keep: number;
+    /** It binds the sand up to so many columns around it, but leaves `least` on each. */
+    readonly reach: number;
+    readonly least: number;
+    /** The most it grows in a second. Only upgrades change it. */
+    readonly rate: number;
+    /** One unit of sand makes so much coral, which is full of holes. */
+    readonly perSand: number;
+  };
+  /** A strong crest over a grown one leaves `pearls` when the streak multiplies by `multiplier` or more. */
+  readonly crest: { readonly multiplier: number; readonly pearls: number };
+  /** A surge that is faster than `speed` anywhere over a grown one chips it. */
+  readonly chip: {
+    readonly speed: number;
+    /** It is over when the water is slower than this share of `speed`. */
+    readonly endsBelow: number;
+    /** What is lost of the height, and what that leaves. */
+    readonly height: number;
+    readonly pearls: number;
+    /** Whether the piece grows into a new reef, up to `throw` columns away. Only upgrades change it. */
+    readonly spill: boolean;
+    readonly throw: number;
+  };
+}
+
 /** Mud in the water. */
 export interface CloudContent {
   /** Waves lose this much more energy in water that is fully clouded, as a share. */
@@ -604,6 +656,7 @@ export interface Content {
   readonly layers: LayersContent;
   readonly bed: BedContent;
   readonly boulders: BouldersContent;
+  readonly reef: ReefContent;
   readonly cloud: CloudContent;
   readonly moon: MoonContent;
   readonly water: WaterContent;

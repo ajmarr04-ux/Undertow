@@ -3,6 +3,7 @@ import { ROWS_PER_METRE, Z0 } from '../sim/constants';
 import type { MoonInput } from '../sim/moon';
 import type { SimEvent } from '../sim/sim';
 import type { GameState } from '../sim/state';
+import type { Earned } from './announcer';
 import type { ScreenContent } from './content';
 import { formatBalance } from './format';
 import { Hints, type HintWorld } from './hints';
@@ -38,11 +39,12 @@ class Counter {
   }
 }
 
-/** Sand, gold, distance, the multiplier and one line of help. */
+/** Sand, gold, pearls, distance, the multiplier and one line of help. */
 export class Hud {
   private readonly content: ScreenContent;
   private readonly sand: Counter;
   private readonly gold: Counter;
+  private readonly pearls: Counter;
   private readonly distance: Counter;
   private readonly multiplier = document.createElement('output');
   private readonly hint = document.createElement('p');
@@ -60,6 +62,7 @@ export class Hud {
     const header = document.createElement('header');
     this.sand = new Counter(header, 'sand', text.sand);
     this.gold = new Counter(header, 'gold', text.gold);
+    this.pearls = new Counter(header, 'pearls', text.pearls);
     this.distance = new Counter(header, 'distance', text.carved);
     this.multiplier.id = 'multiplier';
     this.multiplier.setAttribute('aria-label', text.multiplier);
@@ -127,7 +130,7 @@ export class Hud {
   /** The slow part, which needs to be right only a few times a second. */
   count(
     state: GameState,
-    earned: { readonly sand: number; readonly gold: number },
+    earned: Earned,
     world: HintWorld,
   ): void {
     const { text } = this.content;
@@ -135,8 +138,10 @@ export class Hud {
     // Hidden until first earned, and not again when it is all spent.
     this.sand.hidden = Math.floor(earned.sand) === 0;
     this.gold.hidden = Math.floor(earned.gold) === 0;
+    this.pearls.hidden = Math.floor(earned.pearls) === 0;
     this.sand.set(sand);
     this.gold.set(Math.floor(state.gold));
+    this.pearls.set(Math.floor(state.pearls));
     this.distance.set(metresCarved(state), ' m');
     if (this.held > 0) return;
     const lesson = this.hints.choose(world);

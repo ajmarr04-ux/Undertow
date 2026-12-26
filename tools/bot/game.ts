@@ -3,6 +3,7 @@ import { DEEP, NX, NZ, ROWS_PER_METRE, TICKS_PER_SECOND, Z0 } from '../../src/si
 import type { Content, Currency } from '../../src/sim/content';
 import { layRock } from '../../src/sim/land';
 import { mixSeed } from '../../src/sim/noise';
+import { seedsInHand } from '../../src/sim/reefs';
 import { Sim, type Command } from '../../src/sim/sim';
 import type { Offer } from '../../src/sim/shop';
 import { createState, type GameState } from '../../src/sim/state';
@@ -10,7 +11,7 @@ import { buy } from '../../src/sim/upgrades';
 import { Player, type Habits } from './players';
 
 /** A moment that a game can reach by itself. The times to reach them at are in milestones.ts. */
-export type Moment = 'slab' | 'purchase' | 'resonance' | 'crab' | 'flint' | 'boulder';
+export type Moment = 'slab' | 'purchase' | 'resonance' | 'crab' | 'flint' | 'boulder' | 'pearl';
 
 export interface Purchase {
   /** Seconds from the start of the game. */
@@ -26,6 +27,7 @@ export interface Mark {
   readonly at: number;
   readonly sand: number;
   readonly gold: number;
+  readonly pearls: number;
   readonly rows: number;
 }
 
@@ -58,6 +60,8 @@ export interface GameResult {
 
 const NOTHING: readonly Command[] = [];
 const FLINT = 1;
+/** Where they plant reefs: well before the cliff, under wherever the moon then is along the coast. */
+const PLANT_ROW = 38;
 
 /** Rows the coast has been carved. */
 const carved = ({ offset, world }: GameState): number => offset + averageFace(world) - Z0;
@@ -109,6 +113,7 @@ export function playGame(
     at,
     sand: state.sand + spent.sand,
     gold: state.gold + spent.gold,
+    pearls: state.pearls + spent.pearls,
     rows: carved(state) + rowsLeft,
   });
   const note = ({ id, level, price, currency }: Offer): void => {
@@ -124,8 +129,9 @@ export function playGame(
     const length = to.at - from.at;
     const skipped = Math.min(shortcut.most, Math.round((shortcut.share * to.at) / length));
     const end = Math.min(seconds, to.at + length * skipped);
-    const perSecond = (kind: 'sand' | 'gold' | 'rows'): number => (to[kind] - from[kind]) / length;
+    const perSecond = (kind: 'sand' | 'gold' | 'pearls' | 'rows'): number => (to[kind] - from[kind]) / length;
     const [sand, gold, rows] = [perSecond('sand'), perSecond('gold'), Math.max(0, perSecond('rows'))];
+    const pearls = perSecond('pearls');
     const start = now();
     for (let at = start; at < end; at = now()) {
       const next = Math.min(end, lookAt, (marks.length + 1) * 60);
@@ -133,6 +139,7 @@ export function playGame(
       const deep = carved(state) + rowsLeft;
       state.sand += sand * time;
       state.gold += gold * time;
+      state.pearls += pearls * time;
       rowsLeft += rows * time;
       passed += time;
       if (deep < flintAt && deep + rows * time >= flintAt) reach('flint', at + (flintAt - deep) / rows);
@@ -158,12 +165,14 @@ export function playGame(
       began = mark(now());
       if (now() >= seconds) break;
     }
-    let commands = NOTHING;
+    let commands: readonly Command[] = NOTHING;
     if (now() >= lookAt) {
       const offer = player.choose(state);
       if (offer) {
         commands = [{ type: 'buy', id: offer.id }];
         note(offer);
+      } else if (seedsInHand(state, sim.numbers.reef) > 0) {
+        commands = [{ type: 'plant', x: Math.floor(state.moon.x), z: PLANT_ROW }];
       }
       lookAt = now() + player.nextLook(offer !== null);
     }
@@ -171,6 +180,7 @@ export function playGame(
     for (const event of events) {
       if (event.type === 'slab') reach('slab');
       if (event.type === 'layer' && event.layer >= FLINT) reach('flint');
+      if (event.type === 'pearl') reach('pearl');
     }
     if (state.boulders.count > 0) reach('boulder');
     if (now() >= (marks.length + 1) * 60) marks.push(mark(now()));

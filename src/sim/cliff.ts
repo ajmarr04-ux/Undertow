@@ -96,7 +96,7 @@ function measureDamage(
 export function stepErosion(state: GameState, content: Content, awake: Awake = ALL_AWAKE): void {
   const { count, from, to, perRow } = awake.runs;
   const { world, rng, offset } = state;
-  const { floor, rock, sand, capBottom, capTop, health, rockType, ore, boulder, bed, water, energy } =
+  const { floor, rock, sand, capBottom, capTop, health, rockType, ore, boulder, coral, bed, water, energy } =
     world;
   const { grain, undercut, shelf } = content.cliff;
   const { minDepth, minEnergy, energyUnit, runUp } = undercut;
@@ -151,6 +151,7 @@ export function stepErosion(state: GameState, content: Content, awake: Awake = A
         } else if (
           top > floor[i]! &&
           boulder[i] === 0 &&
+          coral[i] === 0 &&
           water[i]! > shelf.minDepth &&
           sand[i]! < shelf.maxSand &&
           energy[i]! > shelf.minEnergy

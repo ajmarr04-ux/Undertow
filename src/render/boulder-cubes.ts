@@ -14,6 +14,8 @@ export interface Held {
   readonly z: number;
   /** Where it would land, or null when there is no room. */
   readonly rest: { readonly x: number; readonly z: number } | null;
+  /** It is a reef seed and not a boulder. */
+  readonly seed?: true;
 }
 
 const WIDE = 3;

@@ -76,8 +76,8 @@ function judgeBay(name: string, bay: Bay): void {
   judge(`${name}, kept`, kept, KEPT_LIMIT);
 }
 
-// Crabs first, alone. With boulders from the start they take rare paths of the code so late that the engine
+// Crabs first, alone. With boulders and reefs from the start they take rare paths of the code so late that the engine
 // is still compiling those while this measures. After the first bay it is done with them, so the second
-// has both, as the coast of a player does.
+// has all of it, as the coast of a player does.
 judgeBay('a bay full of crabs', new Bay(1, true, true, 0, true, false));
-judgeBay('a bay full of crabs with every boulder placed', new Bay(1, true, true));
+judgeBay('a bay full of crabs with every boulder and reef placed', new Bay(1, true, true));

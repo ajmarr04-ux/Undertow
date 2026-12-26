@@ -1,5 +1,6 @@
 import { liftBoulders, slideBoulders } from './boulders';
 import { liftPlaced, slidePlaced } from './placed';
+import { liftReefs, slideReefs } from './reefs';
 import { CLIFF_TOP, DEEP, NX, NZ, Z0 } from './constants';
 import type { Content } from './content';
 import { slideCrabs } from './crabs';
@@ -41,6 +42,7 @@ function slideRow(state: GameState, content: Content): void {
   state.offset++;
   liftBoulders(state, content.boulders);
   liftPlaced(state, content.boulders);
+  liftReefs(state, content.reef);
   for (let z = FIRST; z < ROWS - 1; z++) {
     for (let x = 0; x < WIDTH; x++) {
       const i = z * WIDTH + x;
@@ -77,6 +79,7 @@ function slideRow(state: GameState, content: Content): void {
   }
   slideBoulders(state, content);
   slidePlaced(state, content.boulders);
+  slideReefs(state, content.reef);
   slideCrabs(state);
 }
 

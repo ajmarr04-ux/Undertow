@@ -5,6 +5,7 @@ import { leaveBoulder } from '../../src/sim/boulders';
 import { NX, Z0 } from '../../src/sim/constants';
 import { createRandom, nextRandom, seedRandom } from '../../src/sim/random';
 import { ownedBoulders } from '../../src/sim/placed';
+import { growTo, sandForHeight } from '../../src/sim/reefs';
 import { Sim, type Command } from '../../src/sim/sim';
 import { createState, type GameState } from '../../src/sim/state';
 import { Carry } from '../../src/ui/carry';
@@ -51,8 +52,9 @@ class Rig {
       ask: (command) => this.commands.push(command),
       numbers: () => this.sim.numbers,
       full: (most) => this.said.push(`full ${most}`),
-      noRoom: () => this.said.push('no room'),
-      kept: () => this.said.push('kept'),
+      rooted: () => this.said.push('rooted'),
+      noRoom: (kind) => this.said.push(kind === 'seed' ? 'no room for the seed' : 'no room'),
+      kept: (kind) => this.said.push(kind === 'seed' ? 'seed kept' : 'kept'),
     });
     this.controls = new Controls(
       this.canvas as HTMLCanvasElement, this.camera, screen.controls, this.carry,
@@ -77,6 +79,7 @@ class Rig {
       this.held += Number(input.held);
       for (const { type } of this.sim.step(input, this.commands)) {
         if (type === 'lifted' || type === 'placed' || type === 'refused') this.said.push(type);
+        if (type === 'planted' || type === 'uprooted' || type === 'crowded') this.said.push(type);
       }
       this.commands.length = 0;
       this.camera.step();
@@ -86,9 +89,9 @@ class Rig {
 
   /** Where the middle of a boulder there, or of the ground, is seen. */
   seen(x: number, z: number): readonly [number, number] {
-    const { rock, boulder } = this.state.world;
+    const { rock, boulder, coral } = this.state.world;
     const i = z * NX + x;
-    const at = this.camera.project(x + 0.5, rock[i]! - boulder[i]! / 2, z + 0.5);
+    const at = this.camera.project(x + 0.5, rock[i]! - (boulder[i]! + coral[i]!) / 2, z + 0.5);
     return [at.x, at.y];
   }
 
@@ -100,6 +103,11 @@ class Rig {
       this.send('pointermove', from[0] + ((x - from[0]) * k) / steps, from[1] + ((y - from[1]) * k) / steps);
       this.step();
     }
+  }
+
+  /** The same for the seeds: on the bed, and in the hand. */
+  get seeds(): readonly number[] {
+    return [this.state.reefs.count, this.carry.inHand('seed')];
   }
 
   /** Where the boulders are: on the bed for nobody, placed, and in the hand. */
@@ -355,9 +363,119 @@ describe('a boulder that is let go', () => {
   }, 5 * 60_000);
 });
 
-describe('what is said about boulders', () => {
+describe('reef seeds', () => {
+  /** With `most` seeds bought. One step makes the numbers of the sim know. */
+  const owning = (most: number, name = 'facing', width = 390, height = 760, kind: Kind = 'touch'): Rig => {
+    const rig = new Rig(name, width, height, kind);
+    rig.state.upgrades['reef.seed'] = most;
+    rig.step();
+    return rig;
+  };
+  const fromHand = (rig: Rig): void =>
+    rig.controls.takeFromHand(rig.event('pointerdown', 32, 460) as PointerEvent, 'seed');
+
+  it.each(EVERY)('%s: are dragged from their hand onto the bed, and never move the moon, at %i x %i', (name, w, h) => {
+    for (const kind of ['mouse', 'touch'] as const) {
+      const rig = owning(2, name, w, h, kind);
+      expect(rig.seeds).toEqual([0, 2]);
+      fromHand(rig);
+      expect(rig.carry.what).toBe('seed');
+      const [x, y] = rig.seen(128, 26);
+      rig.move(x, y);
+      const over = rig.carry.held()!;
+      expect(over).toMatchObject({ seed: true, rest: { x: expect.any(Number) } });
+      rig.send('pointerup');
+      rig.step();
+      expect([rig.seeds, rig.said, rig.moved]).toEqual([[1, 1], ['planted'], 0]);
+      expect([rig.state.reefs.x[0], rig.state.reefs.z[0]]).toEqual([over.rest!.x, over.rest!.z]);
+    }
+  });
+
+  it('go under the moon with a tap, and with the keyboard', () => {
+    const rig = owning(2);
+    fromHand(rig);
+    rig.send('pointerup');
+    rig.step();
+    const { moon, reefs } = rig.state;
+    expect(rig.seeds).toEqual([1, 1]);
+    expect(Math.hypot(reefs.x[0]! + 0.5 - moon.x, reefs.z[0]! + 0.5 - moon.z)).toBeLessThan(5);
+    // The keyboard, with a boulder in the other hand that stays there.
+    rig.state.placed.hand = 1;
+    moon.x = moon.targetX = 60;
+    rig.carry.putUnderMoon('seed');
+    rig.step();
+    expect([rig.seeds, rig.where]).toEqual([[2, 0], [0, 0, 1]]);
+  });
+
+  it('are chosen by the hand that is pressed, with boulders in the other', () => {
+    const rig = owning(1);
+    rig.state.placed.hand = 1;
+    rig.controls.takeFromHand(rig.event('pointerdown', 366, 460) as PointerEvent);
+    expect(rig.carry.what).toBe('boulder');
+    rig.move(200, 420);
+    expect(rig.carry.held()).not.toHaveProperty('seed');
+    rig.send('pointerup');
+    rig.step();
+    expect([rig.seeds, rig.where]).toEqual([[0, 1], [0, 1, 0]]);
+    fromHand(rig);
+    rig.move(120, 420);
+    rig.send('pointerup');
+    rig.step();
+    expect([rig.seeds, rig.where, rig.said]).toEqual([[1, 0], [0, 1, 0], ['placed', 'planted']]);
+    // There is nothing more in it.
+    fromHand(rig);
+    expect(rig.carry.active).toBe(false);
+  });
+
+  it('can be moved while they are seeds, and not once the reef has taken root', () => {
+    const { reef } = content;
+    const rig = owning(1);
+    fromHand(rig);
+    rig.move(200, 420);
+    rig.send('pointerup');
+    rig.step();
+    const { reefs } = rig.state;
+    const [x, z] = [reefs.x[0]!, reefs.z[0]!];
+    rig.send('pointerdown', ...rig.seen(x, z));
+    rig.step(HOLD);
+    expect([rig.seeds, rig.carry.what, rig.said]).toEqual([[0, 1], 'seed', ['planted', 'uprooted']]);
+    rig.send('pointerup');
+    rig.step();
+    expect([reefs.x[0], reefs.z[0]]).toEqual([x, z]);
+    growTo(rig.state, reef, 0, sandForHeight(reef, reef.root + 0.5));
+    rig.send('pointerdown', ...rig.seen(x, z));
+    rig.step(HOLD);
+    expect([rig.seeds, rig.carry.active, rig.said.at(-1)]).toEqual([[1, 0], false, 'rooted']);
+    // The press goes on as the moon's.
+    const { targetX } = rig.state.moon;
+    rig.move(rig.x + 40, rig.y);
+    expect(rig.state.moon.targetX).toBeGreaterThan(targetX + 1);
+  });
+
+  it('are never lost, wherever a press lets go of them or the browser takes it', () => {
+    for (const [x, y] of [[195, 5], [195, 758], [-60, 300], [195, 900]] as const) {
+      const rig = owning(1);
+      fromHand(rig);
+      rig.move(x, y);
+      rig.send('pointerup');
+      rig.step();
+      expect([rig.seeds, rig.said], `${x}, ${y}`).toEqual([[0, 1], ['no room for the seed']]);
+    }
+    for (const end of ['pointercancel', 'lostpointercapture', 'release'] as const) {
+      const rig = owning(1);
+      fromHand(rig);
+      rig.move(200, 420);
+      if (end === 'release') rig.controls.release();
+      else rig.send(end);
+      rig.step(3);
+      expect([rig.seeds, rig.said, rig.carry.active]).toEqual([[0, 1], ['seed kept'], false]);
+    }
+  });
+});
+
+describe('what is said about boulders and reefs', () => {
   it('has at most 12 words in a line', () => {
-    for (const line of Object.values(screen.text.boulders)) {
+    for (const line of [...Object.values(screen.text.boulders), ...Object.values(screen.text.reefs)]) {
       expect(line.split(/\s+/).length, line).toBeLessThanOrEqual(12);
     }
   });

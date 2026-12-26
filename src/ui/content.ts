@@ -37,7 +37,7 @@ export interface ScreenContent {
       /** The way the finger goes is measured over this many CSS pixels. */
       readonly lead: number;
     };
-    /** Picking up a boulder. */
+    /** Picking up a boulder or a reef seed. */
     readonly boulder: {
       /** A press that rests on one for so long picks it up. */
       readonly holdSeconds: number;
@@ -54,7 +54,7 @@ export interface ScreenContent {
     readonly everyTicks: number;
     /** New rows and earnings are said to screen readers at most this often. */
     readonly announceSeconds: number;
-    /** A line about boulders stays for so long. */
+    /** A line about boulders or reefs stays for so long. */
     readonly tellSeconds: number;
     readonly hints: HintNumbers;
   };
@@ -62,6 +62,7 @@ export interface ScreenContent {
     readonly bay: string;
     readonly sand: string;
     readonly gold: string;
+    readonly pearls: string;
     readonly carved: string;
     readonly multiplier: string;
     /** Never more than 12 words. */
@@ -75,6 +76,14 @@ export interface ScreenContent {
       readonly noRoom: string;
       readonly kept: string;
       readonly returned: string;
+    };
+    /** The same about reefs and their seeds. */
+    readonly reefs: {
+      readonly hand: string;
+      readonly rooted: string;
+      readonly noRoom: string;
+      readonly kept: string;
+      readonly washed: string;
     };
     /** Names of the two arrows, for screen readers. */
     readonly views: { readonly left: string; readonly right: string };

@@ -1,5 +1,6 @@
 import { TICKS_PER_SECOND } from '../sim/constants';
 import type { MoonInput } from '../sim/moon';
+import { plantedSeeds } from '../sim/reefs';
 import type { Offer } from '../sim/shop';
 import type { SimEvent } from '../sim/sim';
 import type { GameState } from '../sim/state';
@@ -38,6 +39,8 @@ export interface HintWorld {
   readonly crabs: number;
   /** Boulders that lie on the coast. */
   readonly boulders: number;
+  /** Whether there is a reef seed in the hand. */
+  readonly seeds: boolean;
   /** Steps of the game played, over all visits. */
   readonly played: number;
 }
@@ -51,12 +54,13 @@ export function worldOf(state: GameState, offers: readonly Offer[], played: numb
     resonance: resonance.level,
     crabs: upgrades['crab.count'] ?? 0,
     boulders: boulders.count + placed.count,
+    seeds: (upgrades['reef.seed'] ?? 0) > plantedSeeds(state),
     played,
   };
 }
 
 /** The order in which they are offered. */
-export const ORDER: readonly Lesson[] = ['drag', 'back', 'shop', 'rhythm', 'push', 'boulder', 'travel'];
+export const ORDER: readonly Lesson[] = ['drag', 'back', 'shop', 'rhythm', 'push', 'boulder', 'reef', 'travel'];
 
 export class Hints {
   private readonly numbers: HintNumbers;
@@ -127,6 +131,8 @@ export class Hints {
         this.hits = 0;
       } else if (event.type === 'lifted') {
         this.learn('boulder');
+      } else if (event.type === 'planted') {
+        this.learn('reef');
       }
     }
     if (!visible || this.now === null) return;
@@ -194,6 +200,8 @@ export class Hints {
         return world.crabs > 0;
       case 'boulder':
         return world.boulders > 0;
+      case 'reef':
+        return world.seeds;
       case 'travel':
         return (
           this.done.has('drag') &&

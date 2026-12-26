@@ -22,6 +22,7 @@ export const MILESTONES: readonly Milestone[] = [
   { name: 'Flint chalk', target: minutes(25), moment: 'flint' },
   { name: 'First boulder', target: minutes(25), moment: 'boulder' },
   { name: 'Tide memory', target: minutes(40), moment: null },
+  { name: 'First pearl', target: minutes(70), moment: 'pearl' },
 ];
 
 /** The times must be kept to within this share. */

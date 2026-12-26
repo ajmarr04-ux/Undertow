@@ -4,11 +4,13 @@ import type { GameState, World } from '../sim/state';
 import { crc32, packChars, unpackChars } from './bytes';
 import { applyCrabs, type SavedCrabs } from './crabs';
 import type { SavedPlaced } from './placed';
+import type { SavedReefs } from './reefs';
 
 // The coast as it is at one moment: every field of the state that progress does not hold, to the last
 // bit, so that a game carries on as if it had never stopped. All of it is laid out as one long run of
 // 32-bit words. Equal words that follow each other are written once, which shrinks it a lot.
-// Crabs are not in it, nor which of the boulders are placed ones. See crabs.ts and placed.ts.
+// Crabs are not in it, nor which of the boulders are placed ones, nor what reefs are made of. See crabs.ts,
+// placed.ts and reefs.ts.
 
 /** The coast as it is written in a save. */
 export interface CoastData {
@@ -21,19 +23,22 @@ const FLOATS = [
   'floor', 'rock', 'sand', 'gold', 'capBottom', 'capTop', 'capSpeed', 'health', 'ore', 'boulder',
   'bed', 'water', 'flowX', 'flowZ', 'energy', 'foam', 'cloud',
 ] as const satisfies readonly (keyof World)[];
+/** One more, which is written only when there is a reef. No coast from before version 7 has it. */
+const CORAL = 'coral';
 
 /** The single numbers, as they are listed in `takeNumbers`. */
 const NUMBERS = 17;
 
 /** Where each part begins in the run of words, and how long the run is. */
-function layout(boulders: number) {
+function layout(boulders: number, coral = false) {
   const rng = NUMBERS * 2;
   const x = rng + 4;
   const z = x + boulders;
   const calm = z + boulders;
   const rockType = calm + Math.ceil(TILES / 4);
   const floats = rockType + Math.ceil(N / 4);
-  return { rng, x, z, calm, rockType, floats, length: floats + FLOATS.length * N };
+  const last = floats + FLOATS.length * N;
+  return { rng, x, z, calm, rockType, floats, last, length: last + (coral ? N : 0) };
 }
 
 function takeNumbers({ tick, offset, layer, multiplier, moon, resonance, boulders }: GameState): number[] {
@@ -51,7 +56,7 @@ let small = new Uint32Array(0);
 
 function writeWords(state: GameState): Uint32Array {
   const most = state.boulders.x.length;
-  const at = layout(most);
+  const at = layout(most, state.reefs.count > 0);
   if (raw.length !== at.length) raw = new Uint32Array(at.length);
   const { buffer } = raw;
   new Float64Array(buffer, 0, NUMBERS).set(takeNumbers(state));
@@ -63,6 +68,7 @@ function writeWords(state: GameState): Uint32Array {
   FLOATS.forEach((name, k) => {
     new Float32Array(buffer, (at.floats + k * N) * 4, N).set(state.world[name]);
   });
+  if (at.length > at.last) new Float32Array(buffer, at.last * 4, N).set(state.world[CORAL]);
   return raw;
 }
 
@@ -144,6 +150,8 @@ export interface Coast {
   readonly crabs?: SavedCrabs;
   /** Where the player's boulders lie. Left out in the same way, and then they are in the hand. */
   readonly placed?: SavedPlaced;
+  /** The same for the reefs. */
+  readonly reefs?: SavedReefs;
 }
 
 const whole = (value: number, least: number, most: number): boolean =>
@@ -157,7 +165,9 @@ export function decodeCoast({ check, data }: CoastData, content: Content): Coast
   const halves = unpackChars(data);
   if (!halves || halves.length % 2 !== 0) return null;
   if (crc32(new Uint8Array(halves.buffer)) !== check) return null;
-  const words = grow(new Uint32Array(halves.buffer), layout(content.boulders.most).length);
+  const packed = new Uint32Array(halves.buffer);
+  const { most } = content.boulders;
+  const words = grow(packed, layout(most).length) ?? grow(packed, layout(most, true).length);
   return words && isSound(words, content) ? { words } : null;
 }
 
@@ -184,7 +194,7 @@ function isSound({ buffer }: Uint32Array, content: Content): boolean {
   }
   const rockType = new Uint8Array(buffer, at.rockType * 4, N);
   if (!rockType.every((k) => k < content.layers.list.length)) return false;
-  const floats = new Float32Array(buffer, at.floats * 4, FLOATS.length * N);
+  const floats = new Float32Array(buffer, at.floats * 4);
   for (let i = 0; i < floats.length; i++) if (!Number.isFinite(floats[i])) return false;
   return true;
 }
@@ -216,4 +226,6 @@ export function applyCoast(state: GameState, { words, crabs }: Coast): void {
   FLOATS.forEach((name, k) => {
     state.world[name].set(new Float32Array(buffer, (at.floats + k * N) * 4, N));
   });
+  if (words.length > at.last) state.world[CORAL].set(new Float32Array(buffer, at.last * 4, N));
+  else state.world[CORAL].fill(0);
 }

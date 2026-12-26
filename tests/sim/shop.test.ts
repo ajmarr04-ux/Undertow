@@ -98,7 +98,7 @@ describe('the shop', () => {
     expect(offersOf(state, upgrades).find(({ id }) => id === 'boulder.hold')).toMatchObject({
       system: 'boulders', price: 50, currency: 'gold', now: 1, next: 2, max: 5,
     });
-    // Pearls cannot be earned yet, so what costs them is not shown.
+    // Only reefs make pearls, so what costs them is not shown before that.
     expect(open(state)).not.toContain('boulder.smooth');
     // Without the coast on which it lay, in a save or in a code, whether it was picked up or not.
     for (const lift of [false, true]) {
@@ -111,6 +111,42 @@ describe('the shop', () => {
       expect(open(restored)).toContain('boulder.hold');
       expect([restored.placed.count, restored.placed.hand]).toEqual([0, lift ? 1 : 0]);
     }
+  });
+
+  it('opens reefs once there are boulders and gold, and what costs pearls once there are any', () => {
+    const state = createState(content, 0, 200);
+    const ofReefs = (): string[] => open(state).filter((id) => /^(reef|boulder)/.test(id));
+    state.gold = 1e6;
+    expect(ofReefs()).toEqual([]);
+    state.gold = 249;
+    leaveBoulder(state, content, 100, 30);
+    expect(ofReefs()).toEqual(['boulder.hold']);
+    state.gold = 250;
+    expect(offersOf(state, upgrades).find(({ id }) => id === 'reef.seed')).toMatchObject({
+      system: 'reef', price: 80, currency: 'gold', now: 0, next: 1, max: 5, affordable: true,
+    });
+    buy(state, upgrades, 'reef.seed');
+    buy(state, upgrades, 'boulder.hold');
+    expect(ofReefs()).toEqual(['boulder.hold', 'reef.seed']);
+    state.gold = 300;
+    expect(offersOf(state, upgrades).find(({ id }) => id === 'reef.lime')).toMatchObject({
+      price: 120, now: 0, next: 25, max: 5,
+    });
+    state.pearls = 4;
+    expect(ofReefs()).toEqual(['boulder.hold', 'reef.seed', 'reef.lime']);
+    state.pearls = 5;
+    expect(offersOf(state, upgrades).find(({ id }) => id === 'boulder.smooth')).toMatchObject({
+      price: 15, currency: 'pearls', affordable: false, now: 0, next: 10,
+    });
+    state.pearls = 45;
+    expect(offersOf(state, upgrades).find(({ id }) => id === 'reef.spill')).toMatchObject({
+      price: 90, currency: 'pearls', now: 0, next: 3, max: 1,
+    });
+    // Pearls that are spent keep them open.
+    state.pearls = 90;
+    buy(state, upgrades, 'reef.spill');
+    expect(state.pearls).toBe(0);
+    expect(ofReefs()).toEqual(['boulder.hold', 'boulder.smooth', 'reef.seed', 'reef.lime', 'reef.spill']);
   });
 
   it('says what a level costs and does, and whether it can be bought', () => {

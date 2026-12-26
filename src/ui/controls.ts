@@ -1,5 +1,6 @@
 import { DT } from '../sim/constants';
 import type { MoonInput } from '../sim/moon';
+import type { Kind } from './carry';
 import type { ScreenContent } from './content';
 
 /** What the player sees, as far as a finger needs to know. The camera is one. */
@@ -16,10 +17,10 @@ export interface Sight {
 
 /** What a press can carry in place of the moon. See carry.ts. */
 export interface Boulders {
-  /** Picks up the boulder at a place in the window. Returns whether there is one that can be. */
+  /** Picks up the boulder or the seed at a place in the window. Returns whether there is one that can be. */
   lift(x: number, y: number, touch: boolean): boolean;
-  /** Takes one out of the hand, for a press there. Returns whether there is one. */
-  fromHand(x: number, y: number, touch: boolean): boolean;
+  /** Takes one of that kind out of the hand, for a press there. Returns whether there is one. */
+  fromHand(kind: Kind, x: number, y: number, touch: boolean): boolean;
   move(x: number, y: number): void;
   /** Slides the view so many columns along the coast, for a press that is held at the edge. */
   wander(columns: number): void;
@@ -130,11 +131,11 @@ export class Controls {
     window.addEventListener('blur', () => this.releaseKeys());
   }
 
-  /** A press on the hand. It takes a boulder out of it, and carries that over the bay. */
-  takeFromHand(event: PointerEvent): void {
+  /** A press on the hand. It takes a boulder or a seed out of it, and carries that over the bay. */
+  takeFromHand(event: PointerEvent, kind: Kind = 'boulder'): void {
     if (this.pointer !== null || event.button !== 0) return;
     const touch = event.pointerType === 'touch';
-    if (!this.boulders?.fromHand(event.clientX, event.clientY, touch)) return;
+    if (!this.boulders?.fromHand(kind, event.clientX, event.clientY, touch)) return;
     this.press(event);
     this.lifted = this.tapping = true;
   }

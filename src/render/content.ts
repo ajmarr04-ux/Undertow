@@ -1,4 +1,5 @@
-import type { Draw } from '../sim/content';
+import type { Draw, ReefContent } from '../sim/content';
+import type { ReefLook } from './reef-cubes';
 
 /** How the coast is framed in one view, in a window of a certain shape. */
 export interface Framing {
@@ -116,6 +117,8 @@ export interface EffectsContent {
    * will land, show through the water as clearly as `throughWater`.
    */
   readonly boulders: { readonly above: number; readonly throughWater: number };
+  /** The same for reefs and their seeds. */
+  readonly reefs: { readonly above: number; readonly throughWater: number };
 }
 
 /** Small cubes that are only drawn: spray, bits of rock and falling sand. Speeds are per second. */
@@ -164,6 +167,7 @@ export interface ViewContent {
   /** Of a boulder that nobody has moved, and of the player's own. */
   readonly boulder: Colour;
   readonly placedBoulder: Colour;
+  readonly reef: ReefContent & ReefLook;
   /** From the first sea to the third. */
   readonly seas: readonly SeaLook[];
 }

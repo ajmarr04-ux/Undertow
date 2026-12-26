@@ -57,7 +57,7 @@ export function clearPlaced(placed: Placed): void {
 export const ownedBoulders = ({ placed }: GameState): number => placed.count + placed.hand;
 
 /** Wakes the tile there, and with it those around it, so that water and sand settle. See sleep.ts. */
-function wake({ calm }: GameState, x: number, z: number): void {
+export function wake({ calm }: GameState, x: number, z: number): void {
   calm[Math.floor(z / TILE_Z) * TILES_X + Math.floor(x / TILE_X)] = 0;
 }
 
