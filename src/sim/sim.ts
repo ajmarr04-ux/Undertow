@@ -5,6 +5,8 @@ import { createCloudScratch, stepCloud, type CloudScratch } from './cloud';
 import { stepCoast } from './coast';
 import { NX } from './constants';
 import type { Content } from './content';
+import { createHamletNews, stepHamlets, type HamletNews } from './hamlets';
+import { breakPosts, slowWater } from './jetties';
 import { createLoosened, stepCrabs, type Loosened } from './crabs';
 import { holdStreak, recordSwing, repeatSwing } from './memory';
 import { stepMoon, strengthOf, type MoonInput } from './moon';
@@ -111,9 +113,18 @@ export interface PearlEvent {
   readonly z: number;
 }
 
+/**
+ * What happens in hamlet number `hamlet`, counted from the first on this coast: its bell has struck once (`bell`),
+ * the last of its people have gone (`left`), or its last building has fallen (`fallen`).
+ */
+export interface HamletEvent {
+  readonly type: 'bell' | 'left' | 'fallen';
+  readonly hamlet: number;
+}
+
 /** Something that happened, for the UI, audio and hints. */
 export type SimEvent =
-  | BuyEvent | SlabEvent | LayerEvent | RhythmEvent | BoulderEvent | SeedEvent | PearlEvent;
+  | BuyEvent | SlabEvent | LayerEvent | RhythmEvent | BoulderEvent | SeedEvent | PearlEvent | HamletEvent;
 
 const LIFTED: BoulderEvent = { type: 'lifted' };
 const PLACED: BoulderEvent = { type: 'placed' };
@@ -142,6 +153,10 @@ export class Sim {
   private readonly layerEvent: Writable<LayerEvent> = { type: 'layer', layer: 0 };
   private readonly rhythmEvent: Writable<RhythmEvent> = { type: 'hit', steps: 0 };
   private readonly pearlEvent: Writable<PearlEvent> = { type: 'pearl', pearls: 0, chips: 0, x: 0, z: 0 };
+  private readonly bellEvent: Writable<HamletEvent> = { type: 'bell', hamlet: 0 };
+  private readonly leftEvent: Writable<HamletEvent> = { type: 'left', hamlet: 0 };
+  private readonly fallenEvent: Writable<HamletEvent> = { type: 'fallen', hamlet: 0 };
+  private readonly hamletNews: HamletNews = createHamletNews();
   private readonly reefNews: ReefNews = createReefNews();
   // One for each upgrade, as several can be bought in a step.
   private readonly buyEvents: readonly Writable<BuyEvent>[];
@@ -186,6 +201,7 @@ export class Sim {
     const { pull } = content.moon;
     const strength = strengthOf(pull, state.multiplier);
     aimBeams(state, content.boulders, this.beams);
+    slowWater(state, content.hamlets);
     stepWater(state.world, state.moon, content.water, pull, strength, this.waterScratch, awake, this.beams);
     rollPlaced(state, content.boulders);
     stepCloud(state.world, content.cloud, content.water, this.cloudScratch);
@@ -219,6 +235,21 @@ export class Sim {
       slabEvent.z = Math.floor(first / NX);
       events.push(slabEvent);
     }
+    const { hamletNews, bellEvent, leftEvent, fallenEvent } = this;
+    stepHamlets(state, content, hamletNews);
+    if (hamletNews.struck >= 0) {
+      bellEvent.hamlet = hamletNews.struck;
+      events.push(bellEvent);
+    }
+    if (hamletNews.left >= 0) {
+      leftEvent.hamlet = hamletNews.left;
+      events.push(leftEvent);
+    }
+    if (hamletNews.fallen >= 0) {
+      fallenEvent.hamlet = hamletNews.fallen;
+      events.push(fallenEvent);
+    }
+    breakPosts(state, content);
     stepBuildings(state, content);
     stepWood(state, content);
     stepBed(state.world, content.bed);

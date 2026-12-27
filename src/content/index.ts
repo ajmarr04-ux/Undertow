@@ -11,6 +11,7 @@ import cloud from './cloud.json';
 import controls from './controls.json';
 import crabs from './crabs.json';
 import effects from './effects.json';
+import hamletList from './hamlets.json';
 import hud from './hud.json';
 import idleList from './idle.json';
 import land from './land.json';
@@ -43,10 +44,14 @@ const upgrades = upgradeRows as UpgradesContent;
 // The lists of three numbers in it are read as lists of any length. tests/sim/building-shapes.test.ts checks them.
 const buildings = buildingList as unknown as BuildingsContent & BuildingsLook;
 
+const { look: hamletLook, ...hamlets } = hamletList;
+
 /** The numbers of each sea, from the first to the third. Most are the same in all of them. */
-export const seas: readonly Content[] = list.map((sea) => ({
+export const seas: readonly Content[] = list.map((sea, k) => ({
   seaBed: sea.bed,
   layers: { ...layers, ore: sea.ore, list: sea.layers },
+  // Those of the other seas are towns, which are not in the game yet.
+  hamlets: k === 0 ? hamlets : { ...hamlets, rows: [], layouts: [] },
   land, bed, boulders, buildings, reef, cloud, moon, water, cliff, sand, resonance, sleep, crabs, upgrades,
   memory: { ...memory, unlocked: false },
 }));
@@ -58,7 +63,7 @@ export const content: Content = seas[0]!;
 export const idle: IdleContent = idleList;
 
 /** Numbers that only change what is drawn. */
-export const view: ViewContent = { camera, effects, spray, boulder: boulders.colour, placedBoulder: boulders.placedColour, reef, buildings, seas: list };
+export const view: ViewContent = { camera, effects, spray, boulder: boulders.colour, placedBoulder: boulders.placedColour, reef, buildings, hamlets: { look: hamletLook, sea: content }, seas: list };
 
 /** Numbers and words of the page around the game. */
 export const screen: ScreenContent = { loop, start, controls, hud, saving, text };

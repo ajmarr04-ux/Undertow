@@ -75,6 +75,27 @@ canvas:focus-visible {
   outline-offset: -3px;
 }
 
+/* The board with the name of a hamlet, over its bell. */
+.sign {
+  position: fixed;
+  top: 0;
+  left: 0;
+  margin: 0;
+  padding: 1px 8px 2px;
+  border: 2px solid #3a2a2c;
+  background: #e8cf9f;
+  color: #3a2a2c;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.2;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.sign[hidden] {
+  display: none;
+}
+
 header {
   position: fixed;
   inset: 0 var(--side) auto 0;

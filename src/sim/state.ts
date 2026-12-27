@@ -3,6 +3,7 @@ import type { Content } from './content';
 import { clearBuildings, createBuildings, type Buildings } from './buildings';
 import { clearBoulders, createBoulders, type Boulders } from './boulders';
 import { clearCrabs, createCrabs, type Crabs } from './crabs';
+import { createHamlets, settleCoast, type Hamlets } from './hamlets';
 import { buildLand, layerAtDepth } from './land';
 import { clearPlaced, createPlaced, type Placed } from './placed';
 import { clearMemory, createMemory, type TideMemory } from './memory';
@@ -42,6 +43,8 @@ export interface World {
   readonly coral: Float32Array;
   /** How much of `rock` is a building of stone that has sunk. Below any boulder or coral on it. */
   readonly ruin: Float32Array;
+  /** How much of `rock` is a post of a jetty. Never where there is any of the three before. */
+  readonly post: Float32Array;
   /** The bed the water feels. It follows `rock + sand`, but smoothly. */
   readonly bed: Float32Array;
   /** Water depth above `bed`. */
@@ -90,6 +93,7 @@ export interface GameState {
   readonly crabs: Crabs;
   readonly buildings: Buildings;
   readonly wood: Wood;
+  readonly hamlets: Hamlets;
   readonly memory: TideMemory;
   readonly world: World;
 }
@@ -118,6 +122,7 @@ export function createState(content: Content, seed: number, offset = 0): GameSta
     crabs: createCrabs(content.crabs),
     buildings: createBuildings(content.buildings),
     wood: createWood(content.buildings),
+    hamlets: createHamlets(content.hamlets),
     memory: createMemory(content.memory, content.resonance),
     world: {
       floor: column(),
@@ -133,6 +138,7 @@ export function createState(content: Content, seed: number, offset = 0): GameSta
       boulder: column(),
       coral: column(),
       ruin: column(),
+      post: column(),
       bed: column(),
       water: column(),
       flowX: column(),
@@ -171,4 +177,5 @@ export function buildWorld(state: GameState, content: Content, seed: number, off
   clearMemory(state.memory);
   for (const array of Object.values(state.world) as (Float32Array | Uint8Array)[]) array.fill(0);
   buildLand(state.world, content, state.seed, offset);
+  settleCoast(state, content);
 }

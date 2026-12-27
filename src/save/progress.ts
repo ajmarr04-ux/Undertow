@@ -7,6 +7,7 @@ import { buildWorld, type GameState } from '../sim/state';
 import { applyBuildings } from './buildings';
 import { applyCoast, type Coast } from './coast';
 import type { SaveContent } from './content';
+import { applyHamlets } from './hamlets';
 import { applyMemory, type SavedMemory } from './memory';
 import { applyPlaced } from './placed';
 import { applyReefs } from './reefs';
@@ -134,11 +135,12 @@ export function restoreGame(
   if (coast) {
     state.seed = progress.seed;
     applyCoast(state, coast);
+    applyBuildings(state, coast.buildings ?? null, content.buildings);
+    applyHamlets(state, coast.hamlets, coast.buildings !== undefined, content);
   } else {
     buildWorld(state, content, progress.seed, progress.distance);
     state.layer = Math.max(state.layer, progress.layer);
   }
-  applyBuildings(state, coast?.buildings ?? null, content.buildings);
   applyPlaced(state, coast?.placed ?? [], progress.boulders, content.boulders);
   state.sand = progress.sand;
   state.gold = progress.gold;

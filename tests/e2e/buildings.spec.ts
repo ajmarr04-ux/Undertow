@@ -69,7 +69,7 @@ test('buildings stand, fall and float in the picture, and a reload brings all of
   });
 });
 
-test('no game of a player has any yet', async ({ page }) => {
+test('a new game has none in sight yet', async ({ page }) => {
   await withGame(page, 'debug=paused&save', async () => {
     await play(page, 60);
     expect(await count(page)).toEqual([0, 0, 0]);

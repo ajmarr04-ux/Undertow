@@ -183,7 +183,7 @@ describe('a save', () => {
   it('knows a save from a newer game', () => {
     const newer = changed((s) => (s.version = VERSION + 1));
     expect(readSave(newer, context)).toEqual({ kind: 'newer' });
-    expect(readSave(`{"app":"undertow","version":10,"other":true}`, context)).toEqual({ kind: 'newer' });
+    expect(readSave(`{"app":"undertow","version":11,"other":true}`, context)).toEqual({ kind: 'newer' });
   });
 
   it('keeps everything but the coast when only the coast is damaged', () => {

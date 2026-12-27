@@ -5,8 +5,8 @@ import { placeBuilding } from './buildings';
 import { latticeHash, mixSeed } from './noise';
 import type { GameState } from './state';
 
-// Rows of buildings along the whole coast, for testers, tests and the bench. No game has them: where hamlets stand,
-// and who lives in them, is for session 4.5.
+// Rows of buildings along the whole coast, for testers, tests and the bench. No game has them: what stands in
+// a game belongs to a hamlet. See hamlets.ts.
 
 /** Rows from the edge of the cliff to the first row of buildings, from each to the next, and columns between two. */
 const EDGE = 2;

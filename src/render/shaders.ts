@@ -9,6 +9,8 @@ export const PLACED = 32;
 export const REEF = 48;
 /** Added where a building of stone has sunk. */
 export const RUIN = 64;
+/** Added where a post of a jetty stands. */
+export const POST = 80;
 /** Most layers in one sea. */
 export const LAYERS = 4;
 
@@ -21,7 +23,7 @@ uniform float time,glow,flash,offset;
 uniform int wide,rows,pass;
 // A: rock, sand, water surface, foam. B: cap bottom, cap top, gold, mud in the water.
 // C: floor, ore, health, layer, and ${BOULDER} more where a boulder lies, or ${PLACED} more for one of the player's,
-// or ${REEF} more for a reef, or ${RUIN} more for a ruin.
+// or ${REEF} more for a reef, or ${RUIN} more for a ruin, or ${POST} more for a post.
 uniform sampler2D A,B,C;
 float h3(vec3 p){p=fract(p*vec3(.1031,.1130,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 `;
@@ -44,7 +46,7 @@ a=texelFetch(A,c,0);bb=texelFetch(B,c,0);cc=texelFetch(C,c,0);
 }`;
 
 export const COLUMN_FRAGMENT = `${HEAD}
-uniform vec3 rockColour[${LAYERS}],bandColour[${LAYERS}],boulderColour,placedColour,reefColour,ruinColour,mud,sky;
+uniform vec3 rockColour[${LAYERS}],bandColour[${LAYERS}],boulderColour,placedColour,reefColour,ruinColour,postColour,mud,sky;
 // How strongly the cliff, the sand, the boulders and the reefs are pointed out, from 0 to 1.
 uniform float pointRock,pointSand,pointBoulder,pointReef;
 in vec3 pos;flat in vec3 nor;flat in ivec2 cel;flat in vec4 a,bb,cc;flat in vec4 near4;flat in float hi;out vec4 o;
@@ -80,11 +82,11 @@ void main(){
   if(loose){col=vec3(.91,.76,.53)*(.92+.14*r);if(h3(vec3(float(cel.x)*3.1,y*1.7,zw*2.3))<bb.z*1.6)col=vec3(1.,.77,.22);}
   else if(pass==0&&y<cc.x){col=mix(vec3(.17,.17,.32),vec3(.22,.21,.38),r);if(mod(y+floor(2.*sin(float(cel.x)*.13)),4.)<1.)col*=.82;}
   else{
-    bool boulder=cc.w>${BOULDER - 1}.5,ruin=cc.w>${RUIN - 1}.5,reef=cc.w>${REEF - 1}.5&&!ruin,own=cc.w>${PLACED - 1}.5;int layer=int(cc.w+.5)-(ruin?${RUIN}:reef?${REEF}:own?${PLACED}:boulder?${BOULDER}:0);
+    bool boulder=cc.w>${BOULDER - 1}.5,post=cc.w>${POST - 1}.5,ruin=cc.w>${RUIN - 1}.5,reef=cc.w>${REEF - 1}.5&&!ruin,own=cc.w>${PLACED - 1}.5;int layer=int(cc.w+.5)-(post?${POST}:ruin?${RUIN}:reef?${REEF}:own?${PLACED}:boulder?${BOULDER}:0);
     float v=y+3.*sin(float(cel.x)/11.)+2.*sin(zw/9.);
     col=rockColour[layer]*(.93+.12*r);if(mod(v,7.)<1.7)col=bandColour[layer]*(.92+.16*r);
     vec3 q=floor(vec3(float(cel.x),y,zw)*.5);if(h3(q+vec3(9.,3.,5.))<cc.y)col=vec3(1.,.74,.24)*(.9+.2*r);
-    if(boulder&&y>=cc.x)col=(ruin?ruinColour:reef?reefColour:own?placedColour:boulderColour)*(.85+.4*r);
+    if(boulder&&y>=cc.x)col=(post?postColour*(mod(y,3.)<1.?.86:1.):ruin?ruinColour:reef?reefColour:own?placedColour:boulderColour)*(.85+.4*r);
     if(solidTop>24.&&solidTop-y<2.4&&a.y<.05)col=mix(vec3(.30,.45,.40),vec3(.38,.55,.44),r);
     if(pass==0&&y<23.&&y>11.&&a.x>21.)col*=mix(.55,1.,clamp(cc.z,0.,1.))*(y<19.?.86:1.);
   }

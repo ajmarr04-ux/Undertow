@@ -1,6 +1,9 @@
 import { averageFace } from '../../src/sim/coast';
 import { DEEP, NX, NZ, ROWS_PER_METRE, TICKS_PER_SECOND, Z0 } from '../../src/sim/constants';
+import { clearBuildings } from '../../src/sim/buildings';
 import type { Content, Currency } from '../../src/sim/content';
+import { FALLEN, hasCome, LANTERN_ARRAYS, layoutOf } from '../../src/sim/hamlets';
+import { clearJetties, keepPosts } from '../../src/sim/jetties';
 import { layRock } from '../../src/sim/land';
 import { mixSeed } from '../../src/sim/noise';
 import { seedsInHand } from '../../src/sim/reefs';
@@ -11,7 +14,7 @@ import { buy } from '../../src/sim/upgrades';
 import { Player, type Habits } from './players';
 
 /** A moment that a game can reach by itself. The times to reach them at are in milestones.ts. */
-export type Moment = 'slab' | 'purchase' | 'resonance' | 'crab' | 'flint' | 'boulder' | 'memory' | 'pearl';
+export type Moment = 'slab' | 'purchase' | 'resonance' | 'crab' | 'flint' | 'boulder' | 'hamlet' | 'memory' | 'pearl';
 
 export interface Purchase {
   /** Seconds from the start of the game. */
@@ -81,6 +84,20 @@ function deepen(state: GameState, content: Content, rows: number): void {
   }
   world.rock.set(rock);
   world.health.set(health);
+  passHamlets(state, content);
+}
+
+/** The hamlets that were in sight, and those that the shift would have brought there, are taken to have fallen. */
+function passHamlets(state: GameState, content: Content): void {
+  const { hamlets, buildings } = state;
+  clearBuildings(buildings);
+  hamlets.lanterns.count = 0;
+  for (const key of LANTERN_ARRAYS) hamlets.lanterns[key].fill(0);
+  content.hamlets.rows.forEach((_, k) => {
+    if (hasCome(state, k)) hamlets.stage[k] = FALLEN;
+  });
+  clearJetties(hamlets.jetties);
+  keepPosts(state, content.hamlets);
 }
 
 /** Plays a new game on coast number `coast` with the real simulation, up to `seconds`. */
@@ -104,6 +121,8 @@ export function playGame(
   let rowsLeft = 0;
   let lookAt = player.nextLook(false);
   const flintAt = content.layers.list[0]!.metres * ROWS_PER_METRE;
+  // In visits that are skipped the first hamlet is taken to begin to fall as the average face gets to its first building.
+  const hamletAt = state.hamlets.row[0]! - Z0 + Math.min(...layoutOf(state, content, 0).z.subarray(0, layoutOf(state, content, 0).count));
 
   const now = (): number => state.tick / TICKS_PER_SECOND + passed;
   const reach = (moment: Moment, at = now()): void => {
@@ -144,6 +163,7 @@ export function playGame(
       rowsLeft += rows * time;
       passed += time;
       if (deep < flintAt && deep + rows * time >= flintAt) reach('flint', at + (flintAt - deep) / rows);
+      if (deep < hamletAt && deep + rows * time >= hamletAt) reach('hamlet', at + (hamletAt - deep) / rows);
       if (now() >= (marks.length + 1) * 60) marks.push(mark(now()));
       if (now() < lookAt) continue;
       const offer = player.choose(state);
@@ -184,6 +204,8 @@ export function playGame(
       if (event.type === 'pearl') reach('pearl');
     }
     if (state.boulders.count > 0) reach('boulder');
+    // Every building there is belongs to a hamlet, and the first one ends the wait.
+    if (moments.hamlet === undefined && state.buildings.falling.some((steps) => steps > 0)) reach('hamlet');
     if (now() >= (marks.length + 1) * 60) marks.push(mark(now()));
   }
   return {

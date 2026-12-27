@@ -176,7 +176,10 @@ describe('the buildings in a save', () => {
 
   it('go with a damaged coast, on which they stood', () => {
     const back = restored(ok(JSON.stringify({ ...JSON.parse(written), coast: null })));
-    expect([back.buildings.count, back.wood.count]).toEqual([0, 0]);
+    // What stands there is the hamlet that belongs to that land, and none of those of the save.
+    expect(back.buildings).toEqual(createState(content, 7, back.offset).buildings);
+    expect(back.buildings.count).toBeLessThan(10);
+    expect(back.wood.count).toBe(0);
     expect(back.gold).toBe(state.gold);
   });
 

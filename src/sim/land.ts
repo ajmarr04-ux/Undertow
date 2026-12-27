@@ -1,5 +1,5 @@
 import { DEEP, N, NX, NZ, ROWS_PER_METRE, SEA, Z0 } from './constants';
-import type { Content, LayersContent, NoiseField, OreBelts, SeaBed } from './content';
+import type { Content, LandContent, LayersContent, NoiseField, OreBelts, SeaBed } from './content';
 import { latticeHash, mixSeed, noise, noiseAt } from './noise';
 import type { World } from './state';
 
@@ -68,6 +68,14 @@ function sampleBelts({ every, wide, hearts, drift }: OreBelts, mixed: number, x:
   sampled[0] = wide * Math.cos(angle) - hearts * Math.cos(2 * angle);
 }
 
+/** The top of whole rock at column `x`, row `landZ` of the land. */
+export function groundAt({ rock: { base, hills, crags } }: LandContent, mixed: number, x: number, landZ: number): number {
+  sampleNoiseInto(sampled, mixed, hills, x, landZ);
+  const hill = hills.amount * sampled[0]!;
+  sampleNoiseInto(sampled, mixed, crags, x, landZ);
+  return Math.round(base + hill + crags.amount * sampled[0]!);
+}
+
 /** Fills column `i` with whole rock. `landZ` is its row in the land, which slides; not in the grid. */
 export function layRock(
   world: World,
@@ -77,11 +85,7 @@ export function layRock(
   x: number,
   landZ: number,
 ): void {
-  const { base, hills, crags } = land.rock;
-  sampleNoiseInto(sampled, mixed, hills, x, landZ);
-  const hill = hills.amount * sampled[0]!;
-  sampleNoiseInto(sampled, mixed, crags, x, landZ);
-  world.rock[i] = Math.round(base + hill + crags.amount * sampled[0]!);
+  world.rock[i] = groundAt(land, mixed, x, landZ);
   world.health[i] = 1;
   layLayer(world, layers, mixed, i, x, landZ);
   const { front, back } = layers.ore;

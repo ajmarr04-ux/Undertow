@@ -4,6 +4,7 @@ import type { GameState, World } from '../sim/state';
 import type { ReadBuildings } from './buildings';
 import { crc32, packChars, unpackChars } from './bytes';
 import { applyCrabs, type SavedCrabs } from './crabs';
+import type { SavedHamlets } from './hamlets';
 import type { SavedPlaced } from './placed';
 import type { SavedReefs } from './reefs';
 
@@ -11,7 +12,8 @@ import type { SavedReefs } from './reefs';
 // bit, so that a game carries on as if it had never stopped. All of it is laid out as one long run of
 // 32-bit words. Equal words that follow each other are written once, which shrinks it a lot.
 // Crabs are not in it, nor which of the boulders are placed ones, nor what reefs are made of. See crabs.ts,
-// placed.ts and reefs.ts. Nor are buildings, but what has sunk of them is. See buildings.ts.
+// placed.ts and reefs.ts. Nor are buildings, but what has sunk of them is. See buildings.ts. Of hamlets only the posts of
+// jetties are. See hamlets.ts.
 
 /** The coast as it is written in a save. */
 export interface CoastData {
@@ -25,10 +27,10 @@ const FLOATS = [
   'bed', 'water', 'flowX', 'flowZ', 'energy', 'foam', 'cloud',
 ] as const satisfies readonly (keyof World)[];
 /**
- * Two more. The first is written only when there is a reef, or a ruin, and the second only when there is a ruin. No
- * coast from before version 7 has the first, and none from before version 9 the second.
+ * Three more, each written only when there is any of it, or of one after it. They came with versions 7, 9 and 10, and
+ * no coast from before has them.
  */
-const MORE = ['coral', 'ruin'] as const satisfies readonly (keyof World)[];
+const MORE = ['coral', 'ruin', 'post'] as const satisfies readonly (keyof World)[];
 
 /** The single numbers, as they are listed in `takeNumbers`. */
 const NUMBERS = 17;
@@ -60,8 +62,9 @@ let small = new Uint32Array(0);
 
 function writeWords(state: GameState): Uint32Array {
   const most = state.boulders.x.length;
-  const { ruin } = state.world;
-  const at = layout(most, ruin.some((high) => high !== 0) ? 2 : state.reefs.count > 0 ? 1 : 0);
+  let more: number = MORE.length;
+  while (more > 0 && !state.world[MORE[more - 1]!].some((high) => high !== 0)) more--;
+  const at = layout(most, more);
   if (raw.length !== at.length) raw = new Uint32Array(at.length);
   const { buffer } = raw;
   new Float64Array(buffer, 0, NUMBERS).set(takeNumbers(state));
@@ -161,6 +164,8 @@ export interface Coast {
   readonly reefs?: SavedReefs;
   /** The same for the buildings and their wood. Without them there are none. */
   readonly buildings?: ReadBuildings;
+  /** The same for the hamlets, and null when the save is from before there were any. */
+  readonly hamlets?: SavedHamlets | null;
 }
 
 const whole = (value: number, least: number, most: number): boolean =>

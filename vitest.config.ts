@@ -6,6 +6,8 @@ const WHOLE_MACHINE = [
   'tests/bot/pace.test.ts',
   'tests/sim/even-coast.test.ts',
   'tests/sim/idle.test.ts',
+  'tests/sim/jetty-crest.test.ts',
+  'tests/sim/leaving.test.ts',
   'tests/sim/memory-income.test.ts',
   'tests/sim/sleep-sand.test.ts',
   'tests/sim/tempo.test.ts',
@@ -16,6 +18,7 @@ export default defineConfig({
     // Only there to end a test that hangs. The longest take 2 to 3 minutes on 4 cores, and CI
     // machines can be several times slower.
     testTimeout: 30 * 60_000,
+    hookTimeout: 30 * 60_000,
     // Tests here only compute, so more at once than there are cores makes each of them slower.
     maxWorkers: availableParallelism(),
     projects: [

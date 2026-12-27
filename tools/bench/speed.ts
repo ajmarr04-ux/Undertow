@@ -160,6 +160,29 @@ for (const [name, every] of [['standing, and falling as the cliff does', 0], ['a
   }
 }
 
+console.log('what two hamlets cost, one that is left and one with a jetty');
+for (const coast of [1, 2]) {
+  const plain = new Bay(coast, true, true);
+  const settled = new Bay(coast, true, true);
+  const spent = [0, 0];
+  let people = 0;
+  for (let s = 0; s < 40; s++) {
+    if (s % 20 === 0) settled.settle();
+    for (const k of s % 2 ? [0, 1] : [1, 0]) {
+      for (let t = 0; t < 60; t++) {
+        const took = (k === 0 ? plain : settled).step();
+        if (s >= 10) spent[k]! += took;
+      }
+    }
+    if (s >= 10) people += settled.sim.state.hamlets.lanterns.count / 30;
+  }
+  const [without, more] = spent.map((ms) => ms / 1800) as [number, number];
+  console.log(
+    `  busy bay, coast ${coast}: ${without.toFixed(2)} ms without, ${more.toFixed(2)} ms with, ` +
+      `${(more - without).toFixed(3)} ms more, ${people.toFixed(0)} people on their way`,
+  );
+}
+
 if (late.length > 0 || !withinBudget(total)) {
   console.error('step is over its budget');
   process.exitCode = 1;

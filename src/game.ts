@@ -31,6 +31,7 @@ import { worldOf } from './ui/hints';
 import { Hud } from './ui/hud';
 import { SavePanel } from './ui/save-panel';
 import { Shop, type ShopEntry } from './ui/shop';
+import { Signs } from './ui/signs';
 import { ViewArrows, type Side } from './ui/view-arrows';
 
 const NO_COMMANDS: readonly Command[] = [];
@@ -60,6 +61,7 @@ export class Game {
   private readonly seeds: Hand;
   private readonly hud: Hud;
   private readonly arrows: ViewArrows;
+  private readonly signs: Signs;
   private readonly clock = new Clock(screen.loop);
   private readonly calm = window.matchMedia('(prefers-reduced-motion: reduce)');
   private frame: number | null = null;
@@ -119,6 +121,8 @@ export class Game {
     canvas.setAttribute('role', 'application');
     canvas.setAttribute('aria-label', screen.text.bay);
     app.append(canvas);
+    // Under everything else on the page, as they are things in the bay.
+    this.signs = new Signs(app, content.hamlets.rows.length);
     this.hud = new Hud(app, screen);
     const { boulders: words, reefs } = screen.text;
     this.carry = new Carry(this.state, this.camera, () => canvas, screen.controls.boulder, {
@@ -409,6 +413,7 @@ export class Game {
     const still = this.calm.matches;
     this.shake(still ? 0 : effects.shake);
     this.renderer?.draw(state, this.camera, effects, this.spray, this.pulse, still, this.carry.held());
+    this.signs.draw(state, content, this.camera);
     this.hud.draw(state, still ? 0 : effects.flash * view.effects.flash.grow);
   }
 

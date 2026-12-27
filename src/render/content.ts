@@ -1,4 +1,4 @@
-import type { BuildingsContent, Draw, ReefContent } from '../sim/content';
+import type { BuildingsContent, Content, Draw, ReefContent } from '../sim/content';
 import type { ReefLook } from './reef-cubes';
 
 /** How the coast is framed in one view, in a window of a certain shape. */
@@ -191,6 +191,31 @@ export interface BuildingsLook {
   };
 }
 
+/** What is in a hamlet besides its buildings. */
+export interface HamletsLook {
+  readonly look: {
+    readonly post: Colour;
+    readonly deck: Colour;
+    readonly fence: Colour;
+    readonly frame: Colour;
+    readonly roof: Colour;
+    readonly bell: Colour;
+    /** One of them for each boat, and what runs along its edge. */
+    readonly boats: readonly Colour[];
+    readonly rim: Colour;
+    /** What those who leave wear, and the light of a lantern, on itself and on the ground around it. */
+    readonly cloaks: readonly Colour[];
+    readonly lantern: Colour;
+    readonly gleam: Colour;
+    /** Columns or rows from one post of the fence to the next. */
+    readonly fenceStep: number;
+    /** How far the bell swings, in radians. */
+    readonly swing: number;
+    /** How many rows a lantern goes while whoever carries it takes two steps. */
+    readonly stride: number;
+  };
+}
+
 export interface ViewContent {
   readonly camera: CameraContent;
   readonly effects: EffectsContent;
@@ -200,6 +225,8 @@ export interface ViewContent {
   readonly placedBoulder: Colour;
   readonly reef: ReefContent & ReefLook;
   readonly buildings: BuildingsContent & BuildingsLook;
+  /** `sea` is all that the simulation knows of the sea they are in, as their layout follows from that. */
+  readonly hamlets: HamletsLook & { readonly sea: Content };
   /** From the first sea to the third. */
   readonly seas: readonly SeaLook[];
 }

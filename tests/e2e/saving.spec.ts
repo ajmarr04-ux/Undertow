@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { VERSION } from '../../src/save/format';
 import { serveBuild } from '../subfolder';
 import { moonNow, withGame } from './open';
 
@@ -168,7 +169,7 @@ test('the game saves by itself, takes the old view along and says once how to ke
     // Within 10 s of play, and without leaving the page.
     await page.waitForFunction((key) => localStorage.getItem(key) !== null, KEY, { timeout: 120_000 });
     const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), KEY);
-    expect([saved.version, saved.view, saved.progress.suggested]).toEqual([9, 'along', false]);
+    expect([saved.version, saved.view, saved.progress.suggested]).toEqual([VERSION, 'along', false]);
 
     // Nearly 20 minutes played.
     await page.goto(`${server.url}?${OWN}`);
@@ -190,14 +191,13 @@ test('the game saves by itself, takes the old view along and says once how to ke
     await expect(page.locator('#hint')).not.toContainText('Keep your coast');
 
     // A newer game saved here: it is left as it is, and the player is told.
-    await page.addInitScript((key) => localStorage.setItem(key, '{"app":"undertow","version":10}'), KEY);
+    const newer = JSON.stringify({ app: 'undertow', version: VERSION + 1 });
+    await page.addInitScript(([key, save]) => localStorage.setItem(key!, save!), [KEY, newer]);
     await page.reload();
     await ready(page);
     await expect(page.locator('#hint')).toContainText('newer version');
     await page.evaluate(() => window.undertow!.purchased());
-    expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBe(
-      '{"app":"undertow","version":10}',
-    );
+    expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBe(newer);
     expect(errors).toEqual([]);
   } finally {
     server.close();

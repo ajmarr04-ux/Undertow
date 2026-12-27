@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { VERSION } from '../../src/save/format';
 import { withGame } from './open';
 
 // Coming back after time away. The browser's clock of the day is set by hand. The game is paused and
@@ -158,7 +159,7 @@ test('a save from version 1 loads whole and pays for nothing, and a tester has n
     await expect(page.getByRole('dialog')).toBeHidden();
     await page.evaluate(() => window.undertow!.save());
     const now = await saved(page);
-    expect([now.version, now.away.at]).toEqual([9, T]);
+    expect([now.version, now.away.at]).toEqual([VERSION, T]);
     expect(now.coast).toEqual(JSON.parse(old).coast);
     expect(now.progress).toEqual(JSON.parse(old).progress);
   });

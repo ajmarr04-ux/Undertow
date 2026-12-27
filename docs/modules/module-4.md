@@ -63,9 +63,9 @@ Five hamlets, jetties, the bell, lanterns walking inland, names that carry on.
 
 **Done when**
 
-- [ ] Every lantern is inland before the first building falls, in 500 random runs
-- [ ] A jetty lowers the crest behind it
-- [ ] The next town reuses the name
+- [x] Every lantern is inland before the first building falls, in 500 random runs
+- [x] A jetty lowers the crest behind it
+- [x] The next town reuses the name
 
 ## 4.6 Keepsakes
 

@@ -1,7 +1,10 @@
 import { content } from '../../src/content';
 import { placeRows } from '../../src/sim/building-rows';
-import { NX, ROWS_PER_METRE, TILES } from '../../src/sim/constants';
+import { clearBuildings } from '../../src/sim/buildings';
+import { DT, NX, NZ, ROWS_PER_METRE, TILES } from '../../src/sim/constants';
 import type { Content } from '../../src/sim/content';
+import { LANTERN_ARRAYS, LIVED_IN, putUp } from '../../src/sim/hamlets';
+import { buildJetty, liftJetties } from '../../src/sim/jetties';
 import { layerAtDepth } from '../../src/sim/land';
 import { Sim } from '../../src/sim/sim';
 import { putDown } from '../../src/sim/placed';
@@ -17,10 +20,15 @@ const BOULDERS = { row: 32, columns: [-20, -12, -4, 4, 12, 20] } as const;
 /** Grown reefs around them, as many as there are seeds, with the upgrades that let more of them grow. */
 const REEFS = { row: 40, columns: [-28, -14, 0, 14, 28] } as const;
 const REEF_LEVELS = { 'reef.seed': content.reef.most, 'reef.lime': 5, 'reef.spill': 1 };
+/**
+ * Two hamlets, the two largest, and the row where the ground of each begins. The cliff is near to one, which rings, and
+ * the other has all come and has a new jetty. People walk slowly, so that they do for as long as it is measured.
+ */
+const HAMLETS = { leaving: { k: 4, row: 62 }, building: { k: 3, row: 78 }, pace: 0.15 } as const;
 /** A streak of up to 16 steps, which is a multiplier of up to ×5. */
 const RESONANCE = 4;
 
-const { cliff, layers, moon, sleep } = content;
+const { cliff, hamlets, layers, moon, sleep } = content;
 
 /**
  * A bay to time. A busy one belongs to a player with several upgrades, on the beat in front of the
@@ -44,9 +52,9 @@ export class Bay {
    * `metres` is how far the coast has been carved. The rock there wears as fast as the first chalk
    * does, as it will for a player with the upgrades of that time, so that it falls and slumps. A busy
    * bay is full of crabs, but for `crabs` as false, and has every boulder and every reef there can be in front
-   * of the moon, but for `structures` as false.
+   * of the moon, but for `structures` as false. Hamlets come with the land, but for `settled` as false.
    */
-  constructor(coast: number, busy: boolean, sleeping: boolean, metres = 0, crabs = busy, structures = busy) {
+  constructor(coast: number, busy: boolean, sleeping: boolean, metres = 0, crabs = busy, structures = busy, settled = true) {
     const rows = metres * ROWS_PER_METRE;
     const { undercut } = cliff;
     const { hardness } = layers.list[layerAtDepth(layers, rows)]!;
@@ -54,6 +62,12 @@ export class Bay {
       ...content,
       cliff: { ...cliff, undercut: { ...undercut, rate: undercut.rate * hardness } },
       sleep: { ...sleep, enabled: sleeping },
+      hamlets: {
+        ...hamlets,
+        ...(!settled && { rows: [], layouts: [] }),
+        jetty: { ...hamlets.jetty, everySeconds: DT, trySeconds: DT },
+        lanterns: { ...hamlets.lanterns, pace: HAMLETS.pace, haste: { ...hamlets.lanterns.haste, walk: 1, wait: 1 } },
+      },
     };
     this.sim = new Sim(numbers, createState(numbers, coast, rows));
     this.sim.state.resonance.level = busy ? RESONANCE : 0;
@@ -114,6 +128,24 @@ export class Bay {
   topple(every: number): void {
     const { count, base } = this.sim.state.buildings;
     for (let k = 0; k < count; k += every) base[k]! += content.buildings.drop + content.buildings.slack;
+  }
+
+  /** Brings two hamlets with the land, in place of all buildings there are: one to leave and one with a jetty. */
+  settle(): void {
+    const { state, numbers } = this.sim;
+    const { lanterns, jetties, row, stage } = state.hamlets;
+    clearBuildings(state.buildings);
+    lanterns.count = 0;
+    for (const key of LANTERN_ARRAYS) lanterns[key].fill(0);
+    for (const { k, row: front } of [HAMLETS.leaving, HAMLETS.building]) {
+      row[k] = state.offset + front;
+      stage[k] = LIVED_IN;
+      putUp(state, numbers, k, NZ);
+    }
+    const { k } = HAMLETS.building;
+    liftJetties(state, numbers.hamlets);
+    jetties.posts[k] = jetties.built[k] = 0;
+    for (let n = 0; n < numbers.hamlets.jetty.posts.length; n++) buildJetty(state, numbers, k);
   }
 
   /** Share of the tiles that will sleep in the next step. */

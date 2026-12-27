@@ -597,6 +597,116 @@ export interface BuildingsContent {
   readonly styles: readonly BuildingStyle[];
 }
 
+/** One hamlet as it is laid out. Places are columns from its middle, and rows from the edge of its ground. */
+export interface HamletLayout {
+  /** Where the bell hangs, over the sign. */
+  readonly bell: readonly number[];
+  readonly boats: readonly (readonly number[])[];
+  /** The first column and row of each building. */
+  readonly buildings: readonly { readonly style: string; readonly size: number; readonly at: readonly number[] }[];
+}
+
+/** Hamlets, the people who leave them, and their jetties. See hamlets.ts, hamlet-plan.ts and jetties.ts. */
+export interface HamletsContent {
+  /** There is room for so many in one sea. */
+  readonly most: number;
+  /** The bell rings when the cliff has come within so many rows of the edge of the hamlet's ground. See `isTime`. */
+  readonly rings: number;
+  /** Its ground goes so many columns farther than its last building on both sides. */
+  readonly aside: number;
+  /** Rock with less of its health than this no longer counts as cliff that will stay. */
+  readonly sound: number;
+  /** On a coast that is built anew there is none whose ground is so few rows farther than the bell rings from. */
+  readonly clear: number;
+  /** Where the ground of each begins: rows behind the first coastline, give or take `vary`. */
+  readonly rows: readonly number[];
+  readonly vary: number;
+  /**
+   * Between which columns the middle of the first and of the others may be, how far it is at least from that of the
+   * one before, and how many places are compared.
+   */
+  readonly along: {
+    readonly first: readonly number[];
+    readonly all: readonly number[];
+    readonly apart: number;
+    readonly tries: number;
+  };
+  /** A building may stand so much beside and behind its place, where the ground is more level. */
+  readonly shift: { readonly columns: number; readonly rows: number };
+  /** How many live in a building of a style. In others nobody does. */
+  readonly people: Readonly<Record<string, number>>;
+  /** The ground that a boat and the bell take up. */
+  readonly things: Readonly<Record<'boat' | 'bell', { readonly wide: number; readonly deep: number }>>;
+  readonly lanterns: {
+    /** There is room for so many. */
+    readonly most: number;
+    /** Rows in a second, and by which share some are slower or faster. */
+    readonly pace: number;
+    readonly uneven: number;
+    /**
+     * Seconds until they leave after the bell has begun: the first, more for each row farther from the cliff and for
+     * the next from the same home, and up to `chance` by luck. The one with the bell goes last, after `bell` more.
+     */
+    readonly wait: {
+      readonly first: number;
+      readonly perRow: number;
+      readonly next: number;
+      readonly chance: number;
+      readonly bell: number;
+    };
+    /**
+     * When the cliff is nearer to the ground of the hamlet than `from` rows they make haste, and at `to` rows they walk
+     * `walk` times and get ready `wait` times as fast. Not when the first building is still `beyond` rows behind the
+     * last row of the sea, and then more and more until it is there. See `hurryOf`.
+     */
+    readonly haste: {
+      readonly from: number;
+      readonly to: number;
+      readonly beyond: number;
+      readonly walk: number;
+      readonly wait: number;
+    };
+  };
+  /** Seconds from one stroke of the bell to the next. */
+  readonly bell: { readonly seconds: number };
+  readonly jetty: {
+    /** It is begun when so many rows of the ground of the hamlet have come. */
+    readonly after: number;
+    /** How far its posts stand out of the still sea. */
+    readonly above: number;
+    /** How much of its speed water loses among the posts: this times its speed, in a second. */
+    readonly drag: number;
+    /** Water faster than this next to a post breaks it. */
+    readonly breaks: number;
+    /** Seconds from one post to the next as it is built, and between two looks for a place. */
+    readonly everySeconds: number;
+    readonly trySeconds: number;
+    /** It is built at most so many columns from the middle of the hamlet. */
+    readonly columns: number;
+    /** Its posts stand on ground no higher than this, and it is built where `least` of them can stand. */
+    readonly deepest: number;
+    readonly least: number;
+    /** What a broken post leaves, and what that is worth. */
+    readonly gold: number;
+    readonly piece: string;
+    /** Rows from its head to the shore. */
+    readonly long: number;
+    /**
+     * In the order in which they are built, at most 31. `at` is the column from its middle and the row from its head.
+     * `deck` is what the post carries: the first column and row, and how many of both.
+     */
+    readonly posts: readonly { readonly at: readonly number[]; readonly deck: readonly number[] }[];
+  };
+  /** One for each of `rows`. */
+  readonly layouts: readonly HamletLayout[];
+  /** A name is one of `first` and one of `last`. The next hamlets have the same, as `next` writes it. */
+  readonly names: {
+    readonly first: readonly string[];
+    readonly last: readonly string[];
+    readonly next: readonly string[];
+  };
+}
+
 /** Mud in the water. */
 export interface CloudContent {
   /** Waves lose this much more energy in water that is fully clouded, as a share. */
@@ -776,6 +886,7 @@ export interface Content {
   readonly boulders: BouldersContent;
   readonly reef: ReefContent;
   readonly buildings: BuildingsContent;
+  readonly hamlets: HamletsContent;
   readonly cloud: CloudContent;
   readonly moon: MoonContent;
   readonly water: WaterContent;

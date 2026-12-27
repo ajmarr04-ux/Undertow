@@ -2,7 +2,8 @@ import { MOON_Y, N, NX, NZ, TICKS_PER_SECOND } from '../sim/constants';
 import { MOST_BOXES } from '../sim/building-shapes';
 import type { GameState } from '../sim/state';
 import { boulderCubeCount, boulderCubes, type Held } from './boulder-cubes';
-import { BOX_NUMBERS, BuildingBoxes, buildingBoxCount } from './building-boxes';
+import { BOX_NUMBERS } from './box-writer';
+import { BuildingBoxes, buildingBoxCount } from './building-boxes';
 import type { Camera } from './camera';
 import type { CameraContent, Colour, ViewContent } from './content';
 import { CUBES_PER_CRAB, crabCubes } from './crab-cubes';
@@ -11,7 +12,7 @@ import { CUBE_NUMBERS, moonCubes } from './moon-cubes';
 import type { Pulse } from './pulse';
 import { reefCubeCount, reefCubes } from './reef-cubes';
 import {
-  BOULDER, BOX_FRAGMENT, BOX_VERTEX, COLUMN_FRAGMENT, COLUMN_VERTEX, CUBE_FRAGMENT, CUBE_VERTEX, PLACED, REEF, RUIN,
+  BOULDER, BOX_FRAGMENT, BOX_VERTEX, COLUMN_FRAGMENT, COLUMN_VERTEX, CUBE_FRAGMENT, CUBE_VERTEX, PLACED, POST, REEF, RUIN,
 } from './shaders';
 import { CUBE, GOLD, ROCK, SAND, WATER, type Spray } from './spray';
 
@@ -51,7 +52,7 @@ const SPRAY_COLOURS: Readonly<Record<number, readonly [number, number, number]>>
 
 const COLUMN_UNIFORMS = [
   'view', 'moon', 'time', 'glow', 'flash', 'offset', 'wide', 'rows', 'pass', 'A', 'B', 'C',
-  'rockColour', 'bandColour', 'boulderColour', 'placedColour', 'reefColour', 'ruinColour', 'mud', 'sky', 'pointRock', 'pointSand',
+  'rockColour', 'bandColour', 'boulderColour', 'placedColour', 'reefColour', 'ruinColour', 'postColour', 'mud', 'sky', 'pointRock', 'pointSand',
   'pointBoulder', 'pointReef',
 ] as const;
 const CUBE_UNIFORMS = ['view', 'at', 'swell', 'tint'] as const;
@@ -135,6 +136,7 @@ export class Renderer {
   private readonly reef: ViewContent['reef'];
   private readonly reefLook: ViewContent['effects']['reefs'];
   private readonly ruinColour: Colour;
+  private readonly postColour: Colour;
   private readonly buildings: BuildingBoxes;
   private readonly mud: Float32Array;
   private resources: Resources | null = null;
@@ -192,7 +194,8 @@ export class Renderer {
     this.reef = view.reef;
     this.reefLook = view.effects.reefs;
     this.ruinColour = view.buildings.look.ruin;
-    this.buildings = new BuildingBoxes(view.buildings, view.buildings);
+    this.postColour = view.hamlets.look.post;
+    this.buildings = new BuildingBoxes(view.buildings, view.buildings, view.hamlets);
     this.mud = new Float32Array(cloud);
     this.texels = Array.from({ length: TEXTURES }, () => new Float32Array(N * 4));
     this.sprayNumbers = new Float32Array(view.spray.max * CUBE_NUMBERS);
@@ -324,7 +327,7 @@ export class Renderer {
   /** Copies the coast into `texels`, and notes what changed. */
   private read({ world, placed }: GameState): void {
     const { rock, sand, gold, capBottom, capTop, health, floor, ore, bed, water, foam } = world;
-    const { cloud, rockType, boulder, coral, ruin } = world;
+    const { cloud, rockType, boulder, coral, ruin, post } = world;
     const { firstChanged, lastChanged } = this;
     const [a, b, c] = this.texels as [Float32Array, Float32Array, Float32Array];
     const { own } = this;
@@ -365,7 +368,7 @@ export class Renderer {
           b[k + 3] = mud;
           changedB = true;
         }
-        const layer = rockType[i]! + (boulder[i]! > 0 ? (own[i] === 1 ? PLACED : BOULDER) : coral[i]! > 0 ? REEF : ruin[i]! > 0 ? RUIN : 0);
+        const layer = rockType[i]! + (boulder[i]! > 0 ? (own[i] === 1 ? PLACED : BOULDER) : coral[i]! > 0 ? REEF : post[i]! > 0 ? POST : ruin[i]! > 0 ? RUIN : 0);
         if (
           c[k] !== floor[i] || c[k + 1] !== ore[i] || c[k + 2] !== health[i] || c[k + 3] !== layer
         ) {
@@ -468,6 +471,7 @@ export class Renderer {
     gl.uniform3fv(column.placedColour, this.placedColour);
     gl.uniform3fv(column.reefColour, this.reef.colour);
     gl.uniform3fv(column.ruinColour, this.ruinColour);
+    gl.uniform3fv(column.postColour, this.postColour);
     gl.uniform3fv(column.mud, this.mud);
     gl.uniform3fv(column.sky, effects.light);
     gl.uniform1i(column.wide, NX);
@@ -568,8 +572,8 @@ export class Renderer {
     effects: Effects, still: boolean,
   ): void {
     const { gl, buildingNumbers } = this;
-    if (state.buildings.count === 0 && state.wood.count === 0) return;
     const count = this.buildings.write(state, still, buildingNumbers);
+    if (count === 0) return;
     gl.useProgram(boxes);
     gl.uniformMatrix4fv(box.view, false, camera.matrix);
     gl.uniform3f(box.moon, state.moon.x, MOON_Y, -state.moon.z);

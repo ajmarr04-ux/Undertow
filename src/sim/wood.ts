@@ -128,6 +128,22 @@ export function breakUp({ buildings, wood, world, rng }: GameState, content: Bui
   }
 }
 
+/** One piece that comes loose there, if there is room for it. Its colours follow from `look`. */
+export function leavePiece(
+  { wood, rng }: GameState, content: BuildingsContent, piece: string, gold: number, look: number, x: number, y: number, z: number,
+): void {
+  if (wood.count === wood.kind.length) return;
+  const k = wood.count++;
+  for (let n = 0; n < WOOD_ARRAYS.length; n++) wood[WOOD_ARRAYS[n]!][k] = 0;
+  wood.kind[k] = kindOf(content, piece);
+  wood.look[k] = look;
+  wood.x[k] = x;
+  wood.y[k] = y;
+  wood.z[k] = z;
+  wood.turn[k] = nextRandom(rng) * 2 * Math.PI;
+  wood.gold[k] = gold;
+}
+
 /** The height that a piece must be over to get to a column. In a parameter it could cost an allocation. */
 const height = new Float64Array(1);
 

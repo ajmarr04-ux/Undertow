@@ -6,6 +6,7 @@ import { crcOfText } from './bytes';
 import { decodeCoast, encodeSoundCoast, type Coast, type CoastData } from './coast';
 import type { SaveContent } from './content';
 import { isSoundCrabs, readOldCrabs, takeCrabs } from './crabs';
+import { isSoundHamlets, takeHamlets } from './hamlets';
 import { isSoundMemory, takeMemory, type SavedMemory } from './memory';
 import { isSoundPlaced, takePlaced } from './placed';
 import { isSoundReefs, takeReefs } from './reefs';
@@ -14,12 +15,13 @@ import { isObject, newProgress, readProgress, type Progress } from './progress';
 
 // A save is JSON, so that one that was cut off cannot be read at all:
 //   { app, version, view, progress, check, away, awayCheck, coast: { check, data }, crabs, crabsCheck,
-//     placed, placedCheck, reefs, reefsCheck, buildings: { check, data }, memory, memoryCheck, learned, learnedCheck }
-// Progress, coast, crabs, placed boulders, reefs, buildings, the Tide memory, what is kept for the time away and what has been learned are checked apart,
+//     placed, placedCheck, reefs, reefsCheck, buildings: { check, data },
+//     hamlets, hamletsCheck, memory, memoryCheck, learned, learnedCheck }
+// Progress, coast, crabs, placed boulders, reefs, buildings, hamlets, the Tide memory, what is kept for the time away and what has been learned are checked apart,
 // so that damage to one of the others leaves the progress whole. Every version to come keeps `app` and `version`, so that an
 // older game knows to leave it alone.
 
-export const VERSION = 9;
+export const VERSION = 10;
 const APP = 'undertow';
 
 /** Enough to read and check a save. */
@@ -75,6 +77,9 @@ const MIGRATIONS: readonly ((old: Envelope, context: SaveContext) => Envelope)[]
   (old) => ({ ...old, version: 8 }),
   // Version 9 added `buildings`, and the ruins of the coast. No coast had any before.
   (old) => ({ ...old, version: 9 }),
+  // Version 10 added `hamlets`, and the posts of the coast. Null says that no hamlet has been in sight yet, so that they
+  // are on the land still to come. See applyHamlets.
+  (old) => ({ ...old, version: 10, hamlets: null }),
 ];
 
 export function migrate(old: Envelope, context: SaveContext): Envelope {
@@ -124,7 +129,7 @@ function readEnvelope(envelope: Envelope, context: SaveContext): Read {
   if (!progress) return DAMAGED;
   const { view, coast, away, awayCheck, crabs, crabsCheck } = migrated;
   const { learned, learnedCheck, placed, placedCheck, reefs, reefsCheck } = migrated;
-  const { memory, memoryCheck, buildings } = migrated;
+  const { memory, memoryCheck, buildings, hamlets, hamletsCheck } = migrated;
   const content = context.seas[progress.sea]!;
   const land = readCoast(coast, content);
   // Without its coast a crab would stand in the air.
@@ -145,6 +150,9 @@ function readEnvelope(envelope: Envelope, context: SaveContext): Read {
     crcOfText(JSON.stringify(reefs)) === reefsCheck &&
     isSoundReefs(reefs, content.reef);
   const built = land && readBuildings(buildings, content.buildings);
+  const settled =
+    hamlets === null ||
+    (hamlets !== undefined && crcOfText(JSON.stringify(hamlets)) === hamletsCheck && isSoundHamlets(hamlets, content));
   const swung =
     memory !== undefined &&
     crcOfText(JSON.stringify(memory)) === memoryCheck &&
@@ -162,7 +170,7 @@ function readEnvelope(envelope: Envelope, context: SaveContext): Read {
       view: typeof view === 'string' ? view : null,
       coast: land && {
         ...land, ...(walked && { crabs }), ...(lying && { placed }), ...(growing && { reefs }),
-        ...(built && { buildings: built }),
+        ...(built && { buildings: built }), ...(settled && { hamlets }),
       },
       memory: swung ? memory : null,
       ...(before && { away: before }),
@@ -231,6 +239,8 @@ export function writeSave(
   const reefs = isSoundReefs(growing, content.reef) ? growing : undefined;
   const built = takeBuildings(state);
   const buildings = isSoundBuildings(built, content.buildings) ? built : undefined;
+  const homes = takeHamlets(state);
+  const hamlets = isSoundHamlets(homes, content) ? homes : undefined;
   const swings = takeMemory(state.memory);
   const memory = isSoundMemory(swings, content) ? swings : undefined;
   return JSON.stringify({
@@ -249,6 +259,8 @@ export function writeSave(
     reefs,
     reefsCheck: reefs && crcOfText(JSON.stringify(reefs)),
     buildings,
+    hamlets,
+    hamletsCheck: hamlets && crcOfText(JSON.stringify(hamlets)),
     memory,
     memoryCheck: memory && crcOfText(JSON.stringify(memory)),
     learned,

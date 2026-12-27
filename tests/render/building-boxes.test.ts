@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { content, view } from '../../src/content';
-import { BOX_NUMBERS, BuildingBoxes, buildingBoxCount } from '../../src/render/building-boxes';
+import { BOX_NUMBERS } from '../../src/render/box-writer';
+import { BuildingBoxes, buildingBoxCount } from '../../src/render/building-boxes';
 import { placeRows } from '../../src/sim/building-rows';
 import { MOST_BOXES } from '../../src/sim/building-shapes';
 import { emptyBuilding, placeBuilding } from '../../src/sim/buildings';
@@ -14,7 +15,7 @@ const ROOM = buildingBoxCount(numbers, view.buildings.look, MOST_BOXES);
 
 function boxes(state: GameState, still = false): number[][] {
   const out = new Float32Array(ROOM * BOX_NUMBERS);
-  const count = new BuildingBoxes(numbers, view.buildings).write(state, still, out);
+  const count = new BuildingBoxes(numbers, view.buildings, view.hamlets).write(state, still, out);
   expect(count).toBeLessThanOrEqual(ROOM);
   for (const v of out) if (!Number.isFinite(v)) throw new Error('a box is not finite');
   return Array.from({ length: count }, (_, k) => [...out.subarray(k * BOX_NUMBERS, (k + 1) * BOX_NUMBERS)]);

@@ -258,12 +258,12 @@ function splash({ world, buildings }: GameState, content: BuildingsContent, maxS
 }
 
 /** Whether the floor of a building of stone fits on the bed there, with nothing in the way. */
-function canSink({ rock, capTop, boulder, coral, ruin }: World, first: number, wide: number, deep: number, high: number): boolean {
+function canSink({ rock, capTop, boulder, coral, ruin, post }: World, first: number, wide: number, deep: number, high: number): boolean {
   for (let row = 0; row < deep; row++) {
     for (let i = first + row * WIDTH; i < first + row * WIDTH + wide; i++) {
       // Higher than this, its top would count as cliff.
       if (rock[i]! + high > CLIFF - 0.5 || capTop[i] !== 0) return false;
-      if (boulder[i] !== 0 || coral[i] !== 0 || ruin[i] !== 0) return false;
+      if (boulder[i] !== 0 || coral[i] !== 0 || ruin[i] !== 0 || post[i] !== 0) return false;
     }
   }
   return true;
