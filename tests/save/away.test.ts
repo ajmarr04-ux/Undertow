@@ -55,7 +55,7 @@ describe('a save of version 1', () => {
 
     const again = writeSave(state, takeProgress(state, save.progress), 'along', context, away);
     expect(JSON.parse(again).version).toBe(VERSION);
-    expect(VERSION).toBe(8);
+    expect(VERSION).toBe(9);
     // Nobody could have crabs then.
     expect(state.crabs.count).toBe(0);
     expect(ok(again).progress).toEqual(HAD);

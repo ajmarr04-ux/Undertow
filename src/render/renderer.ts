@@ -1,6 +1,8 @@
 import { MOON_Y, N, NX, NZ, TICKS_PER_SECOND } from '../sim/constants';
+import { MOST_BOXES } from '../sim/building-shapes';
 import type { GameState } from '../sim/state';
 import { boulderCubeCount, boulderCubes, type Held } from './boulder-cubes';
+import { BOX_NUMBERS, BuildingBoxes, buildingBoxCount } from './building-boxes';
 import type { Camera } from './camera';
 import type { CameraContent, Colour, ViewContent } from './content';
 import { CUBES_PER_CRAB, crabCubes } from './crab-cubes';
@@ -8,7 +10,9 @@ import type { Effects } from './effects';
 import { CUBE_NUMBERS, moonCubes } from './moon-cubes';
 import type { Pulse } from './pulse';
 import { reefCubeCount, reefCubes } from './reef-cubes';
-import { BOULDER, PLACED, REEF, COLUMN_FRAGMENT, COLUMN_VERTEX, CUBE_FRAGMENT, CUBE_VERTEX } from './shaders';
+import {
+  BOULDER, BOX_FRAGMENT, BOX_VERTEX, COLUMN_FRAGMENT, COLUMN_VERTEX, CUBE_FRAGMENT, CUBE_VERTEX, PLACED, REEF, RUIN,
+} from './shaders';
 import { CUBE, GOLD, ROCK, SAND, WATER, type Spray } from './spray';
 
 /** Corners of the four faces of a box that can be seen: top, front, right and left. */
@@ -19,6 +23,12 @@ const FACES: readonly (readonly [normal: readonly number[], corners: readonly nu
   [[-1, 0, 0], [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]]],
 ];
 const BOX_VERTICES = FACES.length * 6;
+/** The other two, which a building that turns over shows. */
+const HIDDEN_FACES: typeof FACES = [
+  [[0, 0, -1], [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]]],
+  [[0, -1, 0], [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]]],
+];
+const WHOLE_BOX_VERTICES = BOX_VERTICES + HIDDEN_FACES.length * 6;
 const FLOAT = Float32Array.BYTES_PER_ELEMENT;
 
 const TEXTURES = 3;
@@ -41,10 +51,11 @@ const SPRAY_COLOURS: Readonly<Record<number, readonly [number, number, number]>>
 
 const COLUMN_UNIFORMS = [
   'view', 'moon', 'time', 'glow', 'flash', 'offset', 'wide', 'rows', 'pass', 'A', 'B', 'C',
-  'rockColour', 'bandColour', 'boulderColour', 'placedColour', 'reefColour', 'mud', 'sky', 'pointRock', 'pointSand',
+  'rockColour', 'bandColour', 'boulderColour', 'placedColour', 'reefColour', 'ruinColour', 'mud', 'sky', 'pointRock', 'pointSand',
   'pointBoulder', 'pointReef',
 ] as const;
 const CUBE_UNIFORMS = ['view', 'at', 'swell', 'tint'] as const;
+const BOX_UNIFORMS = ['view', 'moon', 'sky'] as const;
 
 type Uniforms<Name extends string> = Record<Name, WebGLUniformLocation | null>;
 
@@ -64,6 +75,10 @@ interface Resources {
   readonly boulderBuffer: WebGLBuffer;
   readonly reefBoxes: WebGLVertexArrayObject;
   readonly reefBuffer: WebGLBuffer;
+  readonly boxes: WebGLProgram;
+  readonly boxUniforms: Uniforms<(typeof BOX_UNIFORMS)[number]>;
+  readonly buildingBoxes: WebGLVertexArrayObject;
+  readonly buildingBuffer: WebGLBuffer;
   readonly textures: readonly WebGLTexture[];
 }
 
@@ -119,6 +134,8 @@ export class Renderer {
   private readonly boulderLook: ViewContent['effects']['boulders'];
   private readonly reef: ViewContent['reef'];
   private readonly reefLook: ViewContent['effects']['reefs'];
+  private readonly ruinColour: Colour;
+  private readonly buildings: BuildingBoxes;
   private readonly mud: Float32Array;
   private resources: Resources | null = null;
 
@@ -133,6 +150,7 @@ export class Renderer {
   private readonly crabNumbers: Float32Array;
   private readonly boulderNumbers: Float32Array;
   private readonly reefNumbers: Float32Array;
+  private readonly buildingNumbers: Float32Array;
   /** 1 for each column where one of the player's boulders lies. */
   private readonly own = new Uint8Array(N);
   private readonly moonNumbers = moonCubes();
@@ -173,12 +191,16 @@ export class Renderer {
     this.boulderLook = view.effects.boulders;
     this.reef = view.reef;
     this.reefLook = view.effects.reefs;
+    this.ruinColour = view.buildings.look.ruin;
+    this.buildings = new BuildingBoxes(view.buildings, view.buildings);
     this.mud = new Float32Array(cloud);
     this.texels = Array.from({ length: TEXTURES }, () => new Float32Array(N * 4));
     this.sprayNumbers = new Float32Array(view.spray.max * CUBE_NUMBERS);
     this.crabNumbers = new Float32Array(crabs * CUBES_PER_CRAB * CUBE_NUMBERS);
     this.boulderNumbers = new Float32Array(boulderCubeCount(placed) * CUBE_NUMBERS);
     this.reefNumbers = new Float32Array(reefCubeCount(view.reef) * CUBE_NUMBERS);
+    const boxes = buildingBoxCount(view.buildings, view.buildings.look, MOST_BOXES);
+    this.buildingNumbers = new Float32Array(boxes * BOX_NUMBERS);
     this.start();
   }
 
@@ -194,14 +216,15 @@ export class Renderer {
     const columns = createProgram(gl, COLUMN_VERTEX, COLUMN_FRAGMENT);
     const cubes = createProgram(gl, CUBE_VERTEX, CUBE_FRAGMENT);
     checkProgram(gl, columns);
+    const boxes = createProgram(gl, BOX_VERTEX, BOX_FRAGMENT);
     checkProgram(gl, cubes);
+    checkProgram(gl, boxes);
 
-    const corners = FACES.flatMap(([normal, at]) =>
-      [0, 1, 2, 0, 2, 3].flatMap((k) => [...at[k]!, ...normal]),
-    );
+    const cornersOf = (faces: typeof FACES): number[] =>
+      faces.flatMap(([normal, at]) => [0, 1, 2, 0, 2, 3].flatMap((k) => [...at[k]!, ...normal]));
     const box = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, box);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(corners), gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(cornersOf([...FACES, ...HIDDEN_FACES])), gl.STATIC_DRAW);
     const moonBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, moonBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, this.moonNumbers, gl.STATIC_DRAW);
@@ -217,6 +240,9 @@ export class Renderer {
     const reefBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, reefBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, this.reefNumbers.byteLength, gl.DYNAMIC_DRAW);
+    const buildingBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buildingBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, this.buildingNumbers.byteLength, gl.DYNAMIC_DRAW);
 
     this.resources = {
       columns,
@@ -233,12 +259,19 @@ export class Renderer {
       boulderBuffer,
       reefBoxes: this.createBox(box, reefBuffer),
       reefBuffer,
+      boxes,
+      boxUniforms: findUniforms(gl, boxes, BOX_UNIFORMS),
+      buildingBoxes: this.createBox(box, buildingBuffer, [3, 3, 4, 4]),
+      buildingBuffer,
       textures: Array.from({ length: TEXTURES }, (_, k) => this.createTexture(k)),
     };
     this.fresh = true;
   }
 
-  private createBox(box: WebGLBuffer, cubes: WebGLBuffer | null): WebGLVertexArrayObject {
+  /** `sizes` says how the numbers of each cube or box are split up. */
+  private createBox(
+    box: WebGLBuffer, cubes: WebGLBuffer | null, sizes: readonly number[] = [4, 3],
+  ): WebGLVertexArrayObject {
     const { gl } = this;
     const array = gl.createVertexArray();
     gl.bindVertexArray(array);
@@ -251,10 +284,13 @@ export class Renderer {
     read(1, 3, 6, 3);
     if (cubes) {
       gl.bindBuffer(gl.ARRAY_BUFFER, cubes);
-      read(2, 4, CUBE_NUMBERS, 0);
-      read(3, 3, CUBE_NUMBERS, 4);
-      gl.vertexAttribDivisor(2, 1);
-      gl.vertexAttribDivisor(3, 1);
+      const all = sizes.reduce((sum, size) => sum + size, 0);
+      let from = 0;
+      sizes.forEach((size, n) => {
+        read(2 + n, size, all, from);
+        gl.vertexAttribDivisor(2 + n, 1);
+        from += size;
+      });
     }
     return array;
   }
@@ -288,7 +324,7 @@ export class Renderer {
   /** Copies the coast into `texels`, and notes what changed. */
   private read({ world, placed }: GameState): void {
     const { rock, sand, gold, capBottom, capTop, health, floor, ore, bed, water, foam } = world;
-    const { cloud, rockType, boulder, coral } = world;
+    const { cloud, rockType, boulder, coral, ruin } = world;
     const { firstChanged, lastChanged } = this;
     const [a, b, c] = this.texels as [Float32Array, Float32Array, Float32Array];
     const { own } = this;
@@ -329,7 +365,7 @@ export class Renderer {
           b[k + 3] = mud;
           changedB = true;
         }
-        const layer = rockType[i]! + (boulder[i]! > 0 ? (own[i] === 1 ? PLACED : BOULDER) : coral[i]! > 0 ? REEF : 0);
+        const layer = rockType[i]! + (boulder[i]! > 0 ? (own[i] === 1 ? PLACED : BOULDER) : coral[i]! > 0 ? REEF : ruin[i]! > 0 ? RUIN : 0);
         if (
           c[k] !== floor[i] || c[k + 1] !== ore[i] || c[k + 2] !== health[i] || c[k + 3] !== layer
         ) {
@@ -431,6 +467,7 @@ export class Renderer {
     gl.uniform3fv(column.boulderColour, this.boulderColour);
     gl.uniform3fv(column.placedColour, this.placedColour);
     gl.uniform3fv(column.reefColour, this.reef.colour);
+    gl.uniform3fv(column.ruinColour, this.ruinColour);
     gl.uniform3fv(column.mud, this.mud);
     gl.uniform3fv(column.sky, effects.light);
     gl.uniform1i(column.wide, NX);
@@ -440,6 +477,7 @@ export class Renderer {
     gl.uniform1i(column.C, 2);
     this.drawColumns(column.pass, 0);
     this.drawColumns(column.pass, 1);
+    this.drawBuildings(resources, state, camera, effects, still);
 
     gl.useProgram(resources.cubes);
     gl.uniformMatrix4fv(cube.view, false, camera.matrix);
@@ -522,6 +560,24 @@ export class Renderer {
     if (reefCount > 0) {
       this.drawAgain(resources, resources.reefBoxes, reefCount, litReefs, REEFS, this.reefLook.throughWater);
     }
+  }
+
+  /** Draws the buildings and what is left of them. Before all that leaves a mark, so that they can hide it. */
+  private drawBuildings(
+    { boxes, boxUniforms: box, buildingBoxes, buildingBuffer }: Resources, state: GameState, camera: Camera,
+    effects: Effects, still: boolean,
+  ): void {
+    const { gl, buildingNumbers } = this;
+    if (state.buildings.count === 0 && state.wood.count === 0) return;
+    const count = this.buildings.write(state, still, buildingNumbers);
+    gl.useProgram(boxes);
+    gl.uniformMatrix4fv(box.view, false, camera.matrix);
+    gl.uniform3f(box.moon, state.moon.x, MOON_Y, -state.moon.z);
+    gl.uniform3fv(box.sky, effects.light);
+    gl.bindVertexArray(buildingBoxes);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buildingBuffer);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, buildingNumbers, 0, count * BOX_NUMBERS);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, WHOLE_BOX_VERTICES, count);
   }
 
   /**

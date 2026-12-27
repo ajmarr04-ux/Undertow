@@ -181,7 +181,7 @@ function shed({ world, reefs }: GameState, { shape }: ReefContent, k: number, fi
 }
 
 /** Whether a reef there would lie on the open sea bed, with nothing in the way. */
-function fits({ rock, capTop, boulder, coral }: World, content: ReefContent, x: number, z: number): boolean {
+function fits({ rock, capTop, boulder, coral, ruin }: World, content: ReefContent, x: number, z: number): boolean {
   const halfX = reefHalfX(content);
   const halfZ = reefHalfZ(content);
   if (!(x >= halfX && x <= WIDTH - 1 - halfX && z >= FIRST + halfZ && z <= ROWS - 1 - halfZ)) return false;
@@ -191,7 +191,8 @@ function fits({ rock, capTop, boulder, coral }: World, content: ReefContent, x: 
     for (let c = 0; c < shape[r]!.length; c++) {
       if (shape[r]![c] === 0) continue;
       const i = first + r * WIDTH + c;
-      if (rock[i]! > highest || capTop[i] !== 0 || boulder[i] !== 0 || coral[i] !== 0) return false;
+      // On a ruin it stands higher, as far as the ground under that allows.
+      if (rock[i]! - ruin[i]! > highest || capTop[i] !== 0 || boulder[i] !== 0 || coral[i] !== 0) return false;
     }
   }
   return true;

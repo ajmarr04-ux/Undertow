@@ -1,4 +1,5 @@
 import { getHeapStatistics } from 'node:v8';
+import { content } from '../../src/content';
 import { Bay } from './bays';
 
 // Spec 11: no allocation inside `step` after start-up. This measures it: how far the heap grows while
@@ -14,6 +15,11 @@ const LIMIT = 256;
 const KEPT_LIMIT = 8;
 /** Start-up: until then the engine is still compiling, and boxes far more numbers. */
 const WARM_UP = 9000;
+/**
+ * With buildings, which run code that no bay before them has. In 22 stretches from the start the engine was done after
+ * 12000 steps, and from then on a step allocated as much with buildings as without.
+ */
+const WARM_UP_BUILDINGS = 16000;
 const STEPS = 2000;
 const STRETCHES = 5;
 
@@ -58,15 +64,22 @@ const judge = (name: string, each: readonly number[], limit: number): void => {
   process.exitCode = 1;
 };
 
-/** Plays a bay until the engine is done with starting up, and then measures it. */
-function judgeBay(name: string, bay: Bay): void {
+/**
+ * Plays a bay until the engine is done with starting up, and then measures it. `prepare` is called before each
+ * stretch, and now and then before the first one. What it allocates is not counted.
+ */
+function judgeBay(name: string, bay: Bay, prepare: () => void = () => undefined, warmUp = WARM_UP): void {
   const play = (steps: number): void => {
     for (let t = 0; t < steps; t++) bay.step();
   };
-  play(WARM_UP);
+  for (let t = 0; t < warmUp; t += STEPS / 4) {
+    prepare();
+    play(STEPS / 4);
+  }
   const grew: number[] = [];
   const kept: number[] = [];
   for (let k = 0; k < STRETCHES; k++) {
+    prepare();
     const stretch = growth(() => play(STEPS));
     grew.push(stretch.grown / STEPS);
     kept.push(stretch.kept / STEPS);
@@ -82,6 +95,20 @@ function judgeBay(name: string, bay: Bay): void {
 judgeBay('a bay full of crabs', new Bay(1, true, true, 0, true, false));
 const full = new Bay(1, true, true);
 judgeBay('a bay full of crabs with every boulder and reef placed', full);
+
+// Now with all the buildings there can be. Every fourth falls as a stretch begins and more fall in it, so that there
+// are some that stand, some that fall and pieces that float.
+const fell = { floating: 0, paid: 0 };
+const raze = (): void => {
+  const { wood, gold } = full.sim.state;
+  fell.floating += wood.count;
+  fell.paid = gold;
+  if (full.build() !== content.buildings.most) throw new Error('there is no room for all buildings');
+  full.topple(4);
+};
+judgeBay('the same bay with every building, many falling and floating', full, raze, WARM_UP_BUILDINGS);
+console.log(`${fell.floating} pieces floated as the stretches began, and ${fell.paid.toFixed(0)} gold was paid`);
+if (fell.floating === 0 || fell.paid === 0) throw new Error('nothing floated');
 full.letGo();
 judgeBay('the same bay while the moon repeats the last swings', full);
 if (!full.sim.state.memory.playing) throw new Error('the moon does not repeat them');

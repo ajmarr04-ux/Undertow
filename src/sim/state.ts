@@ -1,5 +1,6 @@
 import { N, TILES } from './constants';
 import type { Content } from './content';
+import { clearBuildings, createBuildings, type Buildings } from './buildings';
 import { clearBoulders, createBoulders, type Boulders } from './boulders';
 import { clearCrabs, createCrabs, type Crabs } from './crabs';
 import { buildLand, layerAtDepth } from './land';
@@ -10,6 +11,7 @@ import { createRandom, seedRandom } from './random';
 import { clearReefs, createReefs, type Reefs } from './reefs';
 import { createResonance, resetResonance, type Resonance } from './resonance';
 import { createLevels, setLevels } from './upgrades';
+import { clearWood, createWood, type Wood } from './wood';
 
 /**
  * One value per column, at index `z * NX + x`, so neighbours along the coast sit side by side in
@@ -38,6 +40,8 @@ export interface World {
   readonly boulder: Float32Array;
   /** How much of `rock` is the coral of a reef. Never where there is a boulder. */
   readonly coral: Float32Array;
+  /** How much of `rock` is a building of stone that has sunk. Below any boulder or coral on it. */
+  readonly ruin: Float32Array;
   /** The bed the water feels. It follows `rock + sand`, but smoothly. */
   readonly bed: Float32Array;
   /** Water depth above `bed`. */
@@ -84,6 +88,8 @@ export interface GameState {
   readonly placed: Placed;
   readonly reefs: Reefs;
   readonly crabs: Crabs;
+  readonly buildings: Buildings;
+  readonly wood: Wood;
   readonly memory: TideMemory;
   readonly world: World;
 }
@@ -110,6 +116,8 @@ export function createState(content: Content, seed: number, offset = 0): GameSta
     placed: createPlaced(content.boulders),
     reefs: createReefs(content.reef),
     crabs: createCrabs(content.crabs),
+    buildings: createBuildings(content.buildings),
+    wood: createWood(content.buildings),
     memory: createMemory(content.memory, content.resonance),
     world: {
       floor: column(),
@@ -124,6 +132,7 @@ export function createState(content: Content, seed: number, offset = 0): GameSta
       ore: column(),
       boulder: column(),
       coral: column(),
+      ruin: column(),
       bed: column(),
       water: column(),
       flowX: column(),
@@ -157,6 +166,8 @@ export function buildWorld(state: GameState, content: Content, seed: number, off
   clearPlaced(state.placed);
   clearReefs(state.reefs);
   clearCrabs(state.crabs);
+  clearBuildings(state.buildings);
+  clearWood(state.wood);
   clearMemory(state.memory);
   for (const array of Object.values(state.world) as (Float32Array | Uint8Array)[]) array.fill(0);
   buildLand(state.world, content, state.seed, offset);

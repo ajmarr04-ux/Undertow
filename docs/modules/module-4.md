@@ -50,9 +50,9 @@ Buildings made of instanced boxes on real columns: tipping, sliding, floating as
 
 **Done when**
 
-- [ ] A building falls when half its columns are gone, tested
-- [ ] 260 buildings add less than 0.5 ms to `step`
-- [ ] Floating wood follows the current and is removed or collected within 60 s
+- [x] A building falls when half its columns are gone, tested
+- [x] 260 buildings add less than 0.5 ms to `step`
+- [x] Floating wood follows the current and is removed or collected within 60 s
 
 ## 4.5 Hamlets and the people leaving
 

@@ -132,6 +132,34 @@ for (const coast of [1, 2]) {
   );
 }
 
+// Buildings wear the coast away sooner, so the bay with them has other falls. Both are built up again every second.
+console.log(`what ${content.buildings.most} buildings cost`);
+for (const [name, every] of [['standing, and falling as the cliff does', 0], ['all falling every 5 s, and their wood', 5]] as const) {
+  for (const coast of [1, 2]) {
+    const plain = new Bay(coast, true, true);
+    const built = new Bay(coast, true, true);
+    const spent = [0, 0];
+    let floating = 0;
+    for (let s = 0; s < 40; s++) {
+      built.build();
+      if (every > 0 && s % every === 0) built.topple(1);
+      for (const k of s % 2 ? [0, 1] : [1, 0]) {
+        const bay = k === 0 ? plain : built;
+        for (let t = 0; t < 60; t++) {
+          const took = bay.step();
+          if (s >= 10) spent[k]! += took;
+        }
+      }
+      if (s >= 10) floating += built.sim.state.wood.count / 30;
+    }
+    const [without, more] = spent.map((ms) => ms / 1800) as [number, number];
+    console.log(
+      `  ${name}, coast ${coast}: ${without.toFixed(2)} ms without, ${more.toFixed(2)} ms with, ` +
+        `${(more - without).toFixed(3)} ms more, ${floating.toFixed(0)} pieces floating`,
+    );
+  }
+}
+
 if (late.length > 0 || !withinBudget(total)) {
   console.error('step is over its budget');
   process.exitCode = 1;

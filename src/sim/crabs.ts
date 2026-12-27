@@ -389,8 +389,10 @@ function readDry(world: World, x: number, z: number, { crabs, sand }: Content): 
   dryThere[0] = sum;
 }
 
-/** The highest rock in the patch that a crab may loosen, or -1. */
-function highestRock({ rock, capTop, water }: World, x: number, z: number, content: Content): number {
+/** The highest rock in the patch that a crab may loosen, or -1. None digs under a building. */
+function highestRock(
+  { world: { rock, capTop, water }, buildings: { over } }: GameState, x: number, z: number, content: Content,
+): number {
   const { columns, rows } = content.crabs.patch;
   const { wetDepth } = content.sand;
   // So much must be left that it is still cliff.
@@ -399,7 +401,7 @@ function highestRock({ rock, capTop, water }: World, x: number, z: number, conte
   for (let row = Math.max(FIRST, z - rows); row <= z + rows && row < LOOSE; row++) {
     for (let c = Math.max(0, x - columns); c <= x + columns && c < WIDTH; c++) {
       const i = row * WIDTH + c;
-      if (capTop[i] !== 0 || water[i]! > wetDepth || rock[i]! < highest) continue;
+      if (capTop[i] !== 0 || water[i]! > wetDepth || rock[i]! < highest || over[i] !== 0) continue;
       highest = rock[i]!;
       best = i;
     }
@@ -408,14 +410,16 @@ function highestRock({ rock, capTop, water }: World, x: number, z: number, conte
 }
 
 /** Whether the patch can still give a load of rock. */
-function hasRock({ rock, capTop, water }: World, x: number, z: number, content: Content): boolean {
+function hasRock(
+  { world: { rock, capTop, water }, buildings: { over } }: GameState, x: number, z: number, content: Content,
+): boolean {
   const { columns, rows } = content.crabs.patch;
   const lowest = LEVEL + content.crabs.burrow.lowest;
   let spare = 0;
   for (let row = Math.max(FIRST, z - rows); row <= z + rows && row < LOOSE; row++) {
     for (let c = Math.max(0, x - columns); c <= x + columns && c < WIDTH; c++) {
       const i = row * WIDTH + c;
-      if (capTop[i] !== 0 || water[i]! > content.sand.wetDepth) continue;
+      if (capTop[i] !== 0 || water[i]! > content.sand.wetDepth || over[i] !== 0) continue;
       spare += Math.max(0, Math.floor(rock[i]! - lowest));
       if (spare >= content.crabs.load) return true;
     }
@@ -453,7 +457,7 @@ function digBurrow(state: GameState, content: Content, k: number): void {
         const z = face + back;
         if (d + back >= nearest || z >= LOOSE) break;
         if (!isCliff(world, z * WIDTH + x) || isTaken(crabs, k, x, z, burrow.apart)) continue;
-        if (!hasRock(world, x, z, content)) continue;
+        if (!hasRock(state, x, z, content)) continue;
         nearest = d + back;
         crabs.burrowX[k] = x;
         crabs.burrowZ[k] = z;
@@ -549,7 +553,7 @@ function findDig(state: GameState, content: Content, k: number): boolean {
     const z = crabs.burrowZ[k]!;
     if (
       x < 0 || Math.abs(x - crabs.x[k]!) > burrow.reach || !isClear(world, x, burrow) ||
-      !hasRock(world, x, z, content)
+      !hasRock(state, x, z, content)
     ) {
       digBurrow(state, content, k);
     }
@@ -570,7 +574,7 @@ function loosenRock(state: GameState, content: Content, k: number): void {
   readDry(world, x, z, content);
   if (dryThere[0]! >= content.crabs.load - crabs.load[k]!) return;
   if (!isClear(world, x, content.crabs.burrow)) return;
-  const i = highestRock(world, x, z, content);
+  const i = highestRock(state, x, z, content);
   if (i < 0) return;
   rock[i]! -= 1;
   amount[0] = 1;

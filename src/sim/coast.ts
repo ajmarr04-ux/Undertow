@@ -1,4 +1,5 @@
 import { liftBoulders, slideBoulders } from './boulders';
+import { slideBuildings } from './buildings';
 import { liftPlaced, slidePlaced } from './placed';
 import { liftReefs, slideReefs } from './reefs';
 import { CLIFF_TOP, DEEP, NX, NZ, Z0 } from './constants';
@@ -8,6 +9,7 @@ import { layerAtDepth, layRock } from './land';
 import { mixSeed } from './noise';
 import { addSand, load } from './sand';
 import type { GameState, World } from './state';
+import { slideWood } from './wood';
 
 // Copies, for speed. See water.ts.
 const WIDTH = NX;
@@ -36,7 +38,7 @@ export function averageFace(world: World): number {
 /** Moves the land one row toward the deep, and brings in a new row of rock at the back. */
 function slideRow(state: GameState, content: Content): void {
   const { world } = state;
-  const { floor, rock, sand, gold, capBottom, capTop, capSpeed, health, rockType, ore } = world;
+  const { floor, rock, sand, gold, capBottom, capTop, capSpeed, health, rockType, ore, ruin } = world;
   const { clearRows, clearYield, clearMax } = content.cliff.slide;
   const mixed = mixSeed(state.seed);
   state.offset++;
@@ -47,8 +49,11 @@ function slideRow(state: GameState, content: Content): void {
     for (let x = 0; x < WIDTH; x++) {
       const i = z * WIDTH + x;
       const j = i + WIDTH;
-      // The sea bed itself stays where it is.
-      rock[i] = rock[j]! <= floor[j]! ? floor[i]! : rock[j]!;
+      // The sea bed itself stays where it is, and a ruin that lies on it comes along.
+      const sunk = ruin[j]!;
+      const ground = rock[j]! - sunk;
+      rock[i] = (ground <= floor[j]! + (sunk > 0 ? 0.001 : 0) ? floor[i]! : ground) + sunk;
+      ruin[i] = sunk;
       sand[i] = sand[j]!;
       gold[i] = gold[j]!;
       capBottom[i] = capBottom[j]!;
@@ -62,6 +67,7 @@ function slideRow(state: GameState, content: Content): void {
         load[0] = Math.min(clearMax, above * clearYield);
         addSand(world, i, ore, i);
         rock[i] = floor[i]!;
+        ruin[i] = 0;
         capBottom[i] = 0;
         capTop[i] = 0;
         capSpeed[i] = 0;
@@ -72,6 +78,7 @@ function slideRow(state: GameState, content: Content): void {
     const i = (ROWS - 1) * WIDTH + x;
     sand[i] = 0;
     gold[i] = 0;
+    ruin[i] = 0;
     capBottom[i] = 0;
     capTop[i] = 0;
     capSpeed[i] = 0;
@@ -81,6 +88,8 @@ function slideRow(state: GameState, content: Content): void {
   slidePlaced(state, content.boulders);
   slideReefs(state, content.reef);
   slideCrabs(state);
+  slideBuildings(state);
+  slideWood(state);
 }
 
 /**

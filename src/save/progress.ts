@@ -4,6 +4,7 @@ import type { Content } from '../sim/content';
 import { ownedBoulders } from '../sim/placed';
 import { boughtLevels, RESONANCE, setLevels } from '../sim/upgrades';
 import { buildWorld, type GameState } from '../sim/state';
+import { applyBuildings } from './buildings';
 import { applyCoast, type Coast } from './coast';
 import type { SaveContent } from './content';
 import { applyMemory, type SavedMemory } from './memory';
@@ -137,6 +138,7 @@ export function restoreGame(
     buildWorld(state, content, progress.seed, progress.distance);
     state.layer = Math.max(state.layer, progress.layer);
   }
+  applyBuildings(state, coast?.buildings ?? null, content.buildings);
   applyPlaced(state, coast?.placed ?? [], progress.boulders, content.boulders);
   state.sand = progress.sand;
   state.gold = progress.gold;

@@ -7,6 +7,8 @@ export const BOULDER = 16;
 export const PLACED = 32;
 /** Added where a reef lies. */
 export const REEF = 48;
+/** Added where a building of stone has sunk. */
+export const RUIN = 64;
 /** Most layers in one sea. */
 export const LAYERS = 4;
 
@@ -19,7 +21,7 @@ uniform float time,glow,flash,offset;
 uniform int wide,rows,pass;
 // A: rock, sand, water surface, foam. B: cap bottom, cap top, gold, mud in the water.
 // C: floor, ore, health, layer, and ${BOULDER} more where a boulder lies, or ${PLACED} more for one of the player's,
-// or ${REEF} more for a reef.
+// or ${REEF} more for a reef, or ${RUIN} more for a ruin.
 uniform sampler2D A,B,C;
 float h3(vec3 p){p=fract(p*vec3(.1031,.1130,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 `;
@@ -42,7 +44,7 @@ a=texelFetch(A,c,0);bb=texelFetch(B,c,0);cc=texelFetch(C,c,0);
 }`;
 
 export const COLUMN_FRAGMENT = `${HEAD}
-uniform vec3 rockColour[${LAYERS}],bandColour[${LAYERS}],boulderColour,placedColour,reefColour,mud,sky;
+uniform vec3 rockColour[${LAYERS}],bandColour[${LAYERS}],boulderColour,placedColour,reefColour,ruinColour,mud,sky;
 // How strongly the cliff, the sand, the boulders and the reefs are pointed out, from 0 to 1.
 uniform float pointRock,pointSand,pointBoulder,pointReef;
 in vec3 pos;flat in vec3 nor;flat in ivec2 cel;flat in vec4 a,bb,cc;flat in vec4 near4;flat in float hi;out vec4 o;
@@ -70,7 +72,7 @@ void main(){
     // Sand under the water shows through it.
     if(a.y>.05)lit=mix(lit,vec3(1.,.84,.36),pointSand*.75);
     // A boulder or a reef shows through the water over it.
-    if(cc.w>${BOULDER - 1}.5){cover*=.78;lit=mix(lit,vec3(.62,1.,.90),(cc.w>${REEF - 1}.5?pointReef:pointBoulder)*.75);}
+    if(cc.w>${BOULDER - 1}.5){cover*=cc.w>${RUIN - 1}.5?.5:.78;if(cc.w<${RUIN - 1}.5)lit=mix(lit,vec3(.62,1.,.90),(cc.w>${REEF - 1}.5?pointReef:pointBoulder)*.75);}
     o=vec4(lit,cover);return;
   }
   vec3 col;float solidTop=pass==1?bb.y:a.x;
@@ -78,11 +80,11 @@ void main(){
   if(loose){col=vec3(.91,.76,.53)*(.92+.14*r);if(h3(vec3(float(cel.x)*3.1,y*1.7,zw*2.3))<bb.z*1.6)col=vec3(1.,.77,.22);}
   else if(pass==0&&y<cc.x){col=mix(vec3(.17,.17,.32),vec3(.22,.21,.38),r);if(mod(y+floor(2.*sin(float(cel.x)*.13)),4.)<1.)col*=.82;}
   else{
-    bool boulder=cc.w>${BOULDER - 1}.5,reef=cc.w>${REEF - 1}.5,own=cc.w>${PLACED - 1}.5;int layer=int(cc.w+.5)-(reef?${REEF}:own?${PLACED}:boulder?${BOULDER}:0);
+    bool boulder=cc.w>${BOULDER - 1}.5,ruin=cc.w>${RUIN - 1}.5,reef=cc.w>${REEF - 1}.5&&!ruin,own=cc.w>${PLACED - 1}.5;int layer=int(cc.w+.5)-(ruin?${RUIN}:reef?${REEF}:own?${PLACED}:boulder?${BOULDER}:0);
     float v=y+3.*sin(float(cel.x)/11.)+2.*sin(zw/9.);
     col=rockColour[layer]*(.93+.12*r);if(mod(v,7.)<1.7)col=bandColour[layer]*(.92+.16*r);
     vec3 q=floor(vec3(float(cel.x),y,zw)*.5);if(h3(q+vec3(9.,3.,5.))<cc.y)col=vec3(1.,.74,.24)*(.9+.2*r);
-    if(boulder&&y>=cc.x)col=(reef?reefColour:own?placedColour:boulderColour)*(.85+.4*r);
+    if(boulder&&y>=cc.x)col=(ruin?ruinColour:reef?reefColour:own?placedColour:boulderColour)*(.85+.4*r);
     if(solidTop>24.&&solidTop-y<2.4&&a.y<.05)col=mix(vec3(.30,.45,.40),vec3(.38,.55,.44),r);
     if(pass==0&&y<23.&&y>11.&&a.x>21.)col*=mix(.55,1.,clamp(cc.z,0.,1.))*(y<19.?.86:1.);
   }
@@ -93,7 +95,7 @@ void main(){
   vec3 done=col*(light+sideLift)*ao*1.06;
   // Sand is what lies loose. The cliff is the rock that stands clear of the bed.
   if(loose)done=mix(done,vec3(1.,.84,.36),pointSand*.75);
-  else if(cc.w>${BOULDER - 1}.5&&y>=cc.x)done=mix(done,vec3(.62,1.,.90),(cc.w>${REEF - 1}.5?pointReef:pointBoulder)*.75);
+  else if(cc.w>${BOULDER - 1}.5&&cc.w<${RUIN - 1}.5&&y>=cc.x)done=mix(done,vec3(.62,1.,.90),(cc.w>${REEF - 1}.5?pointReef:pointBoulder)*.75);
   else if(y>=cc.x&&solidTop>24.)done=mix(done,vec3(.62,1.,.90),pointRock*.65);
   o=vec4(done,1);
 }`;
@@ -109,3 +111,28 @@ void main(){c=mix(K,vec3(.62,1.,.90),tint*.85)*(Q.y>.5?1.:Q.z>.5?.88:.72);gl_Pos
 
 export const CUBE_FRAGMENT = `#version 300 es
 precision highp float;in vec3 c;out vec4 o;void main(){o=vec4(c,1);}`;
+
+/**
+ * Boxes of any size at any angle: buildings, their smoke and the wood that floats. The light on them is that on the
+ * columns, and like those they are marked off in voxels.
+ */
+export const BOX_VERTEX = `#version 300 es
+precision highp float;uniform mat4 view;
+layout(location=0) in vec3 P;layout(location=1) in vec3 Q;
+layout(location=2) in vec3 I;layout(location=3) in vec3 S;layout(location=4) in vec4 K;layout(location=5) in vec4 R;
+out vec3 pos,on;flat out vec3 nor;flat out vec4 col;flat out float id;
+vec3 turned(vec3 v){return v+2.*cross(R.xyz,cross(R.xyz,v)+R.w*v);}
+void main(){on=(P-.5)*S;pos=I+turned(on);nor=turned(Q);col=K;id=dot(S,vec3(3.1,1.7,2.3));gl_Position=view*vec4(pos,1);}`;
+
+export const BOX_FRAGMENT = `#version 300 es
+precision highp float;uniform vec3 moon,sky;
+in vec3 pos,on;flat in vec3 nor;flat in vec4 col;flat in float id;out vec4 o;
+float h3(vec3 p){p=fract(p*vec3(.1031,.1130,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
+void main(){
+  vec3 L=moon-pos;float dl=length(L.xz),fall=1./(1.+dl*dl/420.);
+  float sh=.55+.45*max(0.,nor.y)+.19*max(0.,nor.z);
+  vec3 light=sky*sh+vec3(1.05,.88,.62)*fall*(.25+.9*max(0.,dot(nor,normalize(L))));
+  float r=h3(floor(on+vec3(40.01))+id);
+  vec3 done=col.rgb*(.9+.16*r)*light*1.06;
+  o=vec4(mix(done,col.rgb,col.a),1);
+}`;

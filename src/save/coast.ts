@@ -1,6 +1,7 @@
 import { N, NX, NZ, TILES } from '../sim/constants';
 import type { Content } from '../sim/content';
 import type { GameState, World } from '../sim/state';
+import type { ReadBuildings } from './buildings';
 import { crc32, packChars, unpackChars } from './bytes';
 import { applyCrabs, type SavedCrabs } from './crabs';
 import type { SavedPlaced } from './placed';
@@ -10,7 +11,7 @@ import type { SavedReefs } from './reefs';
 // bit, so that a game carries on as if it had never stopped. All of it is laid out as one long run of
 // 32-bit words. Equal words that follow each other are written once, which shrinks it a lot.
 // Crabs are not in it, nor which of the boulders are placed ones, nor what reefs are made of. See crabs.ts,
-// placed.ts and reefs.ts.
+// placed.ts and reefs.ts. Nor are buildings, but what has sunk of them is. See buildings.ts.
 
 /** The coast as it is written in a save. */
 export interface CoastData {
@@ -23,14 +24,17 @@ const FLOATS = [
   'floor', 'rock', 'sand', 'gold', 'capBottom', 'capTop', 'capSpeed', 'health', 'ore', 'boulder',
   'bed', 'water', 'flowX', 'flowZ', 'energy', 'foam', 'cloud',
 ] as const satisfies readonly (keyof World)[];
-/** One more, which is written only when there is a reef. No coast from before version 7 has it. */
-const CORAL = 'coral';
+/**
+ * Two more. The first is written only when there is a reef, or a ruin, and the second only when there is a ruin. No
+ * coast from before version 7 has the first, and none from before version 9 the second.
+ */
+const MORE = ['coral', 'ruin'] as const satisfies readonly (keyof World)[];
 
 /** The single numbers, as they are listed in `takeNumbers`. */
 const NUMBERS = 17;
 
 /** Where each part begins in the run of words, and how long the run is. */
-function layout(boulders: number, coral = false) {
+function layout(boulders: number, more = 0) {
   const rng = NUMBERS * 2;
   const x = rng + 4;
   const z = x + boulders;
@@ -38,7 +42,7 @@ function layout(boulders: number, coral = false) {
   const rockType = calm + Math.ceil(TILES / 4);
   const floats = rockType + Math.ceil(N / 4);
   const last = floats + FLOATS.length * N;
-  return { rng, x, z, calm, rockType, floats, last, length: last + (coral ? N : 0) };
+  return { rng, x, z, calm, rockType, floats, last, length: last + more * N };
 }
 
 function takeNumbers({ tick, offset, layer, multiplier, moon, resonance, boulders }: GameState): number[] {
@@ -56,7 +60,8 @@ let small = new Uint32Array(0);
 
 function writeWords(state: GameState): Uint32Array {
   const most = state.boulders.x.length;
-  const at = layout(most, state.reefs.count > 0);
+  const { ruin } = state.world;
+  const at = layout(most, ruin.some((high) => high !== 0) ? 2 : state.reefs.count > 0 ? 1 : 0);
   if (raw.length !== at.length) raw = new Uint32Array(at.length);
   const { buffer } = raw;
   new Float64Array(buffer, 0, NUMBERS).set(takeNumbers(state));
@@ -68,7 +73,9 @@ function writeWords(state: GameState): Uint32Array {
   FLOATS.forEach((name, k) => {
     new Float32Array(buffer, (at.floats + k * N) * 4, N).set(state.world[name]);
   });
-  if (at.length > at.last) new Float32Array(buffer, at.last * 4, N).set(state.world[CORAL]);
+  MORE.forEach((name, k) => {
+    if (at.length > at.last + k * N) new Float32Array(buffer, (at.last + k * N) * 4, N).set(state.world[name]);
+  });
   return raw;
 }
 
@@ -152,6 +159,8 @@ export interface Coast {
   readonly placed?: SavedPlaced;
   /** The same for the reefs. */
   readonly reefs?: SavedReefs;
+  /** The same for the buildings and their wood. Without them there are none. */
+  readonly buildings?: ReadBuildings;
 }
 
 const whole = (value: number, least: number, most: number): boolean =>
@@ -167,7 +176,8 @@ export function decodeCoast({ check, data }: CoastData, content: Content): Coast
   if (crc32(new Uint8Array(halves.buffer)) !== check) return null;
   const packed = new Uint32Array(halves.buffer);
   const { most } = content.boulders;
-  const words = grow(packed, layout(most).length) ?? grow(packed, layout(most, true).length);
+  let words: Uint32Array | null = null;
+  for (let more = 0; more <= MORE.length && !words; more++) words = grow(packed, layout(most, more).length);
   return words && isSound(words, content) ? { words } : null;
 }
 
@@ -226,6 +236,8 @@ export function applyCoast(state: GameState, { words, crabs }: Coast): void {
   FLOATS.forEach((name, k) => {
     state.world[name].set(new Float32Array(buffer, (at.floats + k * N) * 4, N));
   });
-  if (words.length > at.last) state.world[CORAL].set(new Float32Array(buffer, at.last * 4, N));
-  else state.world[CORAL].fill(0);
+  MORE.forEach((name, k) => {
+    if (words.length > at.last + k * N) state.world[name].set(new Float32Array(buffer, (at.last + k * N) * 4, N));
+    else state.world[name].fill(0);
+  });
 }

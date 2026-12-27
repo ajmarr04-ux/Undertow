@@ -1,9 +1,10 @@
-import type { SeaLook, ViewContent } from '../render/content';
-import type { Content, RockLayer, SeaBed, UpgradesContent } from '../sim/content';
+import type { BuildingsLook, SeaLook, ViewContent } from '../render/content';
+import type { BuildingsContent, Content, RockLayer, SeaBed, UpgradesContent } from '../sim/content';
 import type { IdleContent } from '../sim/idle';
 import type { ScreenContent } from '../ui/content';
 import bed from './bed.json';
 import boulders from './boulders.json';
+import buildingList from './buildings.json';
 import camera from './camera.json';
 import cliff from './cliff.json';
 import cloud from './cloud.json';
@@ -39,12 +40,14 @@ interface Sea extends SeaLook {
 const list: readonly Sea[] = seaList;
 // The build checks the file, so the currencies in it are known ones. See tools/content/check.ts.
 const upgrades = upgradeRows as UpgradesContent;
+// The lists of three numbers in it are read as lists of any length. tests/sim/building-shapes.test.ts checks them.
+const buildings = buildingList as unknown as BuildingsContent & BuildingsLook;
 
 /** The numbers of each sea, from the first to the third. Most are the same in all of them. */
 export const seas: readonly Content[] = list.map((sea) => ({
   seaBed: sea.bed,
   layers: { ...layers, ore: sea.ore, list: sea.layers },
-  land, bed, boulders, reef, cloud, moon, water, cliff, sand, resonance, sleep, crabs, upgrades,
+  land, bed, boulders, buildings, reef, cloud, moon, water, cliff, sand, resonance, sleep, crabs, upgrades,
   memory: { ...memory, unlocked: false },
 }));
 
@@ -55,7 +58,7 @@ export const content: Content = seas[0]!;
 export const idle: IdleContent = idleList;
 
 /** Numbers that only change what is drawn. */
-export const view: ViewContent = { camera, effects, spray, boulder: boulders.colour, placedBoulder: boulders.placedColour, reef, seas: list };
+export const view: ViewContent = { camera, effects, spray, boulder: boulders.colour, placedBoulder: boulders.placedColour, reef, buildings, seas: list };
 
 /** Numbers and words of the page around the game. */
 export const screen: ScreenContent = { loop, start, controls, hud, saving, text };

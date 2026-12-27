@@ -12,6 +12,7 @@ import { isReadable, writeSave, type SaveContext } from './save/format';
 import { newProgress, restoreGame, takeProgress, type Progress } from './save/progress';
 import { browserStorage, SaveStore } from './save/store';
 import { loadView, saveView } from './save/view';
+import { placeRows } from './sim/building-rows';
 import { ROWS_PER_METRE, TICKS_PER_SECOND } from './sim/constants';
 import { awayEarnings, IdleMeter, withHours } from './sim/idle';
 import { earnedOf, offersOf, spentOn } from './sim/shop';
@@ -85,7 +86,7 @@ export class Game {
   private readonly commands: Command[] = [];
 
   constructor(app: HTMLElement, options: StartOptions & { readonly saves?: boolean }) {
-    const { seed, resonance, metres = 0, paused, saves = false } = options;
+    const { seed, resonance, metres = 0, buildings = 0, paused, saves = false } = options;
     this.paused = paused;
     this.store = saves ? new SaveStore(browserStorage(), SAVES) : null;
     const saved = this.store?.load().save ?? null;
@@ -96,6 +97,7 @@ export class Game {
       );
     } else {
       this.state.resonance.level = resonance;
+      placeRows(this.state, content.buildings, buildings);
       this.granted = spentOn(this.state, content.upgrades, 'sand');
     }
     this.kept = saved?.progress ?? newProgress(this.state.seed);

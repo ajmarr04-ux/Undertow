@@ -500,6 +500,103 @@ export interface ReefContent {
   };
 }
 
+/** A length: a share of the building's own, along the same axis, and so much more. */
+export type Measure = readonly [share: number, more: number];
+
+/**
+ * A box of a building. `at` is its middle along the coast, its bottom, and its middle toward the cliff, all from
+ * the middle of the ground under the building. Heights are shares of how high the walls are.
+ */
+export interface BuildingPart {
+  /** What it is made of. The picture knows the colours. */
+  readonly paint: string;
+  readonly at: readonly [Measure, Measure, Measure];
+  readonly size: readonly [Measure, Measure, Measure];
+  /** It hangs, and moves in the wind. */
+  readonly sways?: boolean;
+  /** Smoke comes out of it while somebody lives there. */
+  readonly smokes?: boolean;
+}
+
+export interface BuildingStyle {
+  readonly id: string;
+  /** It sinks whole and becomes a part of the bed, and does not float. */
+  readonly stone?: boolean;
+  /** How much sooner an overhang under it falls: a cap hangs 1 / (1 + `weight`) times as far. Above 0. */
+  readonly weight: number;
+  /** The gold in the smallest one. The next sizes have twice and three times as much. */
+  readonly gold: number;
+  /** The pieces it breaks into: so many of the smallest one, and `more` with each size. */
+  readonly leaves: readonly { readonly piece: string; readonly count: number; readonly more: number }[];
+  /** From the smallest to the largest: the columns it stands on, and how high its walls are. */
+  readonly sizes: readonly { readonly wide: number; readonly deep: number; readonly high: number }[];
+  /** Its boxes. Of each `one`, a building has one of the lists. */
+  readonly parts: readonly (BuildingPart | { readonly one: readonly (readonly BuildingPart[])[] })[];
+}
+
+/**
+ * Buildings on the cliff top, and what becomes of them in the water. See buildings.ts and wood.ts. A save knows
+ * styles and pieces by their numbers in the lists here, so new ones go at the end.
+ */
+export interface BuildingsContent {
+  /** There is room for so many. */
+  readonly most: number;
+  /** The columns under one differ by at most this. */
+  readonly slack: number;
+  /** One of them is gone when its top is so far below the floor of the building. More than `slack`. */
+  readonly drop: number;
+  /** Their gold is worth so many times as much. Only upgrades change it. */
+  readonly gold: number;
+  readonly fall: {
+    /** It falls when this share of its columns is gone. */
+    readonly share: number;
+    /** It begins to turn over by `start`, and the faster the more it leans, up to `most`. In radians. */
+    readonly tip: { readonly start: number; readonly gain: number; readonly most: number };
+    /** How it speeds up toward where the ground has gone, when it lies on its side. */
+    readonly slide: number;
+    /** It slides over ground at most so much higher than itself. */
+    readonly climb: number;
+    readonly gravity: number;
+    /** While it still stands it leans over by up to this, the more the more of its ground is gone. */
+    readonly lean: number;
+    /** After so many seconds it breaks up wherever it is. */
+    readonly longest: number;
+    /** The water it falls into is pushed away from it, up to `reach` columns from its sides. */
+    readonly splash: { readonly reach: number; readonly speed: number };
+  };
+  readonly stone: {
+    /** How fast it sinks, and the share of the way to that speed, and to upright, that it comes in a step. */
+    readonly sink: number;
+    readonly ease: number;
+    /** It sinks into the bed until so much of it stands out. */
+    readonly stands: number;
+    /** It comes to rest at most so many rows nearer the deep. */
+    readonly search: number;
+  };
+  readonly wood: {
+    /** It floats in water deeper than this. */
+    readonly draft: number;
+    /** The share of the difference to the speed of the water that it makes up in a second. */
+    readonly grip: number;
+    /** The share of its speed that it loses in a step on the ground. */
+    readonly scrape: number;
+    /** The share of the way up to the surface that it comes in a step. */
+    readonly ease: number;
+    readonly gravity: number;
+    /** How much of the turning of the water it takes on. */
+    readonly turns: number;
+    /** Seconds until it is soaked, and how long and how fast it then sinks before it is gone. */
+    readonly floats: number;
+    readonly sinks: number;
+    readonly sinkSpeed: number;
+    /** How the pieces fly apart: to the side, up, and from how high in the building. */
+    readonly burst: { readonly aside: number; readonly up: Draw; readonly high: number };
+  };
+  /** What floats. Only the picture knows more of it. */
+  readonly pieces: readonly { readonly id: string }[];
+  readonly styles: readonly BuildingStyle[];
+}
+
 /** Mud in the water. */
 export interface CloudContent {
   /** Waves lose this much more energy in water that is fully clouded, as a share. */
@@ -678,6 +775,7 @@ export interface Content {
   readonly bed: BedContent;
   readonly boulders: BouldersContent;
   readonly reef: ReefContent;
+  readonly buildings: BuildingsContent;
   readonly cloud: CloudContent;
   readonly moon: MoonContent;
   readonly water: WaterContent;

@@ -3,7 +3,7 @@ import { averageFace, faceRow } from '../../src/sim/coast';
 import { NX, SEA } from '../../src/sim/constants';
 import type { Content } from '../../src/sim/content';
 import { Sim } from '../../src/sim/sim';
-import { createState, type World } from '../../src/sim/state';
+import { createState, type GameState, type World } from '../../src/sim/state';
 
 /** Picks the column to play at, from the coast as it is now. */
 export type Player = (world: World) => number;
@@ -58,8 +58,9 @@ export function playOnBeat(
   seconds: number,
   player: Player,
   stopAtSlab = false,
+  from: GameState = createState(numbers, seed),
 ): Result {
-  const sim = new Sim(numbers, createState(numbers, seed));
+  const sim = new Sim(numbers, from);
   const { state } = sim;
   const { world, moon } = state;
   state.resonance.level = resonance;

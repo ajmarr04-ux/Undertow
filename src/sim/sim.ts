@@ -1,4 +1,5 @@
 import { stepBed } from './bed';
+import { stepBuildings } from './buildings';
 import { createSlabScratch, stepErosion, stepSlabs, type SlabScratch } from './cliff';
 import { createCloudScratch, stepCloud, type CloudScratch } from './cloud';
 import { stepCoast } from './coast';
@@ -16,6 +17,7 @@ import type { GameState } from './state';
 import { createTuning, type Tuning } from './tuning';
 import { buy, levelOf } from './upgrades';
 import { createWaterScratch, stepWater, type WaterScratch } from './water';
+import { stepWood } from './wood';
 
 /** Something the player does. `buy` takes one level of the upgrade `id`, if it can be paid for. */
 export interface BuyCommand {
@@ -217,6 +219,8 @@ export class Sim {
       slabEvent.z = Math.floor(first / NX);
       events.push(slabEvent);
     }
+    stepBuildings(state, content);
+    stepWood(state, content);
     stepBed(state.world, content.bed);
     if (stepCoast(state, content)) {
       layerEvent.layer = state.layer;

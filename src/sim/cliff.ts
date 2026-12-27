@@ -96,7 +96,7 @@ function measureDamage(
 export function stepErosion(state: GameState, content: Content, awake: Awake = ALL_AWAKE): void {
   const { count, from, to, perRow } = awake.runs;
   const { world, rng, offset } = state;
-  const { floor, rock, sand, capBottom, capTop, health, rockType, ore, boulder, coral, bed, water, energy } =
+  const { floor, rock, sand, capBottom, capTop, health, rockType, ore, boulder, coral, ruin, bed, water, energy } =
     world;
   const { grain, undercut, shelf } = content.cliff;
   const { minDepth, minEnergy, energyUnit, runUp } = undercut;
@@ -149,14 +149,14 @@ export function stepErosion(state: GameState, content: Content, awake: Awake = A
           load[0] = undercut.yield;
           addSand(world, i, ore, i);
         } else if (
-          top > floor[i]! &&
+          top > floor[i]! + ruin[i]! &&
           boulder[i] === 0 &&
           coral[i] === 0 &&
           water[i]! > shelf.minDepth &&
           sand[i]! < shelf.maxSand &&
           energy[i]! > shelf.minEnergy
         ) {
-          const cut = Math.min(top - floor[i]!, shelf.rate * DT * energy[i]!);
+          const cut = Math.min(top - floor[i]! - ruin[i]!, shelf.rate * DT * energy[i]!);
           rock[i] = top - cut;
           load[0] = cut * shelf.yield;
           addSand(world, i, ore, i);
@@ -203,7 +203,7 @@ function measureCaps(world: World, slab: CliffContent['slab'], scratch: SlabScra
 
 /** The first cap that hangs too far from whole rock, or -1. */
 function findLooseCap(
-  { seed, offset, world: { rockType } }: GameState,
+  { seed, offset, world: { rockType }, buildings: { over } }: GameState,
   { cliff, layers }: Content,
   { reach, caps }: SlabScratch,
   count: number,
@@ -216,7 +216,9 @@ function findLooseCap(
     const patchX = Math.floor((i % WIDTH) / hang.sizeX);
     const patchZ = Math.floor(landZ / hang.sizeZ);
     const most = hang.base + hang.vary * latticeHash(mixed, patchX, patchZ);
-    if (reach[i]! > most * (layers.list[rockType[i]!]!.slab?.hang ?? 1) + hang.further) return i;
+    const far = most * (layers.list[rockType[i]!]!.slab?.hang ?? 1) + hang.further;
+    // What stands on it weighs it down.
+    if (reach[i]! > far / (1 + over[i]!)) return i;
   }
   return -1;
 }

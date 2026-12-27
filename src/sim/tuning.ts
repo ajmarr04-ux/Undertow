@@ -32,6 +32,7 @@ export function createTuning(content: Content): Tuning {
   const grow = { ...content.reef.grow };
   const chip = { ...content.reef.chip };
   const reef = { ...content.reef, grow, chip };
+  const buildings = { ...content.buildings };
   const memory = { ...content.memory };
   const numbers: Content = {
     ...content,
@@ -42,6 +43,7 @@ export function createTuning(content: Content): Tuning {
     crabs,
     boulders: { ...content.boulders, hand, beam },
     reef,
+    buildings,
     memory,
   };
   /** The level of each row that `numbers` was last worked out for. None yet. */
@@ -82,6 +84,7 @@ export function createTuning(content: Content): Tuning {
     reef.count = Math.min(reef.most, content.reef.count + stat('reef.count'));
     grow.rate = content.reef.grow.rate * stat('reef.growth');
     chip.spill = stat('reef.spill') > 0;
+    buildings.gold = content.buildings.gold * stat('town.gold');
     memory.unlocked = stat('memory.swing') > 0;
     memory.share = Math.min(1, content.memory.share + stat('memory.streak'));
     sand.goldValue = content.sand.goldValue * stat('sand.gold');

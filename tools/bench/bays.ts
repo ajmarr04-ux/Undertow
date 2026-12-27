@@ -1,4 +1,5 @@
 import { content } from '../../src/content';
+import { placeRows } from '../../src/sim/building-rows';
 import { NX, ROWS_PER_METRE, TILES } from '../../src/sim/constants';
 import type { Content } from '../../src/sim/content';
 import { layerAtDepth } from '../../src/sim/land';
@@ -100,6 +101,19 @@ export class Bay {
   letGo(): void {
     this.busy = false;
     Object.assign(this.input, { held: false, moveX: 0, moveZ: 0 });
+  }
+
+  /** Puts buildings on the coast until there are as many as there can be. Returns how many there are. */
+  build(): number {
+    const { state } = this.sim;
+    placeRows(state, content.buildings, content.buildings.most - state.buildings.count);
+    return state.buildings.count;
+  }
+
+  /** Takes the ground from under one in `every` buildings, so that all those fall in the next step. */
+  topple(every: number): void {
+    const { count, base } = this.sim.state.buildings;
+    for (let k = 0; k < count; k += every) base[k]! += content.buildings.drop + content.buildings.slack;
   }
 
   /** Share of the tiles that will sleep in the next step. */

@@ -1,4 +1,4 @@
-import type { Draw, ReefContent } from '../sim/content';
+import type { BuildingsContent, Draw, ReefContent } from '../sim/content';
 import type { ReefLook } from './reef-cubes';
 
 /** How the coast is framed in one view, in a window of a certain shape. */
@@ -162,6 +162,35 @@ export interface SprayContent {
   };
 }
 
+/** What buildings and what is left of them look like. */
+export interface BuildingsLook {
+  /** The boxes of each piece that floats, at most three. `at` is the middle of its bottom, from the waterline. */
+  readonly pieces: readonly {
+    readonly boxes: readonly { readonly paint: string; readonly at: readonly number[]; readonly size: readonly number[] }[];
+  }[];
+  /** The colours each material can have. Everything of the same material in one building has the same. */
+  readonly paints: Readonly<Record<string, readonly Colour[]>>;
+  readonly look: {
+    /** The material of which each thing has a colour of its own. */
+    readonly mixed: string;
+    /** The colour of a window while somebody is at home. */
+    readonly lamp: Colour;
+    /** So many `puffs` are over a chimney at once, and each rises by `rise` in `seconds`. */
+    readonly smoke: {
+      readonly colour: Colour;
+      readonly puffs: number;
+      readonly rise: number;
+      readonly seconds: number;
+      readonly size: number;
+      readonly drift: number;
+    };
+    /** How far washing and nets swing, in radians, and how long that takes. */
+    readonly sway: { readonly angle: number; readonly seconds: number };
+    /** Of a building of stone on the sea bed. */
+    readonly ruin: Colour;
+  };
+}
+
 export interface ViewContent {
   readonly camera: CameraContent;
   readonly effects: EffectsContent;
@@ -170,6 +199,7 @@ export interface ViewContent {
   readonly boulder: Colour;
   readonly placedBoulder: Colour;
   readonly reef: ReefContent & ReefLook;
+  readonly buildings: BuildingsContent & BuildingsLook;
   /** From the first sea to the third. */
   readonly seas: readonly SeaLook[];
 }
