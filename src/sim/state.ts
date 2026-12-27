@@ -1,9 +1,10 @@
-import { N, TILES } from './constants';
+import { N, TILES, Z0 } from './constants';
 import type { Content } from './content';
 import { clearBuildings, createBuildings, type Buildings } from './buildings';
 import { clearBoulders, createBoulders, type Boulders } from './boulders';
 import { clearCrabs, createCrabs, type Crabs } from './crabs';
 import { createKeepsakes } from './keepsakes';
+import { clearFlick, createFlick, type Flick } from './flick';
 import { createHamlets, settleCoast, type Hamlets } from './hamlets';
 import { buildLand, layerAtDepth } from './land';
 import { clearPlaced, createPlaced, type Placed } from './placed';
@@ -13,6 +14,7 @@ import { createRandom, seedRandom } from './random';
 import { clearReefs, createReefs, type Reefs } from './reefs';
 import { createResonance, resetResonance, type Resonance } from './resonance';
 import { createLevels, setLevels } from './upgrades';
+import { createCrossing, resetCrossing, wallFor, type Crossing } from './wall';
 import { clearWood, createWood, type Wood } from './wood';
 
 /**
@@ -67,7 +69,9 @@ export interface GameState {
   seed: number;
   /** Steps of 1/60 s since the world was built. */
   tick: number;
-  /** Rows the land has slid toward the deep. */
+  /** The sea the coast is in, counted from 0. */
+  sea: number;
+  /** Rows the land has slid toward the deep. Below 0 while the coast of a new sea comes in. */
   offset: number;
   /** The rock layer the average cliff face has reached. */
   layer: number;
@@ -87,6 +91,7 @@ export interface GameState {
   /** State of the random generator. See random.ts. */
   readonly rng: Int32Array;
   readonly moon: Moon;
+  readonly flick: Flick;
   readonly resonance: Resonance;
   readonly boulders: Boulders;
   readonly placed: Placed;
@@ -98,6 +103,8 @@ export interface GameState {
   readonly memory: TideMemory;
   /** 1 for each keepsake that has been found, by its number. See keepsakes.ts. */
   readonly keepsakes: Uint8Array;
+  /** The wall at the end of the sea, and the way through it. See crossing.ts. */
+  readonly crossing: Crossing;
   readonly world: World;
 }
 
@@ -107,6 +114,7 @@ export function createState(content: Content, seed: number, offset = 0): GameSta
   const state: GameState = {
     seed: 0,
     tick: 0,
+    sea: 0,
     offset: 0,
     layer: 0,
     sand: 0,
@@ -118,6 +126,7 @@ export function createState(content: Content, seed: number, offset = 0): GameSta
     calm: new Uint8Array(TILES),
     rng: createRandom(),
     moon: { x: 0, z: 0, speedX: 0, speedZ: 0, targetX: 0, targetZ: 0, idle: 0 },
+    flick: createFlick(),
     resonance: createResonance(),
     boulders: createBoulders(content.boulders),
     placed: createPlaced(content.boulders),
@@ -128,6 +137,7 @@ export function createState(content: Content, seed: number, offset = 0): GameSta
     hamlets: createHamlets(content.hamlets),
     memory: createMemory(content.memory, content.resonance),
     keepsakes: createKeepsakes(content),
+    crossing: createCrossing(),
     world: {
       floor: column(),
       rock: column(),
@@ -160,6 +170,7 @@ export function createState(content: Content, seed: number, offset = 0): GameSta
 export function buildWorld(state: GameState, content: Content, seed: number, offset = 0): void {
   state.seed = seed >>> 0;
   state.tick = 0;
+  state.sea = content.sea;
   state.offset = offset;
   state.layer = layerAtDepth(content.layers, offset);
   state.sand = 0;
@@ -171,6 +182,7 @@ export function buildWorld(state: GameState, content: Content, seed: number, off
   state.calm.fill(0);
   seedRandom(state.rng, state.seed);
   resetMoon(state.moon, content.moon);
+  clearFlick(state.flick);
   resetResonance(state.resonance, content.resonance);
   clearBoulders(state.boulders);
   clearPlaced(state.placed);
@@ -181,6 +193,7 @@ export function buildWorld(state: GameState, content: Content, seed: number, off
   clearMemory(state.memory);
   state.keepsakes.fill(0);
   for (const array of Object.values(state.world) as (Float32Array | Uint8Array)[]) array.fill(0);
-  buildLand(state.world, content, state.seed, offset);
+  resetCrossing(state, content, wallFor(content, offset, Z0));
+  buildLand(state.world, content, state.seed, offset, state.crossing.wall);
   settleCoast(state, content);
 }

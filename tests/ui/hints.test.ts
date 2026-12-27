@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { content, screen } from '../../src/content';
+import { content, screen, seas } from '../../src/content';
 import { makeCode, readCode } from '../../src/save/code';
 import { readSave, writeSave } from '../../src/save/format';
 import { knownFrom, type Lesson } from '../../src/save/learned';
@@ -10,7 +10,7 @@ import { NX, TICKS_PER_SECOND } from '../../src/sim/constants';
 import { offersOf } from '../../src/sim/shop';
 import { Sim, type SimEvent } from '../../src/sim/sim';
 import type { MoonInput } from '../../src/sim/moon';
-import { createState } from '../../src/sim/state';
+import { buildWorld, createState } from '../../src/sim/state';
 import { Hints, ORDER, worldOf } from '../../src/ui/hints';
 import { context } from '../save/games';
 
@@ -43,7 +43,7 @@ class Rig {
 
   wanted(): Lesson | null {
     const offers = offersOf(this.state, content.upgrades);
-    const lesson = this.hints.choose(worldOf(this.state, offers, this.played));
+    const lesson = this.hints.choose(worldOf(this.state, offers, this.played, content.moon.flick.sea));
     if (lesson) this.shown.add(lesson);
     return lesson;
   }
@@ -112,6 +112,7 @@ function needing(lesson: Lesson): Rig {
   if (lesson === 'boulder') leaveBoulder(state, content, 120, 34);
   if (lesson === 'reef') state.upgrades['reef.seed'] = 1;
   if (lesson === 'memory') state.upgrades['memory.unlock'] = 1;
+  if (lesson === 'flick') buildWorld(state, seas[1]!, 0);
   if (lesson === 'travel') rig.played = NUMBERS.travelAfterSeconds * TICKS_PER_SECOND;
   return rig;
 }
@@ -139,13 +140,22 @@ const DO: Record<Lesson, (rig: Rig) => void> = {
     expect(rig.hints.learned()).not.toContain('memory');
     rig.wait(2);
   },
+  flick: (rig) => {
+    // Let go of while she lies still, she glides nowhere.
+    rig.dragTo(NX / 2, 20, 60);
+    for (let t = 0; t < 30; t++) rig.step({ held: true, moveX: 0, moveZ: 0 });
+    rig.wait(0.2);
+    expect(rig.hints.learned()).not.toContain('flick');
+    rig.dragTo(NX / 2, 45, 10);
+    rig.wait(0.2);
+  },
   travel: (rig) => rig.dragTo(NX / 2 + NUMBERS.travelColumns + 5, rig.state.moon.targetZ, 120),
 };
 
 describe('the words of the hints', () => {
   it('are one line of at most 12 words, one for every lesson', () => {
     expect(Object.keys(screen.text.hints).sort()).toEqual([...ORDER].sort());
-    expect(ORDER.length).toBe(9);
+    expect(ORDER.length).toBe(10);
     for (const line of Object.values(screen.text.hints)) {
       expect(line.trim().length).toBeGreaterThan(0);
       expect(line).not.toContain('\n');

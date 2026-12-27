@@ -1,5 +1,6 @@
 import type { SimEvent } from '../sim/sim';
 import type { GameState } from '../sim/state';
+import { STANDS } from '../sim/wall';
 import type { EffectsContent, SeaLook } from './content';
 
 /** Glow, flash, shake and the light of the sky. They follow what happens in the game and are not part of its state. */
@@ -10,6 +11,10 @@ export class Effects {
   flash = 0;
   /** How far the moon has turned to the colour of the glow, because it repeats the player's swing. */
   repeat = 0;
+  /** How brightly it shines through the cracks of the wall, from 0 to 1. */
+  wall = 0;
+  /** How much of the light that the links gave back the moon has: 1 for each. */
+  moon: number;
   /** Pixels. */
   shake = 0;
   /** The light of the sky: red, green and blue. */
@@ -19,23 +24,32 @@ export class Effects {
   /** 1 just after the coast has entered a new layer, then fading. */
   private lift = 0;
   private readonly content: EffectsContent;
-  private readonly look: SeaLook;
+  private look: SeaLook;
 
-  /** `layer` is the one the coast is in now. */
-  constructor(content: EffectsContent, look: SeaLook, layer: number) {
+  /** `look` is that of the sea the coast is in, `layer` the one it is in now, and `links` how many have fallen. */
+  constructor(content: EffectsContent, look: SeaLook, layer: number, links = 0) {
+    this.moon = links;
     this.content = content;
     this.look = look;
     this.sky.set(look.layers[layer]!.light);
     this.light.set(this.sky);
   }
 
+  /** The coast is in another sea now. The light goes over to that. */
+  enter(look: SeaLook): void {
+    this.look = look;
+  }
+
   /** Follows one step of the game. Only slabs between columns `from` and `to` shake the picture. */
   step(state: GameState, events: readonly SimEvent[], from: number, to: number): void {
-    const { glow, flash, repeat, shake, newLayer } = this.content;
+    const { glow, flash, repeat, shake, newLayer, wall, moon } = this.content;
     this.flash *= flash.keep;
     for (const event of events) {
       if (event.type === 'layer') this.lift = 1;
       if (event.type === 'hit' || event.type === 'miss') this.flash = 1;
+      if (event.type === 'struck' || event.type === 'falls') this.wall = 1;
+      if (event.type === 'struck') this.shake = Math.max(this.shake, wall.shake);
+      if (event.type === 'falls' || event.type === 'link') this.shake = Math.max(this.shake, wall.fallShake);
       if (event.type !== 'slab' || event.columns <= shake.minColumns) continue;
       if (event.x < from || event.x >= to) continue;
       const size = Math.min(1, event.columns / shake.fullAt);
@@ -45,6 +59,13 @@ export class Effects {
     const target = Math.min(1, state.resonance.steps / glow.fullAt);
     this.glow += (target - this.glow) * glow.ease;
     this.repeat += ((state.memory.playing ? repeat.tint : 0) - this.repeat) * repeat.ease;
+    // It shines a little from the first, more once it can be hurt, and more with each crest that hurts it. Such a crest
+    // makes it flare up. When it falls the light goes out.
+    const { ready, crests, stage } = state.crossing;
+    const strong = ready === 1 ? wall.ready + (1 - wall.ready) * (crests / wall.crests) : wall.closed;
+    const open = stage === STANDS ? strong : 0;
+    this.wall += (open - this.wall) * (open > this.wall ? wall.opens : wall.closes);
+    this.moon += (state.sea - this.moon) * moon.ease;
     // The lift comes and goes softly: it is 0 both at the start and at the end.
     this.lift *= newLayer.keep;
     const lift = 1 + newLayer.lift * 4 * this.lift * (1 - this.lift);

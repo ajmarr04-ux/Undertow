@@ -19,6 +19,7 @@ export function createTuning(content: Content): Tuning {
   const { list } = upgrades;
   const { undercut: rock, slab: cap } = content.cliff;
   const pull = { ...content.moon.pull };
+  const flick = { ...content.moon.flick };
   const beat = { ...content.resonance.beat };
   const streak = { ...content.resonance.streak };
   const undercut = { ...rock };
@@ -37,7 +38,7 @@ export function createTuning(content: Content): Tuning {
   const memory = { ...content.memory };
   const numbers: Content = {
     ...content,
-    moon: { ...content.moon, pull },
+    moon: { ...content.moon, pull, flick },
     resonance: { ...content.resonance, beat, streak },
     cliff: { ...content.cliff, undercut, slab: { ...cap, hang, splash } },
     sand,
@@ -69,6 +70,7 @@ export function createTuning(content: Content): Tuning {
     const stat = (name: string): number => statOf(state, upgrades, name);
     pull.height = content.moon.pull.height * stat('moon.pull');
     pull.radius = content.moon.pull.radius + stat('moon.radius');
+    flick.reach = content.moon.flick.reach * stat('flick.reach');
     const leeway = stat('res.window');
     // A share of each edge. As a share of the slosh time it would let in swings twice as fast.
     beat.from = content.resonance.beat.from * (1 - leeway);

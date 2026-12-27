@@ -21,7 +21,8 @@ import { earnedOf, offersOf, spentOn } from './sim/shop';
 import type { MoonInput } from './sim/moon';
 import { Sim, type Command, type SimEvent } from './sim/sim';
 import { createState, type GameState } from './sim/state';
-import { statOf } from './sim/upgrades';
+import { setLevels, statOf } from './sim/upgrades';
+import { STANDS } from './sim/wall';
 import type { StartOptions } from './start';
 import { Announcer, type Earned } from './ui/announcer';
 import { AwayScreen } from './ui/away-screen';
@@ -37,6 +38,8 @@ import { Shop, type ShopEntry } from './ui/shop';
 import { Signs } from './ui/signs';
 import { ViewArrows, type Side } from './ui/view-arrows';
 
+/** What happens at the end of a sea is saved at once. */
+const CROSSED: ReadonlySet<SimEvent['type']> = new Set(['cracks', 'falls', 'opens', 'arrives']);
 const NO_COMMANDS: readonly Command[] = [];
 /** What the player has moved by hand. */
 const MOVED: ReadonlySet<SimEvent['type']> = new Set(['placed', 'lifted', 'planted', 'uprooted']);
@@ -44,8 +47,6 @@ const MOVED: ReadonlySet<SimEvent['type']> = new Set(['placed', 'lifted', 'plant
 const SHOP_ROWS: readonly ShopEntry[] = content.upgrades.list.flatMap(({ id, name, shop }) =>
   shop ? [{ id, name, ...shop }] : [],
 );
-/** The first sea. Session 4.7 crosses to the next. */
-const SEA = 0;
 const SAVES: SaveContext = { seas, limits: screen.saving, firstSeed: screen.start.seed };
 /** In ms, as `markTime` takes it. */
 const AHEAD = idle.aheadHours * 60 * 60 * 1000;
@@ -96,18 +97,23 @@ export class Game {
   private readonly commands: Command[] = [];
 
   constructor(app: HTMLElement, options: StartOptions & { readonly saves?: boolean }) {
-    const { seed, resonance, metres = 0, buildings = 0, paused, saves = false } = options;
+    const { seed, resonance, metres = 0, buildings = 0, wall = false, paused, saves = false } = options;
     this.paused = paused;
     this.store = saves ? new SaveStore(browserStorage(), SAVES) : null;
     const saved = this.store?.load().save ?? null;
-    this.state = createState(content, seed, metres * ROWS_PER_METRE);
+    this.state = createState(content, seed, wall ? screen.start.wall.rows : metres * ROWS_PER_METRE);
     if (saved) {
       restoreGame(
         this.state, seas, saved.progress, saved.coast, screen.start.maxResonance, saved.memory,
         saved.beforeKeepsakes,
       );
     } else {
-      this.state.resonance.level = resonance;
+      if (wall) {
+        setLevels(this.state, screen.start.wall.upgrades);
+        // All hamlets have fallen by then.
+        this.state.keepsakes.fill(1, 0, content.keepsakes.size);
+      }
+      this.state.resonance.level = resonance || (wall ? screen.start.wall.resonance : 0);
       placeRows(this.state, content.buildings, buildings);
       this.granted = spentOn(this.state, content.upgrades, 'sand');
     }
@@ -119,7 +125,7 @@ export class Game {
     // A save from before this was kept has been played if anything was earned in it.
     this.touched = saved?.away?.touched ?? this.earned().sand > 0;
     this.sim = new Sim(content, this.state);
-    this.effects = new Effects(view.effects, view.seas[SEA]!, this.state.layer);
+    this.effects = this.newEffects();
     this.camera = new Camera(view.camera, content.moon.range);
     this.camera.show(saved?.view ?? loadView() ?? view.camera.firstView);
     this.camera.follow(this.state.moon.x);
@@ -131,7 +137,7 @@ export class Game {
     canvas.setAttribute('aria-label', screen.text.bay);
     app.append(canvas);
     // Under everything else on the page, as they are things in the bay.
-    this.signs = new Signs(app, content.hamlets.rows.length);
+    this.signs = new Signs(app, content.hamlets.most);
     this.hud = new Hud(app, screen);
     const { boulders: words, reefs } = screen.text;
     this.carry = new Carry(this.state, this.camera, () => canvas, screen.controls.boulder, {
@@ -190,7 +196,7 @@ export class Game {
     );
     // After the save panel, which covers it while it is open.
     this.away = new AwayScreen(app, screen.text.away, () => canvas.focus());
-    this.renderer = Renderer.create(canvas, view, SEA, content.crabs.most, content.boulders.hand.most);
+    this.renderer = Renderer.create(canvas, view, content.crabs.most, content.boulders.hand.most);
     if (!this.renderer) {
       this.hud.say(screen.text.noWebGL);
       return;
@@ -229,6 +235,11 @@ export class Game {
     });
     window.addEventListener('pagehide', () => this.save());
     this.run();
+  }
+
+  private newEffects(): Effects {
+    const { sea, layer } = this.state;
+    return new Effects(view.effects, view.seas[sea]!, layer, sea);
   }
 
   /** Stops the clock until it is called with false. */
@@ -324,9 +335,9 @@ export class Game {
   private refresh(): void {
     const offers = offersOf(this.state, content.upgrades);
     const earned = this.earned();
-    this.hud.count(this.state, earned, worldOf(this.state, offers, this.played));
+    this.hud.count(this.state, earned, worldOf(this.state, offers, this.played, content.moon.flick.sea));
     this.shop.update(offers);
-    this.shelf.update(this.state.keepsakes, SEA);
+    this.shelf.update(this.state.keepsakes, this.state.sea);
     this.showHand();
     this.announcer.note(offers, earned);
   }
@@ -368,7 +379,7 @@ export class Game {
     this.meter = new IdleMeter(idle, content.moon.drift);
     this.touched = true;
     this.away?.clear();
-    this.effects = new Effects(view.effects, view.seas[SEA]!, this.state.layer);
+    this.effects = this.newEffects();
     this.spray = new Spray(view.spray, content.sand.value, this.state);
     this.controls.release();
     this.camera.follow(this.state.moon.x);
@@ -410,12 +421,16 @@ export class Game {
     const paidSand = buying ? spentOn(state, content.upgrades, 'sand') - spentSand : 0;
     const paidGold = buying ? spentOn(state, content.upgrades, 'gold') - spentGold : 0;
     commands.length = 0;
-    this.meter.add(state.sand - sand + paidSand, state.gold - gold + paidGold, state.moon.idle);
+    // What a crossing earns comes once, and time away is not paid from it.
+    if (state.crossing.stage === STANDS) {
+      this.meter.add(state.sand - sand + paidSand, state.gold - gold + paidGold, state.moon.idle);
+    }
     for (const { type } of events) {
       if (type === 'refused') this.tell(screen.text.boulders.noRoom);
       if (type === 'returned') this.tell(screen.text.boulders.returned);
       if (type === 'crowded') this.tell(screen.text.reefs.noRoom);
       if (type === 'washed') this.tell(screen.text.reefs.washed);
+      if (type === 'opens') this.effects.enter(view.seas[state.sea]!);
     }
     let found = false;
     for (const event of events) {
@@ -441,7 +456,7 @@ export class Game {
     const bought = buying && events.some(({ type }) => type === 'bought');
     if (bought || moved || found || state.tick % screen.hud.everyTicks === 0) this.refresh();
     // At once, so that nothing that was found is lost.
-    if (bought || moved || found) this.purchased();
+    if (bought || moved || found || events.some(({ type }) => CROSSED.has(type))) this.purchased();
     this.announcer.step();
     this.pulse.step();
     this.played++;
@@ -462,7 +477,7 @@ export class Game {
     const still = this.calm.matches;
     this.shake(still ? 0 : effects.shake);
     this.renderer?.draw(state, this.camera, effects, this.spray, this.pulse, still, this.carry.held(), this.finds);
-    this.signs.draw(state, content, this.camera);
+    this.signs.draw(state, seas[state.sea]!, this.camera);
     this.hud.draw(state, still ? 0 : effects.flash * view.effects.flash.grow);
   }
 

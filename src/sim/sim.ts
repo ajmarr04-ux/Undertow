@@ -3,8 +3,11 @@ import { stepBuildings } from './buildings';
 import { createSlabScratch, stepErosion, stepSlabs, type SlabScratch } from './cliff';
 import { createCloudScratch, stepCloud, type CloudScratch } from './cloud';
 import { stepCoast } from './coast';
+import { createCrossingNews, setBasin, stepCrossing, type CrossingNews } from './crossing';
 import { NX } from './constants';
 import type { Content } from './content';
+import { stepFlick } from './flick';
+import type { Finds } from './keepsakes';
 import { createHamletNews, stepHamlets, type HamletNews } from './hamlets';
 import { breakPosts, slowWater } from './jetties';
 import { createLoosened, stepCrabs, type Loosened } from './crabs';
@@ -18,7 +21,8 @@ import { countCalm, createAwake, wakeTiles, type Awake } from './sleep';
 import type { GameState } from './state';
 import { createTuning, type Tuning } from './tuning';
 import { buy, levelOf } from './upgrades';
-import { createWaterScratch, stepWater, type WaterScratch } from './water';
+import { FALLS, STANDS } from './wall';
+import { createBasin, createWaterScratch, stepWater, type Basin, type WaterScratch } from './water';
 import { stepWood } from './wood';
 
 /** Something the player does. `buy` takes one level of the upgrade `id`, if it can be paid for. */
@@ -122,17 +126,35 @@ export interface HamletEvent {
   readonly hamlet: number;
 }
 
-/** Hamlet number `hamlet` has left keepsake number `keepsake` behind, which had not been found. */
+/**
+ * Hamlet number `hamlet` has left keepsake number `keepsake` behind, which had not been found. It is `NO_HAMLET` when
+ * the keepsake came out with the wall.
+ */
 export interface KeepsakeEvent {
   readonly type: 'keepsake';
   readonly keepsake: number;
   readonly hamlet: number;
 }
 
+/**
+ * What happens at the wall: it can be hurt from now on (`cracks`), strong crest number `crests` in a row has hurt it
+ * (`struck`), the row has ended (`heals`), it falls (`falls`), or the link has hit the sea bed (`link`).
+ */
+export interface WallEvent {
+  readonly type: 'cracks' | 'struck' | 'heals' | 'falls' | 'link';
+  readonly crests: number;
+}
+
+/** The coast of sea number `sea` begins to come in (`opens`), or is there (`arrives`). */
+export interface SeaEvent {
+  readonly type: 'opens' | 'arrives';
+  readonly sea: number;
+}
+
 /** Something that happened, for the UI, audio and hints. */
 export type SimEvent =
   | BuyEvent | SlabEvent | LayerEvent | RhythmEvent | BoulderEvent | SeedEvent | PearlEvent | HamletEvent
-  | KeepsakeEvent;
+  | KeepsakeEvent | WallEvent | SeaEvent;
 
 const LIFTED: BoulderEvent = { type: 'lifted' };
 const PLACED: BoulderEvent = { type: 'placed' };
@@ -147,14 +169,17 @@ type Writable<T> = { -readonly [K in keyof T]: T[K] };
 
 export class Sim {
   readonly state: GameState;
-  private readonly content: Content;
-  private readonly tuning: Tuning;
+  /** The sea it began in and those behind it, each with what the upgrades make of its numbers. */
+  private readonly seas: readonly { readonly content: Content; readonly tuning: Tuning }[];
+  private content: Content;
+  private tuning: Tuning;
   private readonly waterScratch: WaterScratch = createWaterScratch();
   private readonly cloudScratch: CloudScratch = createCloudScratch();
   private readonly slabScratch: SlabScratch = createSlabScratch();
   private readonly loosened: Loosened = createLoosened();
   private readonly awake: Awake = createAwake();
   private readonly beams: Beams = createBeams();
+  private readonly basin: Basin = createBasin();
   private readonly events: SimEvent[] = [];
   // At most one of each happens in a step, so one object of each is enough.
   private readonly slabEvent: Writable<SlabEvent> = { type: 'slab', columns: 0, x: 0, z: 0 };
@@ -164,6 +189,10 @@ export class Sim {
   private readonly bellEvent: Writable<HamletEvent> = { type: 'bell', hamlet: 0 };
   private readonly leftEvent: Writable<HamletEvent> = { type: 'left', hamlet: 0 };
   private readonly fallenEvent: Writable<HamletEvent> = { type: 'fallen', hamlet: 0 };
+  private readonly crossingNews: CrossingNews;
+  private readonly wallEvent: Writable<WallEvent> = { type: 'cracks', crests: 0 };
+  private readonly linkEvent: Writable<WallEvent> = { type: 'link', crests: 0 };
+  private readonly seaEvent: Writable<SeaEvent> = { type: 'opens', sea: 0 };
   private readonly hamletNews: HamletNews;
   /** As many as a step can find. */
   private readonly keepsakeEvents: readonly Writable<KeepsakeEvent>[];
@@ -172,15 +201,25 @@ export class Sim {
   private readonly buyEvents: readonly Writable<BuyEvent>[];
 
   constructor(content: Content, state: GameState) {
-    this.content = content;
+    const seas: { content: Content; tuning: Tuning }[] = [];
+    // All of them now, so that a crossing need not wait for anything to be made.
+    for (let sea: Content | null = content; sea; sea = sea.next) seas.push({ content: sea, tuning: createTuning(sea) });
+    this.seas = seas;
+    this.crossingNews = createCrossingNews(content);
     this.hamletNews = createHamletNews(content);
     this.keepsakeEvents = Array.from(
       { length: content.keepsakes.total }, () => ({ type: 'keepsake', keepsake: 0, hamlet: 0 }),
     );
-    this.tuning = createTuning(content);
-    this.tuning.follow(state);
     this.state = state;
+    ({ content: this.content, tuning: this.tuning } = this.here());
+    this.tuning.follow(state);
     this.buyEvents = content.upgrades.list.map(({ id }) => ({ type: 'bought', id, level: 0 }));
+  }
+
+  /** What there is of the sea that the state is in. */
+  private here(): { readonly content: Content; readonly tuning: Tuning } {
+    const { seas, state } = this;
+    return seas[state.sea - seas[0]!.content.sea]!;
   }
 
   /** The numbers of the sea as the upgrades have made them, up to the last step. */
@@ -193,7 +232,10 @@ export class Sim {
    * the next step.
    */
   step(input: MoonInput, commands: readonly Command[]): readonly SimEvent[] {
-    const { tuning, state, awake, events, slabEvent, layerEvent, rhythmEvent } = this;
+    const { state, awake, basin, events, slabEvent, layerEvent, rhythmEvent } = this;
+    // A crossing goes on to the next sea, and a save that is loaded can be in any.
+    if (state.sea !== this.content.sea) ({ content: this.content, tuning: this.tuning } = this.here());
+    const { tuning } = this;
     const { resonance } = state;
     events.length = 0;
     state.tick++;
@@ -207,8 +249,13 @@ export class Sim {
     for (let k = 0; k < commands.length; k++) this.carry(commands[k]!, content);
     const hand = state.placed.hand;
     const planted = plantedSeeds(state);
+    // Nothing sleeps while the wall falls and the next coast comes in.
+    const stands = state.crossing.stage === STANDS;
+    if (!stands) state.calm.fill(0);
     wakeTiles(state, content.sleep, awake);
+    setBasin(state, content, basin);
     const { memory } = content;
+    stepFlick(state.flick, state.moon, content.moon, state.sea, input);
     const repeats = repeatSwing(state, memory, input);
     stepMoon(state.moon, content.moon, input, state.tick, repeats);
     if (memory.unlocked) recordSwing(state, memory);
@@ -216,13 +263,14 @@ export class Sim {
     const strength = strengthOf(pull, state.multiplier);
     aimBeams(state, content.boulders, this.beams);
     slowWater(state, content.hamlets);
-    stepWater(state.world, state.moon, content.water, pull, strength, this.waterScratch, awake, this.beams);
+    stepWater(state.world, state.moon, content.water, pull, strength, this.waterScratch, awake, this.beams, basin);
     rollPlaced(state, content.boulders);
-    stepCloud(state.world, content.cloud, content.water, this.cloudScratch);
+    stepCloud(state.world, content.cloud, content.water, this.cloudScratch, basin.rows);
     // Of the moon, resonance is told only the column to measure the slosh time at, and whether the streak is held.
     const column = Math.max(0, Math.min(NX - 1, Math.round(state.moon.x)));
     holdStreak(state, memory, content.resonance.streak.stepsPerLevel);
-    const beat = stepResonance(resonance, state.world, column, state.tick, content.resonance, repeats);
+    // Until there is a coast again no crest can reach one, and the streak waits.
+    const beat = stands ? stepResonance(resonance, state.world, column, state.tick, content.resonance, repeats) : null;
     state.multiplier = multiplierOf(resonance, content.resonance);
     if (beat !== null) {
       rhythmEvent.type = beat;
@@ -238,7 +286,8 @@ export class Sim {
       pearlEvent.z = reefNews.z;
       events.push(pearlEvent);
     }
-    stepErosion(state, content, awake);
+    // What falls with the wall is not worn any more.
+    if (state.crossing.stage !== FALLS) stepErosion(state, content, awake);
     stepCrabs(state, content, this.loosened);
     stepSand(state, content.sand, awake, this.loosened.ease);
     const columns = stepSlabs(state, content, this.slabScratch);
@@ -263,25 +312,47 @@ export class Sim {
       fallenEvent.hamlet = hamletNews.fallen;
       events.push(fallenEvent);
     }
-    const { finds } = hamletNews;
-    for (let n = 0; n < finds.count; n++) {
-      const event = this.keepsakeEvents[n]!;
-      event.keepsake = finds.keepsake[n]!;
-      event.hamlet = finds.hamlet[n]!;
-      events.push(event);
-    }
+    this.tellFinds(hamletNews.finds);
     breakPosts(state, content);
     stepBuildings(state, content);
     stepWood(state, content);
     stepBed(state.world, content.bed);
-    if (stepCoast(state, content)) {
+    if (stands && stepCoast(state, content)) {
       layerEvent.layer = state.layer;
       events.push(layerEvent);
     }
+    this.cross(content, beat);
     if (state.placed.hand > hand) events.push(RETURNED);
     if (plantedSeeds(state) < planted) events.push(WASHED);
-    countCalm(state, content, this.waterScratch, awake);
+    countCalm(state, content, this.waterScratch, awake, basin);
     return events;
+  }
+
+  private tellFinds({ count, keepsake, hamlet }: Finds): void {
+    for (let n = 0; n < count; n++) {
+      const event = this.keepsakeEvents[n]!;
+      event.keepsake = keepsake[n]!;
+      event.hamlet = hamlet[n]!;
+      this.events.push(event);
+    }
+  }
+
+  /** The wall, and the way to the next sea. */
+  private cross(content: Content, beat: Beat | null): void {
+    const { state, events, crossingNews: news, wallEvent, linkEvent, seaEvent } = this;
+    stepCrossing(state, content, beat, news);
+    if (news.ready || news.struck > 0 || news.healed) {
+      wallEvent.type = news.falls ? 'falls' : news.ready ? 'cracks' : news.healed ? 'heals' : 'struck';
+      wallEvent.crests = news.struck;
+      events.push(wallEvent);
+    }
+    // No hamlet falls in the same step, because none is left by then.
+    if (news.finds.count > 0) this.tellFinds(news.finds);
+    if (news.landed) events.push(linkEvent);
+    if (!news.opens && !news.arrives) return;
+    seaEvent.type = news.opens ? 'opens' : 'arrives';
+    seaEvent.sea = state.sea;
+    events.push(seaEvent);
   }
 
   private carry(command: Command, { boulders, reef }: Content): void {

@@ -260,6 +260,18 @@ export interface MoonContent {
   readonly start: { readonly z: number; readonly idle: number };
   /** How close to the sides and the deep the moon may go, and how far past `Z0`. */
   readonly range: { readonly edge: number; readonly pastCliff: number };
+  /**
+   * Let go of at `least` columns a second or more, the moon glides on, and all of it takes her as far as she would go
+   * in `seconds` at that speed. `hand` is over how many seconds the speed of the hand is measured. She can do it from
+   * sea number `sea` on, counted from 0. `reach` is what upgrades multiply the way by.
+   */
+  readonly flick: {
+    readonly sea: number;
+    readonly least: number;
+    readonly seconds: number;
+    readonly hand: number;
+    readonly reach: number;
+  };
   /** The moon is on a spring to its target. */
   readonly follow: {
     readonly spring: number;
@@ -892,7 +904,51 @@ export interface KeepsakesContent {
   readonly most: number;
 }
 
+/**
+ * The wall at the end of a sea, and the way through it. Spec 3.4. Seconds are of play, and speeds are per second.
+ */
+export interface WallContent {
+  /** How thick it is, and how high it stands. */
+  readonly rows: number;
+  readonly high: number;
+  /** It can be hurt once this share of the coast has reached it. */
+  readonly reached: number;
+  /** So many strong crests in a row bring it down, each at this multiplier or more. */
+  readonly crests: number;
+  readonly multiplier: number;
+  /** How much higher the sea behind it stands. */
+  readonly higher: number;
+  /** It falls to both sides of the moon at that speed. The land begins to slide after `seconds`. */
+  readonly fall: { readonly columnsPerSecond: number; readonly seconds: number };
+  /** The land slides `rows` in `seconds`. After `level` of them the sea has settled at its own height. */
+  readonly slide: { readonly rows: number; readonly seconds: number; readonly level: number };
+  /** What is half buried in it. */
+  readonly link: {
+    /** Where along the coast its middle is, in shares of it. */
+    readonly place: Draw;
+    readonly wide: number;
+    readonly long: number;
+    /** The height of its lower side in the wall. */
+    readonly bottom: number;
+    readonly gravity: number;
+    /** How fast it goes toward the deep in the air, and on the bed, and how fast it sinks in the deep. */
+    readonly out: number;
+    readonly drag: number;
+    readonly sink: number;
+    /** It throws this many times as much water as a slab does. */
+    readonly splash: number;
+  };
+}
+
 export interface Content {
+  /** Which sea it is, counted from 0. */
+  readonly sea: number;
+  /** Null in a sea whose last layer has no end. */
+  readonly wall: WallContent | null;
+  /** The sea behind the wall. */
+  readonly next: Content | null;
+  /** The wall that was the way into this sea. Null in the first one. */
+  readonly way: WallContent | null;
   readonly seaBed: SeaBed;
   readonly land: LandContent;
   readonly layers: LayersContent;

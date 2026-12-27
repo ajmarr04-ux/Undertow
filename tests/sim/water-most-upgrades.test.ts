@@ -6,7 +6,9 @@ import { buyEverything, expectVolumeHeld, holdStreak, playRandomly } from './ten
 // The 10-minute runs have a file each, so that they run side by side.
 it('has no NaN and keeps its volume over 10 minutes with the most of every upgrade and streak', () => {
   expect(NX).toBe(240);
-  const played = playRandomly(content, 10, 1, (state) => {
+  // Without the wall: this streak brings it down before the end, and the still water of the old sea is then no measure.
+  // crossings.test.ts measures the water after a crossing.
+  const played = playRandomly({ ...content, wall: null }, 10, 1, (state) => {
     if (state.tick === 0) buyEverything(state);
     holdStreak(state);
     expect(state.multiplier).toBe(7);

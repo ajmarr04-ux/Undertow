@@ -1,1 +1,9 @@
-{ "seed": 0, "maxResonance": 6 }
+{
+  "seed": 0,
+  "maxResonance": 6,
+  "wall": {
+    "rows": 701,
+    "resonance": 5,
+    "upgrades": { "moon.mass": 5, "moon.reach": 4, "cliff.salt": 8, "cliff.weight": 2, "crab.count": 6 }
+  }
+}

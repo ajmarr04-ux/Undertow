@@ -1,4 +1,4 @@
-import type { BuildingsContent, Content, Draw, ReefContent } from '../sim/content';
+import type { BuildingsContent, Content, Draw, ReefContent, WallContent } from '../sim/content';
 import type { ReefLook } from './reef-cubes';
 
 /** How the coast is framed in one view, in a window of a certain shape. */
@@ -102,6 +102,25 @@ export interface EffectsContent {
    * brighter by up to `lift` on the way.
    */
   readonly newLayer: { readonly ease: number; readonly lift: number; readonly keep: number };
+  /**
+   * How brightly the cracks of the wall shine: before it can be hurt (`closed`), from then on (`ready`), and up to 1
+   * with `crests` strong crests in a row. In each step it takes so much of the way there. Each of those crests makes it
+   * flare up, and shakes the picture by `shake` pixels, and the fall of the wall and of the link by `fallShake`.
+   */
+  readonly wall: {
+    readonly closed: number;
+    readonly ready: number;
+    readonly crests: number;
+    readonly opens: number;
+    readonly closes: number;
+    readonly shake: number;
+    readonly fallShake: number;
+  };
+  /**
+   * With each link that has fallen the moon gives that share more light, and is so much paler. She takes that share of
+   * the way there in each step.
+   */
+  readonly moon: { readonly ease: number; readonly light: number; readonly pale: number };
   /**
    * A system that is pointed out throbs `beats` times in `seconds`. The moon also grows by up to
    * `moonSwell`, and the crabs by up to `crabSwell`.
@@ -242,7 +261,22 @@ export interface KeepsakesLook {
   };
 }
 
+/** What the wall at the end of a sea looks like. */
+export interface WallLook {
+  readonly look: {
+    /** Of what shines through the cracks. */
+    readonly light: Colour;
+    readonly stone: Colour;
+    /** Between two courses of it. */
+    readonly seam: Colour;
+    /** Of the link that is half buried in it. */
+    readonly iron: Colour;
+    readonly rust: Colour;
+  };
+}
+
 export interface ViewContent {
+  readonly wall: WallContent & WallLook;
   readonly keepsakes: KeepsakesLook;
   readonly camera: CameraContent;
   readonly effects: EffectsContent;
@@ -253,7 +287,7 @@ export interface ViewContent {
   readonly reef: ReefContent & ReefLook;
   readonly buildings: BuildingsContent & BuildingsLook;
   /** `sea` is all that the simulation knows of the sea they are in, as their layout follows from that. */
-  readonly hamlets: HamletsLook & { readonly sea: Content };
+  readonly hamlets: HamletsLook & { readonly seas: readonly Content[] };
   /** From the first sea to the third. */
   readonly seas: readonly SeaLook[];
 }

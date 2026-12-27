@@ -66,3 +66,18 @@ export function leaveKeepsakes(
     }
   }
 }
+
+/**
+ * Gives all of the set of this sea that is still missing. It comes out with the wall, so that nobody goes on without
+ * something that is never to be had again. There is no hamlet to it: its number is `NO_HAMLET`.
+ */
+export function leaveRest({ keepsakes }: GameState, { keepsakes: { first, size } }: Content, finds: Finds): void {
+  for (let n = first; n < first + size; n++) {
+    if (keepsakes[n] === 1) continue;
+    keepsakes[n] = 1;
+    finds.keepsake[finds.count] = n;
+    finds.hamlet[finds.count++] = NO_HAMLET;
+  }
+}
+/** What a find has in place of the number of its hamlet when it came out with the wall. */
+export const NO_HAMLET = 255;

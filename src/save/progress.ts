@@ -1,6 +1,5 @@
-import { averageFace } from '../sim/coast';
+import { carvedRows } from '../sim/crossing';
 import { leftBefore } from '../sim/hamlets';
-import { Z0 } from '../sim/constants';
 import type { Content } from '../sim/content';
 import { ownedBoulders } from '../sim/placed';
 import { boughtLevels, RESONANCE, setLevels } from '../sim/upgrades';
@@ -8,6 +7,7 @@ import { buildWorld, type GameState } from '../sim/state';
 import { applyBuildings } from './buildings';
 import { applyCoast, type Coast } from './coast';
 import type { SaveContent } from './content';
+import { applyCrossing } from './crossing';
 import { applyHamlets } from './hamlets';
 import { allOf } from './keepsakes';
 import { applyMemory, type SavedMemory } from './memory';
@@ -110,7 +110,8 @@ export function takeProgress(state: GameState, kept: Progress): Progress {
     ...kept,
     ...(boulders !== undefined && { boulders }),
     seed: state.seed,
-    distance: Math.max(0, Math.floor(state.offset + averageFace(state.world) - Z0)),
+    sea: state.sea,
+    distance: carvedRows(state),
     layer: state.layer,
     sand: state.sand,
     gold: state.gold,
@@ -140,7 +141,9 @@ export function restoreGame(
   const content = seas[progress.sea]!;
   if (coast) {
     state.seed = progress.seed;
+    state.sea = progress.sea;
     applyCoast(state, coast);
+    applyCrossing(state, coast.crossing, content);
     applyBuildings(state, coast.buildings ?? null, content.buildings);
     applyHamlets(state, coast.hamlets, coast.buildings !== undefined, content);
   } else {

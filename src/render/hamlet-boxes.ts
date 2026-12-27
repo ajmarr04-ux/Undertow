@@ -35,7 +35,7 @@ export class HamletBoxes {
 
   /** Adds all of them to what `writer` has. `time` is in seconds, and 0 when nothing is to move by itself. */
   write(state: GameState, time: number, writer: BoxWriter): void {
-    const { sea } = this.content;
+    const sea = this.content.seas[state.sea]!;
     const { stage } = state.hamlets;
     for (let k = 0; k < sea.hamlets.rows.length; k++) {
       this.writeDeck(state, k, writer);
@@ -95,10 +95,10 @@ export class HamletBoxes {
 
   // The fence.
 
-  private writeFence({ world, hamlets, offset }: GameState, k: number, { left, right, back }: Readonly<HamletPlan>, writer: BoxWriter): void {
-    const { look, sea } = this.content;
+  private writeFence({ world, hamlets, offset, sea }: GameState, k: number, { left, right, back }: Readonly<HamletPlan>, writer: BoxWriter): void {
+    const { look, seas } = this.content;
     const step = look.fenceStep;
-    const { aside } = sea.hamlets;
+    const { aside } = seas[sea]!.hamlets;
     const front = hamlets.row[k]! - offset;
     const from = left - aside;
     const to = from + Math.ceil((right + aside - from) / step) * step;
@@ -149,7 +149,7 @@ export class HamletBoxes {
     this.box(writer, roof, 0, 6.5, 0, wide - 0.4, 0.5, 1.2);
     this.box(writer, frame, 0, 7, 0, 0.4, SIGN - 7, 0.4);
     if (!hangs(state.hamlets, k)) return;
-    const { seconds } = this.content.sea.hamlets.bell;
+    const { seconds } = this.content.seas[state.sea]!.hamlets.bell;
     const rings = state.hamlets.stage[k] === LEAVING && time > 0;
     // It swings to one side and back between two strokes, and strikes where it is farthest.
     const angle = rings ? swing * Math.cos((Math.PI * state.hamlets.rung[k]!) / (seconds * TICKS_PER_SECOND)) : 0;
@@ -185,9 +185,9 @@ export class HamletBoxes {
 
   // The jetty.
 
-  private writeDeck({ hamlets: { jetties } }: GameState, k: number, writer: BoxWriter): void {
+  private writeDeck({ sea, hamlets: { jetties } }: GameState, k: number, writer: BoxWriter): void {
     if (jetties.posts[k] === 0) return;
-    const { posts, above } = this.content.sea.hamlets.jetty;
+    const { posts, above } = this.content.seas[sea]!.hamlets.jetty;
     const { deck: colour } = this.content.look;
     writer.at.set([jetties.x[k]!, SEA + above, jetties.z[k]!]);
     writer.lean(0, 0, 0);

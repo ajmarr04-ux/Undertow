@@ -3,6 +3,7 @@ import type { Content, ReefContent } from './content';
 import { wake } from './placed';
 import { addSand, load } from './sand';
 import type { GameState, World } from './state';
+import { wallRow } from './wall';
 
 // Reefs. A seed is planted on the sea bed, and grows there out of the sand that settles around it in calm
 // water. Its coral is a part of the rock, as a boulder is, and `world.coral` says how much of it. So water,
@@ -200,8 +201,11 @@ function fits({ rock, capTop, boulder, coral, ruin, post }: World, content: Reef
 }
 
 /** The column nearest to column `x`, row `z` where a seed let go there would be planted, or -1. */
-export function seedRestFor({ world }: GameState, content: ReefContent, atX: number, atZ: number): number {
+export function seedRestFor(state: GameState, content: ReefContent, atX: number, atZ: number): number {
+  const { world } = state;
   const { near } = content;
+  // Not in the sea behind the wall.
+  const end = wallRow(state) - reefHalfZ(content);
   const x = Math.round(atX);
   const z = Math.round(atZ);
   let best = -1;
@@ -209,7 +213,7 @@ export function seedRestFor({ world }: GameState, content: ReefContent, atX: num
   for (let dz = -near; dz <= near; dz++) {
     for (let dx = -near; dx <= near; dx++) {
       const far = dx * dx + dz * dz;
-      if (far >= least || !fits(world, content, x + dx, z + dz)) continue;
+      if (far >= least || z + dz >= end || !fits(world, content, x + dx, z + dz)) continue;
       least = far;
       best = (z + dz) * WIDTH + x + dx;
     }

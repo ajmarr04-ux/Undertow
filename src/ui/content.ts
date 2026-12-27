@@ -15,6 +15,12 @@ export interface ScreenContent {
     readonly seed: number;
     /** Most levels that `?resonance=` gives. */
     readonly maxResonance: number;
+    /** What a tester's game shortly before the wall begins with. */
+    readonly wall: {
+      readonly rows: number;
+      readonly resonance: number;
+      readonly upgrades: Readonly<Record<string, number>>;
+    };
   };
   readonly controls: {
     /** Columns the moon moves for each column the finger does. */

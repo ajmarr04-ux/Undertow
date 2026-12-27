@@ -3,9 +3,10 @@ import type { GameState } from '../sim/state';
 import { isSoundAway, readAway, type Away } from './away';
 import { isSoundBuildings, readBuildings, takeBuildings } from './buildings';
 import { crcOfText } from './bytes';
-import { decodeCoast, encodeSoundCoast, type Coast, type CoastData } from './coast';
+import { decodeCoast, encodeSoundCoast, offsetOf, type Coast, type CoastData } from './coast';
 import type { SaveContent } from './content';
 import { isSoundCrabs, readOldCrabs, takeCrabs } from './crabs';
+import { canStandAlone, isSoundCrossing, takeCrossing } from './crossing';
 import { isSoundHamlets, takeHamlets } from './hamlets';
 import { allOf, isSoundKeepsakes } from './keepsakes';
 import { isSoundMemory, takeMemory, type SavedMemory } from './memory';
@@ -17,12 +18,15 @@ import { isObject, newProgress, readProgress, type Progress } from './progress';
 // A save is JSON, so that one that was cut off cannot be read at all:
 //   { app, version, view, progress, check, away, awayCheck, coast: { check, data }, crabs, crabsCheck,
 //     placed, placedCheck, reefs, reefsCheck, buildings: { check, data },
-//     hamlets, hamletsCheck, memory, memoryCheck, learned, learnedCheck, keepsakes, keepsakesCheck }
-// Progress, keepsakes, coast, crabs, placed boulders, reefs, buildings, hamlets, the Tide memory, what is kept for the time away and what has been learned are checked apart,
+//     hamlets, hamletsCheck, memory, memoryCheck, learned, learnedCheck, keepsakes, keepsakesCheck,
+//     crossing, crossingCheck }
+// Progress, keepsakes, coast, the crossing, crabs, placed boulders, reefs, buildings, hamlets, the Tide memory, what is kept for the time away and what has been learned are checked apart,
 // so that damage to one of the others leaves the progress whole. Every version to come keeps `app` and `version`, so that an
 // older game knows to leave it alone.
 
-export const VERSION = 11;
+export const VERSION = 12;
+/** The first version with a wall at the end of the sea. */
+const WALLED = 12;
 const APP = 'undertow';
 
 /** Enough to read and check a save. */
@@ -86,6 +90,8 @@ const MIGRATIONS: readonly ((old: Envelope, context: SaveContext) => Envelope)[]
   // Version 11 added `keepsakes`. Null says that the game had hamlets, and that those that fell left nothing. One from
   // before there were hamlets has nothing to make up for.
   (old) => ({ ...old, version: 11, keepsakes: old.hamlets === null ? undefined : null }),
+  // Version 12 added `crossing`. No coast had a wall in it before, however far it had gone. See withCrossing.
+  (old) => ({ ...old, version: 12 }),
 ];
 
 export function migrate(old: Envelope, context: SaveContext): Envelope {
@@ -141,7 +147,7 @@ function readEnvelope(envelope: Envelope, context: SaveContext): Read {
     crcOfText(JSON.stringify(keepsakes)) === keepsakesCheck &&
     isSoundKeepsakes(keepsakes, context.limits);
   const content = context.seas[progress.sea]!;
-  const land = readCoast(coast, content);
+  const land = withCrossing(readCoast(coast, content), migrated, content, envelope.version < WALLED);
   // Without its coast a crab would stand in the air.
   const walked =
     land !== null &&
@@ -187,6 +193,23 @@ function readEnvelope(envelope: Envelope, context: SaveContext): Read {
       ...(before && { away: before }),
     },
   };
+}
+
+/**
+ * The coast with the wall at its end, or on its way to the next sea. Null when that is damaged and the coast makes no
+ * sense without it. It is then built again from the progress, in front of the wall or where the next sea begins. `before`
+ * is for a save from before there were walls.
+ */
+function withCrossing(coast: Coast | null, { crossing, crossingCheck }: Envelope, content: Content, before: boolean): Coast | null {
+  if (!coast) return null;
+  const offset = offsetOf(coast);
+  if (before) return offset >= 0 ? coast : null;
+  const sound =
+    crossing !== undefined &&
+    crcOfText(JSON.stringify(crossing)) === crossingCheck &&
+    isSoundCrossing(crossing, content, offset);
+  if (sound) return { ...coast, crossing };
+  return canStandAlone(content, offset) ? coast : null;
 }
 
 /** Null for a damaged coast, whatever is wrong with it, so that it never costs the progress. */
@@ -252,6 +275,8 @@ export function writeSave(
   const buildings = isSoundBuildings(built, content.buildings) ? built : undefined;
   const homes = takeHamlets(state);
   const hamlets = isSoundHamlets(homes, content) ? homes : undefined;
+  const way = takeCrossing(state);
+  const crossing = isSoundCrossing(way, content, state.offset) ? way : undefined;
   const swings = takeMemory(state.memory);
   const memory = isSoundMemory(swings, content) ? swings : undefined;
   const found = isSoundKeepsakes(progress.keepsakes, context.limits) ? progress.keepsakes : undefined;
@@ -275,6 +300,8 @@ export function writeSave(
     buildings,
     hamlets,
     hamletsCheck: hamlets && crcOfText(JSON.stringify(hamlets)),
+    crossing,
+    crossingCheck: crossing && crcOfText(JSON.stringify(crossing)),
     memory,
     memoryCheck: memory && crcOfText(JSON.stringify(memory)),
     learned,

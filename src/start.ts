@@ -8,6 +8,8 @@ export interface StartOptions {
   readonly metres?: number;
   /** How many buildings stand on the coast. Left out for none. */
   readonly buildings?: number;
+  /** Begins shortly before the wall at the end of the sea, with what a player has by then. */
+  readonly wall?: true;
   /** Puts the game at `window.undertow`. */
   readonly debug: boolean;
   /** The clock does not run until the game is told to. */
@@ -18,7 +20,7 @@ function wholeNumber(text: string | null, otherwise: number): number {
   return text !== null && /^\d{1,9}$/.test(text) ? Number(text) : otherwise;
 }
 
-/** Reads `?seed=`, `?resonance=`, `?metres=`, `?buildings=`, `?debug` and `?debug=paused`. What makes no sense is left out. */
+/** Reads `?seed=`, `?resonance=`, `?metres=`, `?buildings=`, `?wall`, `?debug` and `?debug=paused`. What makes no sense is left out. */
 export function readStartOptions(search: string): StartOptions {
   const params = new URLSearchParams(search);
   const { seed, maxResonance } = screen.start;
@@ -29,6 +31,7 @@ export function readStartOptions(search: string): StartOptions {
     resonance: Math.min(maxResonance, wholeNumber(params.get('resonance'), 0)),
     ...(metres > 0 && { metres }),
     ...(buildings > 0 && { buildings }),
+    ...(params.has('wall') && { wall: true as const }),
     debug: params.has('debug'),
     paused: params.get('debug') === 'paused',
   };
@@ -40,5 +43,5 @@ export function readStartOptions(search: string): StartOptions {
  */
 export function usesSave(search: string): boolean {
   const params = new URLSearchParams(search);
-  return params.has('save') || !['seed', 'resonance', 'metres', 'buildings', 'debug'].some((k) => params.has(k));
+  return params.has('save') || !['seed', 'resonance', 'metres', 'buildings', 'wall', 'debug'].some((k) => params.has(k));
 }

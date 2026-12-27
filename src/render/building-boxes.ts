@@ -9,10 +9,12 @@ import { BoxWriter } from './box-writer';
 import type { BuildingsLook, Colour, ViewContent } from './content';
 import type { Finds } from './finds';
 import { HamletBoxes, MOST_HAMLET_BOXES } from './hamlet-boxes';
+import { LINK_BOXES, LinkBoxes } from './link-boxes';
 
 // Buildings, the smoke of their chimneys and the wood that floats, as boxes that can be longer than wide and lie
 // at any angle. How a building looks follows from the numbers it has in the state, and is worked out once. Smoke and
-// lit windows are only there while somebody lives in it. What else belongs to a hamlet is in hamlet-boxes.ts.
+// lit windows are only there while somebody lives in it. What else belongs to a hamlet is in hamlet-boxes.ts,
+// and what is in the wall in link-boxes.ts.
 
 /** The most boxes that a floating piece has. */
 const PIECE = 3;
@@ -25,7 +27,7 @@ const KEPT_NUMBERS = 10;
 
 /** Most boxes there can be. */
 export const buildingBoxCount = (content: BuildingsContent, { smoke }: BuildingsLook['look'], boxes: number): number =>
-  content.most * (boxes + smoke.puffs) + mostWood(content) * PIECE + MOST_HAMLET_BOXES;
+  content.most * (boxes + smoke.puffs) + mostWood(content) * PIECE + MOST_HAMLET_BOXES + LINK_BOXES;
 
 interface Shape {
   /** Place, size, colour and one of the marks above for each box. */
@@ -43,9 +45,11 @@ export class BuildingBoxes extends BoxWriter {
   private readonly names: readonly string[];
   private readonly shapes = new Map<number, Shape>();
   private readonly hamlets: HamletBoxes;
+  private readonly link: LinkBoxes | null;
 
-  constructor(content: BuildingsContent, look: BuildingsLook, hamlets: ViewContent['hamlets']) {
+  constructor(content: BuildingsContent, look: BuildingsLook, hamlets: ViewContent['hamlets'], wall?: ViewContent['wall']) {
     super();
+    this.link = wall ? new LinkBoxes(wall) : null;
     this.hamlets = new HamletBoxes(hamlets);
     this.content = content;
     this.look = look;
@@ -85,6 +89,7 @@ export class BuildingBoxes extends BoxWriter {
     for (let k = 0; k < buildings.count; k++) this.writeBuilding(state, k, still ? 0 : state.tick / TICKS_PER_SECOND);
     this.writeWood(state);
     this.hamlets.write(state, still ? 0 : state.tick / TICKS_PER_SECOND, this);
+    this.link?.write(state, this);
     finds?.write(state, still, this, this.turn);
     return this.count;
   }

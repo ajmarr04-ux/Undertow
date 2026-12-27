@@ -11,6 +11,7 @@ import { hashState } from '../../src/sim/hash';
 import { foundIn } from '../../src/sim/keepsakes';
 import { Sim } from '../../src/sim/sim';
 import { createState, type GameState } from '../../src/sim/state';
+import { STANDS } from '../../src/sim/wall';
 import { seeOut } from '../sim/hamlet-coast';
 import { goldFrom } from '../sim/keepsake-gold';
 import { context, play } from './games';
@@ -44,9 +45,11 @@ describe('a save of version 10', () => {
   const LOADED = 3270527568;
   const PLAYED = 1639292248;
   const without = (state: GameState): number => {
-    const { keepsakes, ...rest } = state;
+    // Nor had it a wall, a second sea or Flick. See crossing.test.ts.
+    const { keepsakes, sea, crossing, flick, ...rest } = state;
     expect(keepsakes).toHaveLength(36);
-    return hashState(rest as GameState);
+    expect([sea, crossing.stage, flick.speedX, flick.speedZ]).toEqual([0, STANDS, 0, 0]);
+    return hashState(rest as unknown as GameState);
   };
 
   it('keeps all it had, and the hamlets that were down leave theirs now', () => {

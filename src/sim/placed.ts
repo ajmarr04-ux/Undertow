@@ -4,6 +4,7 @@ import {
 import { DEEP, DT, NX, NZ, TILE_X, TILE_Z, TILES_X } from './constants';
 import type { BouldersContent } from './content';
 import type { GameState, World } from './state';
+import { wallRow } from './wall';
 
 // The boulders the player has picked up. Each is always in one of two places: on the bed, in the list
 // here, or in the hand, which is only a number. So none is ever lost. On the bed they are a part of the
@@ -130,8 +131,11 @@ function fits(world: World, x: number, z: number, content: BouldersContent): boo
  * The column nearest to column `x`, row `z` where a boulder that is let go there would lie, as an index, or
  * -1 when there is no room for one near enough.
  */
-export function restFor({ world }: GameState, content: BouldersContent, atX: number, atZ: number): number {
+export function restFor(state: GameState, content: BouldersContent, atX: number, atZ: number): number {
+  const { world } = state;
   const { near } = content.hand;
+  // Not in the sea behind the wall.
+  const end = wallRow(state) - footOf(content);
   const x = Math.round(atX);
   const z = Math.round(atZ);
   let best = -1;
@@ -139,7 +143,7 @@ export function restFor({ world }: GameState, content: BouldersContent, atX: num
   for (let dz = -near; dz <= near; dz++) {
     for (let dx = -near; dx <= near; dx++) {
       const far = dx * dx + dz * dz;
-      if (far >= least || !fits(world, x + dx, z + dz, content)) continue;
+      if (far >= least || z + dz >= end || !fits(world, x + dx, z + dz, content)) continue;
       least = far;
       best = (z + dz) * WIDTH + x + dx;
     }

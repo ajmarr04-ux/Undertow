@@ -9,6 +9,7 @@ import { latticeHash, mixSeed } from './noise';
 import { nextRandom } from './random';
 import { addSand, load } from './sand';
 import { ALL_AWAKE, type Awake } from './sleep';
+import { wallRow } from './wall';
 import type { GameState, World } from './state';
 
 // Undercutting and falling slabs, ported from the prototype. The sums and the order of random
@@ -107,7 +108,8 @@ export function stepErosion(state: GameState, content: Content, awake: Awake = A
   measureDamage(undercut, layers, rhythm);
   const strength = undercut.rate * DT * rhythm;
   const reach = Math.floor(averageFace(world) + undercut.behind) + 1;
-  const end = Math.min(NZ - 1, WATER_END, reach);
+  // Nothing wears the wall. See crossing.ts.
+  const end = Math.min(NZ - 1, WATER_END, reach, wallRow(state));
 
   for (let z = DEEP + 1; z < end; z++) {
     const tz = Math.floor(z / TILE_ROWS);
@@ -167,14 +169,16 @@ export function stepErosion(state: GameState, content: Content, awake: Awake = A
   }
 }
 
-/** Columns from `j` to whole rock, as far as is known. */
-function reachFrom({ rock, capTop }: World, reach: Uint8Array, whole: number, j: number): number {
+/** Columns from `j` to whole rock, as far as is known. The wall, from column `wall` on, holds no cap. */
+function reachFrom({ rock, capTop }: World, reach: Uint8Array, whole: number, wall: number, j: number): number {
   if (reach[j]! > 0) return reach[j]!;
-  return rock[j]! > whole && capTop[j] === 0 ? 0 : FAR;
+  return rock[j]! > whole && capTop[j] === 0 && j < wall ? 0 : FAR;
 }
 
 /** Finds how far each hanging cap is from whole rock. Returns how many caps there are. */
-function measureCaps(world: World, slab: CliffContent['slab'], scratch: SlabScratch): number {
+function measureCaps(state: GameState, slab: CliffContent['slab'], scratch: SlabScratch): number {
+  const { world } = state;
+  const wall = wallRow(state) * WIDTH;
   // Each sweep sees one column further, and caps may hang so much further out.
   const passes = slab.passes + Math.ceil(slab.hang.further);
   const { capTop, capSpeed } = world;
@@ -191,10 +195,10 @@ function measureCaps(world: World, slab: CliffContent['slab'], scratch: SlabScra
       const i = caps[c]!;
       const x = i % WIDTH;
       const nearest = Math.min(
-        x > 0 ? reachFrom(world, reach, whole, i - 1) : FAR,
-        x < WIDTH - 1 ? reachFrom(world, reach, whole, i + 1) : FAR,
-        i >= WIDTH ? reachFrom(world, reach, whole, i - WIDTH) : FAR,
-        reachFrom(world, reach, whole, i + WIDTH),
+        x > 0 ? reachFrom(world, reach, whole, wall, i - 1) : FAR,
+        x < WIDTH - 1 ? reachFrom(world, reach, whole, wall, i + 1) : FAR,
+        i >= WIDTH ? reachFrom(world, reach, whole, wall, i - WIDTH) : FAR,
+        reachFrom(world, reach, whole, wall, i + WIDTH),
       );
       reach[i] = Math.min(reach[i]!, 1 + nearest);
     }
@@ -348,7 +352,7 @@ export function stepSlabs(state: GameState, content: Content, scratch: SlabScrat
   const { slab } = content.cliff;
   let size = 0;
   if (state.tick % slab.everyTicks === 0) {
-    const count = measureCaps(state.world, slab, scratch);
+    const count = measureCaps(state, slab, scratch);
     const start = findLooseCap(state, content, scratch, count);
     if (start >= 0) size = dropSlab(state, content, scratch, start);
   }

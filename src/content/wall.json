@@ -1,0 +1,28 @@
+{
+  "rows": 14,
+  "high": 40,
+  "reached": 0.9,
+  "crests": 5,
+  "multiplier": 3,
+  "higher": 4,
+  "fall": { "columnsPerSecond": 240, "seconds": 5 },
+  "slide": { "rows": 60, "seconds": 20, "level": 45 },
+  "link": {
+    "place": { "min": 0.3, "span": 0.4 },
+    "wide": 24,
+    "long": 38,
+    "bottom": 25,
+    "gravity": 70,
+    "out": 9,
+    "drag": 13,
+    "sink": 6,
+    "splash": 3
+  },
+  "look": {
+    "light": [0.62, 1, 0.9],
+    "stone": [0.3, 0.28, 0.36],
+    "seam": [0.2, 0.18, 0.26],
+    "iron": [0.33, 0.42, 0.45],
+    "rust": [0.62, 0.31, 0.18]
+  }
+}

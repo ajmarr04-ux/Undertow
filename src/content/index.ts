@@ -30,6 +30,7 @@ import spray from './spray.json';
 import start from './start.json';
 import text from './text.json';
 import upgradeRows from './upgrades.json';
+import wallList from './wall.json';
 import water from './water.json';
 
 /** One sea as it is written in seas.json: all that makes it different from the others. */
@@ -52,8 +53,15 @@ export const keepsakes: KeepsakesLook = keepsakeList as unknown as KeepsakesLook
 /** How many there are in the set of each sea. */
 const SET = keepsakeList.sets[0]!.length;
 
-/** The numbers of each sea, from the first to the third. Most are the same in all of them. */
-export const seas: readonly Content[] = list.map((sea, k) => ({
+const { look: wallLook, ...wall } = wallList;
+
+/** The numbers of sea number `k`. Most are the same in all of them. */
+const seaOf = (sea: Sea, k: number, next: Content | null): Content => ({
+  sea: k,
+  // The second wall is not in the game yet, nor is what holds the third sea.
+  wall: k === 0 ? wall : null,
+  way: k === 1 ? wall : null,
+  next,
   seaBed: sea.bed,
   layers: { ...layers, ore: sea.ore, list: sea.layers },
   // Those of the other seas are towns, which are not in the game yet.
@@ -63,7 +71,12 @@ export const seas: readonly Content[] = list.map((sea, k) => ({
   keepsakes: {
     first: k * SET, size: SET, total: seaList.length * SET, bonus: keepsakeList.bonus, ...keepsakeList.leaves,
   },
-}));
+});
+
+/** The numbers of each sea, from the first to the third. Each knows the one behind it. */
+export const seas: readonly Content[] = list.reduceRight<Content[]>(
+  (behind, sea, k) => [seaOf(sea, k, behind[0] ?? null), ...behind], [],
+);
 
 /** The first sea, where a new game begins. */
 export const content: Content = seas[0]!;
@@ -72,7 +85,10 @@ export const content: Content = seas[0]!;
 export const idle: IdleContent = idleList;
 
 /** Numbers that only change what is drawn. */
-export const view: ViewContent = { camera, effects, spray, boulder: boulders.colour, placedBoulder: boulders.placedColour, reef, buildings, hamlets: { look: hamletLook, sea: content }, keepsakes, seas: list };
+export const view: ViewContent = {
+  camera, effects, spray, boulder: boulders.colour, placedBoulder: boulders.placedColour, reef, buildings,
+  hamlets: { look: hamletLook, seas }, wall: { ...wall, look: wallLook }, keepsakes, seas: list,
+};
 
 /** Numbers and words of the page around the game. */
 export const screen: ScreenContent = { loop, start, controls, hud, saving, text };

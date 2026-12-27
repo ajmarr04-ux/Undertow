@@ -102,12 +102,14 @@ function passHamlets(state: GameState, content: Content): void {
 
 /** Plays a new game on coast number `coast` with the real simulation, up to `seconds`. */
 export function playGame(
-  content: Content,
+  sea: Content,
   habits: Habits,
   coast: number,
   seconds: number,
   shortcut: Shortcut = { exact: Infinity, share: 0, most: 0 },
 ): GameResult {
+  // Visits that are skipped move the coast on many rows at once, which could be past the wall. So it has none here.
+  const content: Content = { ...sea, wall: null };
   const state = createState(content, coast);
   const sim = new Sim(content, state);
   const player = new Player(content, habits, coast);

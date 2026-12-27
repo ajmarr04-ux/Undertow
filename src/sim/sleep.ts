@@ -1,7 +1,7 @@
-import { DEEP, G, LOOSE_END, NX, TILES, TILES_X, TILES_Z, TILE_X, TILE_Z, WATER_END } from './constants';
+import { DEEP, G, LOOSE_END, NX, TILES, TILES_X, TILES_Z, TILE_X, TILE_Z } from './constants';
 import type { Content, SandContent, SleepContent } from './content';
 import type { GameState, World } from './state';
-import type { WaterScratch } from './water';
+import { BAY, type Basin, type WaterScratch } from './water';
 
 // The bay is split into tiles. One where nothing has happened for a while skips its water, wear and
 // sand until it or a tile beside it stirs. A tile that sleeps has a tile between it and anything
@@ -9,7 +9,6 @@ import type { WaterScratch } from './water';
 
 // Copies, for speed. See water.ts.
 const WIDTH = NX;
-const WET_ROWS = WATER_END;
 const FIRST_LOOSE = DEEP;
 const LOOSE_ROWS = LOOSE_END;
 const GRAVITY = G;
@@ -101,10 +100,10 @@ export function wakeTiles({ calm }: GameState, sleep: SleepContent, awake: Awake
 }
 
 /** Whether water in a tile is fast, or a cap falls in it. */
-function isMoving({ flowX, flowZ, capSpeed }: World, first: number, speed: number, tz: number): boolean {
+function isMoving({ flowX, flowZ, capSpeed }: World, first: number, speed: number, tz: number, rows: number): boolean {
   for (let z = tz * SIZE_Z; z < (tz + 1) * SIZE_Z; z++) {
     const start = first + (z - tz * SIZE_Z) * WIDTH;
-    if (z < WET_ROWS) {
+    if (z < rows) {
       for (let i = start; i < start + SIZE_X; i++) {
         if (Math.abs(flowX[i]!) > speed || Math.abs(flowZ[i]!) > speed) return true;
       }
@@ -127,8 +126,9 @@ function isPushed(
   tz: number,
   { gain }: SleepContent,
   dry: number,
+  rows: number,
 ): boolean {
-  for (let z = tz * SIZE_Z; z < (tz + 1) * SIZE_Z && z < WET_ROWS; z++) {
+  for (let z = tz * SIZE_Z; z < (tz + 1) * SIZE_Z && z < rows; z++) {
     const start = first + (z - tz * SIZE_Z) * WIDTH;
     for (let b = start; b < start + SIZE_X; b++) {
       const depthB = water[b]!;
@@ -177,6 +177,7 @@ export function countCalm(
   content: Content,
   scratch: WaterScratch,
   { tiles }: Awake,
+  { rows }: Readonly<Basin> = BAY,
 ): void {
   const { sleep, sand } = content;
   if (!sleep.enabled) return;
@@ -184,12 +185,12 @@ export function countCalm(
     const tz = Math.floor(t / ACROSS);
     const first = tz * SIZE_Z * WIDTH + (t % ACROSS) * SIZE_X;
     const steps = Math.min(sleep.after, calm[t]! + 1);
-    let restless = isMoving(world, first, sleep.speed, tz);
+    let restless = isMoving(world, first, sleep.speed, tz, rows);
     // What is about to move shows in the speeds of a tile that is awake, so only one that sleeps, or
     // is about to, has to be searched for it.
     if (!restless && (tiles[t] === 0 || (steps === sleep.after && calm[t]! < steps))) {
       restless =
-        isPushed(world, scratch, first, tz, sleep, content.water.dry) ||
+        isPushed(world, scratch, first, tz, sleep, content.water.dry, rows) ||
         isSliding(world, first, tz, sand);
     }
     calm[t] = restless ? 0 : steps;

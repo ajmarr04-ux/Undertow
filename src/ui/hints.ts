@@ -4,6 +4,7 @@ import { plantedSeeds } from '../sim/reefs';
 import type { Offer } from '../sim/shop';
 import type { SimEvent } from '../sim/sim';
 import type { GameState } from '../sim/state';
+import { STANDS } from '../sim/wall';
 import type { Lesson } from '../save/learned';
 
 // Which one line of help is needed now. A lesson is learned only by what the player does: the free
@@ -44,13 +45,16 @@ export interface HintWorld {
   /** The moon can repeat a swing, and whether it does now. */
   readonly remembers: boolean;
   readonly repeats: boolean;
+  /** The moon can glide on when she is let go of, and whether she does now. */
+  readonly flicks: boolean;
+  readonly glides: boolean;
   /** Steps of the game played, over all visits. */
   readonly played: number;
 }
 
-/** `played` is in steps, over all visits. */
-export function worldOf(state: GameState, offers: readonly Offer[], played: number): HintWorld {
-  const { resonance, upgrades, boulders, placed, memory } = state;
+/** `played` is in steps, over all visits. `flickSea` is the first sea in which the moon glides on. */
+export function worldOf(state: GameState, offers: readonly Offer[], played: number, flickSea = Infinity): HintWorld {
+  const { resonance, upgrades, boulders, placed, memory, sea, crossing, flick } = state;
   return {
     affordable: offers.some((offer) => offer.affordable),
     bought: resonance.level > 0 || Object.values(upgrades).some((level) => level > 0),
@@ -60,13 +64,16 @@ export function worldOf(state: GameState, offers: readonly Offer[], played: numb
     seeds: (upgrades['reef.seed'] ?? 0) > plantedSeeds(state),
     remembers: (upgrades['memory.unlock'] ?? 0) > 0,
     repeats: memory.playing,
+    // Once there is a coast again.
+    flicks: sea >= flickSea && crossing.stage === STANDS,
+    glides: flick.speedX !== 0 || flick.speedZ !== 0,
     played,
   };
 }
 
 /** The order in which they are offered. */
 export const ORDER: readonly Lesson[] = [
-  'drag', 'back', 'shop', 'rhythm', 'push', 'boulder', 'reef', 'memory', 'travel',
+  'drag', 'back', 'shop', 'rhythm', 'push', 'boulder', 'reef', 'memory', 'flick', 'travel',
 ];
 
 export class Hints {
@@ -182,6 +189,7 @@ export class Hints {
   choose(world: HintWorld): Lesson | null {
     if (world.bought) this.learn('shop');
     if (world.repeats) this.learn('memory');
+    if (world.glides) this.learn('flick');
     const limit = this.numbers.seconds * TICKS_PER_SECOND;
     this.now =
       ORDER.find(
@@ -212,6 +220,8 @@ export class Hints {
         return world.seeds;
       case 'memory':
         return world.remembers;
+      case 'flick':
+        return world.flicks;
       case 'travel':
         return (
           this.done.has('drag') &&

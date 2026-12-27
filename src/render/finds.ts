@@ -1,4 +1,5 @@
 import { NX, NZ, SEA, TICKS_PER_SECOND } from '../sim/constants';
+import { NO_HAMLET } from '../sim/keepsakes';
 import type { SimEvent } from '../sim/sim';
 import type { GameState } from '../sim/state';
 import type { BoxWriter } from './box-writer';
@@ -14,7 +15,7 @@ interface Find {
   readonly keepsake: Keepsake;
   /** Its column, and its row of the land, which does not slide. */
   readonly x: number;
-  readonly row: number;
+  row: number;
   age: number;
 }
 
@@ -25,6 +26,8 @@ export const findBoxCount = ({ sets }: KeepsakesLook): number =>
 export class Finds {
   private readonly content: KeepsakesLook;
   private readonly found: Find[] = [];
+  /** How far the land had slid after the last step. */
+  private offset = 0;
 
   constructor(content: KeepsakesLook) {
     this.content = content;
@@ -40,8 +43,11 @@ export class Finds {
   }
 
   /** Follows one step of the game. */
-  step({ hamlets, offset }: GameState, events: readonly SimEvent[]): void {
+  step({ hamlets, offset, crossing }: GameState, events: readonly SimEvent[]): void {
     const { found, content } = this;
+    // The rows of a new coast are counted from its own beginning.
+    if (events.some(({ type }) => type === 'opens')) for (const find of found) find.row += offset - this.offset;
+    this.offset = offset;
     const { seconds, apart } = content.look;
     for (const find of found) find.age++;
     while (found.length > 0 && found[0]!.age >= seconds * TICKS_PER_SECOND) found.shift();
@@ -54,8 +60,9 @@ export class Finds {
       const aside = (beside % 2 === 0 ? -1 : 1) * (Math.floor(beside / 2) + 0.5) * apart;
       beside++;
       const k = event.hamlet;
-      const x = Math.max(apart, Math.min(NX - apart, hamlets.x[k]! + aside));
-      found.push({ keepsake, x, row: Math.min(hamlets.row[k]! + 2, offset + NZ - 2), age: 0 });
+      const [middle, front] = k === NO_HAMLET ? [crossing.link.x, crossing.wall] : [hamlets.x[k]!, hamlets.row[k]!];
+      const x = Math.max(apart, Math.min(NX - apart, middle + aside));
+      found.push({ keepsake, x, row: Math.min(front + 2, offset + NZ - 2), age: 0 });
     }
   }
 

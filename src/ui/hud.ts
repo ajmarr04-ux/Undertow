@@ -1,5 +1,5 @@
-import { averageFace } from '../sim/coast';
-import { ROWS_PER_METRE, Z0 } from '../sim/constants';
+import { ROWS_PER_METRE } from '../sim/constants';
+import { carvedRows } from '../sim/crossing';
 import type { MoonInput } from '../sim/moon';
 import type { SimEvent } from '../sim/sim';
 import type { GameState } from '../sim/state';
@@ -9,8 +9,7 @@ import { formatBalance } from './format';
 import { Hints, type HintWorld } from './hints';
 
 /** Metres carved: how far the average cliff face is behind where the coast began. */
-export const metresCarved = (state: GameState): number =>
-  Math.max(0, Math.floor((state.offset + averageFace(state.world) - Z0) / ROWS_PER_METRE));
+export const metresCarved = (state: GameState): number => Math.floor(carvedRows(state) / ROWS_PER_METRE);
 
 /** ×1.25, but ×2.0 and not ×2.00. */
 export const formatMultiplier = (multiplier: number): string =>

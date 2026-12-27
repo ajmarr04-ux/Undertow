@@ -6,6 +6,7 @@ import {
 } from './crab-paths';
 import { addSand, load as amount, moveSand } from './sand';
 import type { GameState, World } from './state';
+import { wallRow } from './wall';
 
 // Crabs roam the sea floor and push loose sand into the deep. What they push stays real sand on the
 // bed: a crab shoves the sand under and in front of its claws one column on, as far as its strength
@@ -446,6 +447,8 @@ function digBurrow(state: GameState, content: Content, k: number): void {
   const { burrow } = content.crabs;
   const middle = clampColumn(Math.floor(crabs.x[k]!));
   crabs.burrowX[k] = crabs.burrowZ[k] = -1;
+  // Not in the wall.
+  const end = Math.min(LOOSE, wallRow(state));
   let nearest = FARTHEST;
   for (let d = 0; d <= burrow.reach && d < nearest; d++) {
     for (let side = -1; side <= 1; side += 2) {
@@ -455,7 +458,7 @@ function digBurrow(state: GameState, content: Content, k: number): void {
       const face = faceRow(world, x);
       for (let back = burrow.behind; back <= burrow.farthest; back += burrow.every) {
         const z = face + back;
-        if (d + back >= nearest || z >= LOOSE) break;
+        if (d + back >= nearest || z >= end) break;
         if (!isCliff(world, z * WIDTH + x) || isTaken(crabs, k, x, z, burrow.apart)) continue;
         if (!hasRock(state, x, z, content)) continue;
         nearest = d + back;
@@ -575,7 +578,7 @@ function loosenRock(state: GameState, content: Content, k: number): void {
   if (dryThere[0]! >= content.crabs.load - crabs.load[k]!) return;
   if (!isClear(world, x, content.crabs.burrow)) return;
   const i = highestRock(state, x, z, content);
-  if (i < 0) return;
+  if (i < 0 || i >= wallRow(state) * WIDTH) return;
   rock[i]! -= 1;
   amount[0] = 1;
   addSand(world, i, ore, i);

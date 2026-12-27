@@ -89,9 +89,9 @@ The wall, the 90% rule, the 5 crests, the flood, the slide to a new coast, the c
 
 **Done when**
 
-- [ ] The crossing check in section 12 passes
-- [ ] The moon can be dragged through the whole crossing
-- [ ] A save made in the middle of a crossing loads correctly
+- [x] The crossing check in section 12 passes
+- [x] The moon can be dragged through the whole crossing
+- [x] A save made in the middle of a crossing loads correctly
 
 ## 4.8 Tune the first sea
 

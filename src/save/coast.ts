@@ -4,6 +4,7 @@ import type { GameState, World } from '../sim/state';
 import type { ReadBuildings } from './buildings';
 import { crc32, packChars, unpackChars } from './bytes';
 import { applyCrabs, type SavedCrabs } from './crabs';
+import type { SavedCrossing } from './crossing';
 import type { SavedHamlets } from './hamlets';
 import type { SavedPlaced } from './placed';
 import type { SavedReefs } from './reefs';
@@ -13,7 +14,7 @@ import type { SavedReefs } from './reefs';
 // 32-bit words. Equal words that follow each other are written once, which shrinks it a lot.
 // Crabs are not in it, nor which of the boulders are placed ones, nor what reefs are made of. See crabs.ts,
 // placed.ts and reefs.ts. Nor are buildings, but what has sunk of them is. See buildings.ts. Of hamlets only the posts of
-// jetties are. See hamlets.ts.
+// jetties are. See hamlets.ts. Nor is how far the wall at the end of the sea is, but its rock is. See crossing.ts.
 
 /** The coast as it is written in a save. */
 export interface CoastData {
@@ -166,7 +167,12 @@ export interface Coast {
   readonly buildings?: ReadBuildings;
   /** The same for the hamlets, and null when the save is from before there were any. */
   readonly hamlets?: SavedHamlets | null;
+  /** Left out when the save is from before there was a wall, or when it is damaged and the wall not in sight. */
+  readonly crossing?: SavedCrossing;
 }
+
+/** How far a coast that has been read has slid. */
+export const offsetOf = ({ words }: Coast): number => new Float64Array(words.buffer, 0, NUMBERS)[1]!;
 
 const whole = (value: number, least: number, most: number): boolean =>
   Number.isInteger(value) && value >= least && value <= most;
@@ -195,7 +201,9 @@ function isSound({ buffer }: Uint32Array, content: Content): boolean {
   const [tick, offset, layer, multiplier] = numbers as unknown as number[];
   const [steps, slosh] = numbers.subarray(11, 13) as unknown as number[];
   const count = numbers[16]!;
-  if (!whole(tick!, 0, Number.MAX_SAFE_INTEGER) || !whole(offset!, 0, Number.MAX_SAFE_INTEGER)) {
+  // It is below 0 while the coast of a new sea comes in.
+  const least = content.way === null ? 0 : -content.way.slide.rows;
+  if (!whole(tick!, 0, Number.MAX_SAFE_INTEGER) || !whole(offset!, least, Number.MAX_SAFE_INTEGER)) {
     return false;
   }
   if (!whole(layer!, 0, content.layers.list.length - 1) || multiplier! < 1) return false;

@@ -49,12 +49,29 @@ export const COLUMN_FRAGMENT = `${HEAD}
 uniform vec3 rockColour[${LAYERS}],bandColour[${LAYERS}],boulderColour,placedColour,reefColour,ruinColour,postColour,mud,sky;
 // How strongly the cliff, the sand, the boulders and the reefs are pointed out, from 0 to 1.
 uniform float pointRock,pointSand,pointBoulder,pointReef;
+// The wall: its first row, how many it has, and how brightly it shines through its cracks, from 0 to 1.
+uniform vec3 wall,wallLight,wallStone,wallSeam;
+// How much light the moon gives.
+uniform float bright;
 in vec3 pos;flat in vec3 nor;flat in ivec2 cel;flat in vec4 a,bb,cc;flat in vec4 near4;flat in float hi;out vec4 o;
+float h2(vec2 p){return h3(vec3(p,4.7));}
+// How far a voxel is from the nearest crack, 0 in the middle of one. The cracks part the wall into pieces of uneven size.
+float crack(vec2 at){
+  vec2 p=at/vec2(8.,9.),c=floor(p);float one=9.,two=9.;
+  for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){
+    vec2 g=c+vec2(float(i),float(j));vec2 d=g+.15+.7*vec2(h2(g),h2(g+31.7))-p;float far=dot(d,d);
+    if(far<one){two=one;one=far;}else two=min(two,far);
+  }
+  return sqrt(two)-sqrt(one);
+}
 void main(){
   vec2 f=vec2(pos.x-float(cel.x),pos.z+float(cel.y)+1.);float zw=float(cel.y)+offset,y=floor(pos.y-nor.y*.02-.001);
   vec3 L=moon-pos;float dl=length(L.xz),fall=1./(1.+dl*dl/420.);
   float sh=nor.y>.5?1.:nor.z>.5?.74:.55;
-  vec3 light=sky*sh+vec3(1.05,.88,.62)*fall*(.25+.9*max(0.,dot(nor,normalize(L))));
+  vec3 light=sky*sh+vec3(1.05,.88,.62)*bright*fall*(.25+.9*max(0.,dot(nor,normalize(L))));
+  // What shines out of the wall falls on the sea before it and behind it.
+  float before=wall.x-float(cel.y),behind=float(cel.y)-wall.x-wall.y+1.;
+  if(before>0.||behind>0.)light+=wallLight*wall.z*wall.z*.75*exp(-max(before,behind)/5.);
   float r=h3(vec3(float(cel.x),y,zw));
   if(pass==2){
     float dep=a.z-a.x-a.y,up=a.z-18.;
@@ -86,9 +103,15 @@ void main(){
     float v=y+3.*sin(float(cel.x)/11.)+2.*sin(zw/9.);
     col=rockColour[layer]*(.93+.12*r);if(mod(v,7.)<1.7)col=bandColour[layer]*(.92+.16*r);
     vec3 q=floor(vec3(float(cel.x),y,zw)*.5);if(h3(q+vec3(9.,3.,5.))<cc.y)col=vec3(1.,.74,.24)*(.9+.2*r);
+    bool walled=before<=0.&&behind<=0.;
+    if(walled){
+      // Laid in courses, half a stone apart.
+      float course=floor(y/5.),stone=mod(float(cel.x)+course*4.,9.);
+      col=mix(wallStone,wallSeam,(mod(y,5.)<1.||stone<1.)?1.:0.)*(.88+.2*r);
+    }
     if(boulder&&y>=cc.x)col=(post?postColour*(mod(y,3.)<1.?.86:1.):ruin?ruinColour:reef?reefColour:own?placedColour:boulderColour)*(.85+.4*r);
-    if(solidTop>24.&&solidTop-y<2.4&&a.y<.05)col=mix(vec3(.30,.45,.40),vec3(.38,.55,.44),r);
-    if(pass==0&&y<23.&&y>11.&&a.x>21.)col*=mix(.55,1.,clamp(cc.z,0.,1.))*(y<19.?.86:1.);
+    if(!walled&&solidTop>24.&&solidTop-y<2.4&&a.y<.05)col=mix(vec3(.30,.45,.40),vec3(.38,.55,.44),r);
+    if(!walled&&pass==0&&y<23.&&y>11.&&a.x>21.)col*=mix(.55,1.,clamp(cc.z,0.,1.))*(y<19.?.86:1.);
   }
   // soft corner shading from taller neighbours
   float ao=1.,sideLift=0.;
@@ -99,6 +122,13 @@ void main(){
   if(loose)done=mix(done,vec3(1.,.84,.36),pointSand*.75);
   else if(cc.w>${BOULDER - 1}.5&&cc.w<${RUIN - 1}.5&&y>=cc.x)done=mix(done,vec3(.62,1.,.90),(cc.w>${REEF - 1}.5?pointReef:pointBoulder)*.75);
   else if(y>=cc.x&&solidTop>24.)done=mix(done,vec3(.62,1.,.90),pointRock*.65);
+  if(before<=0.&&behind<=0.&&!loose&&y>=cc.x){
+    // The same voxels at the top and in front, so that a crack goes on over the edge. They open as the wall is hurt.
+    float gap=crack(vec2(float(cel.x),y+before)),open=.06+.26*wall.z*wall.z;
+    float shine=wall.z*(1.-smoothstep(open*.55,open,gap));
+    done=mix(done,mix(wallLight,vec3(1.),.45*wall.z),min(1.,shine*1.5));
+    done+=wallLight*wall.z*wall.z*.35*exp(-gap*4.);
+  }
   o=vec4(done,1);
 }`;
 
@@ -107,9 +137,11 @@ export const CUBE_VERTEX = `#version 300 es
 precision highp float;uniform mat4 view;uniform vec3 at;
 // The moon pointed out: larger by \`swell\`, and turned toward the glow by \`tint\`.
 uniform float swell,tint;
+// How much of the way to white the moon has gone.
+uniform float pale;
 layout(location=0) in vec3 P;layout(location=1) in vec3 Q;layout(location=2) in vec4 I;layout(location=3) in vec3 K;out vec3 c;
 invariant gl_Position;
-void main(){c=mix(K,vec3(.62,1.,.90),tint*.85)*(Q.y>.5?1.:Q.z>.5?.88:.72);gl_Position=view*vec4(at+(I.xyz+(P-.5)*I.w)*(1.+swell),1);}`;
+void main(){c=mix(mix(K,vec3(1.),pale),vec3(.62,1.,.90),tint*.85)*(Q.y>.5?1.:Q.z>.5?.88:.72);gl_Position=view*vec4(at+(I.xyz+(P-.5)*I.w)*(1.+swell),1);}`;
 
 export const CUBE_FRAGMENT = `#version 300 es
 precision highp float;in vec3 c;out vec4 o;void main(){o=vec4(c,1);}`;
@@ -127,13 +159,13 @@ vec3 turned(vec3 v){return v+2.*cross(R.xyz,cross(R.xyz,v)+R.w*v);}
 void main(){on=(P-.5)*S;pos=I+turned(on);nor=turned(Q);col=K;id=dot(S,vec3(3.1,1.7,2.3));gl_Position=view*vec4(pos,1);}`;
 
 export const BOX_FRAGMENT = `#version 300 es
-precision highp float;uniform vec3 moon,sky;
+precision highp float;uniform vec3 moon,sky;uniform float bright;
 in vec3 pos,on;flat in vec3 nor;flat in vec4 col;flat in float id;out vec4 o;
 float h3(vec3 p){p=fract(p*vec3(.1031,.1130,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 void main(){
   vec3 L=moon-pos;float dl=length(L.xz),fall=1./(1.+dl*dl/420.);
   float sh=.55+.45*max(0.,nor.y)+.19*max(0.,nor.z);
-  vec3 light=sky*sh+vec3(1.05,.88,.62)*fall*(.25+.9*max(0.,dot(nor,normalize(L))));
+  vec3 light=sky*sh+vec3(1.05,.88,.62)*bright*fall*(.25+.9*max(0.,dot(nor,normalize(L))));
   float r=h3(floor(on+vec3(40.01))+id);
   vec3 done=col.rgb*(.9+.16*r)*light*1.06;
   o=vec4(mix(done,col.rgb,col.a),1);

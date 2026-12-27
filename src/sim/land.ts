@@ -1,12 +1,9 @@
 import { DEEP, N, NX, NZ, ROWS_PER_METRE, SEA, Z0 } from './constants';
-import type { Content, LandContent, LayersContent, NoiseField, OreBelts, SeaBed } from './content';
-import { latticeHash, mixSeed, noise, noiseAt } from './noise';
+import type { Content, LandContent, LayersContent, NoiseField, OreBelts, SeaBed, WallContent } from './content';
+import { latticeHash, mixSeed, noiseAt } from './noise';
 import type { World } from './state';
 
-export const sampleNoise = (mixed: number, field: NoiseField, x: number, z: number): number =>
-  noise(mixed, x / field.sizeX + field.shiftX, z / field.sizeZ + field.shiftZ);
-
-/** `sampleNoise` for the inside of a step: it leaves the value in `out[0]`. See `noiseAt`. */
+/** The noise of a field at column `x`, row `z`. It leaves the value in `out[0]`. See `noiseAt`. */
 export function sampleNoiseInto(
   out: Float64Array,
   mixed: number,
@@ -27,7 +24,7 @@ export function layerAtDepth({ list }: LayersContent, rows: number): number {
   return k;
 }
 
-/** The last value of noise, for the two functions below, which run inside a step. */
+/** The last value of noise, for the functions below, which run inside a step. */
 const sampled = new Float64Array(2);
 /** How far through its layer the last column was, from 0 to 1. */
 const through = new Float64Array(1);
@@ -108,29 +105,54 @@ function slopeAt({ base, rise, mound }: SeaBed, z: number): number {
   return base + rise * Math.min(1, z / Z0) + mound.height * Math.exp(-past * past);
 }
 
-/** Writes the sea bed, the cliff and still water into a world whose arrays are all 0. */
-export function buildLand(world: World, content: Content, seed: number, offset: number): void {
-  const { land, seaBed } = content;
+/** Height of the sea bed at column `x`, row `z`, with its bumps. */
+function floorAt({ land: { floor: { bumps } }, seaBed }: Content, mixed: number, x: number, z: number): number {
+  sampleNoiseInto(sampled, mixed, bumps, x, z);
+  return Math.round(slopeAt(seaBed, z) + bumps.amount * sampled[0]!);
+}
+
+/** Lays the sea bed into column `i`, and rock where the cliff of a new coast is. `z` is its row there. */
+export function layCoast(world: World, content: Content, mixed: number, i: number, x: number, z: number, offset: number): void {
+  const { land: { cliffLine }, seaBed } = content;
+  const height = z < DEEP ? seaBed.deep : floorAt(content, mixed, x, z);
+  world.floor[i] = height;
+  world.rock[i] = height;
+  // The cliff line is one wandering row, so it is sampled along x only.
+  sampleNoiseInto(sampled, mixed, cliffLine, x, 0);
+  if (z >= Z0 + cliffLine.amount * (sampled[0]! - 0.5)) layRock(world, content, mixed, i, x, z + offset);
+}
+
+/** The row of the next sea, as its own coast counts them, that lies `behind` rows behind the front of the wall. */
+export const rowBehind = ({ cliff: { slide } }: Content, wall: WallContent, behind: number): number =>
+  behind + Z0 + slide.past - wall.slide.rows;
+
+/** Fills column `i` with the wall, or with the bed of the sea that lies behind it. */
+export function layWall(world: World, content: Content, mixed: number, i: number, x: number, behind: number): void {
+  const { next, layers: { list } } = content;
+  const wall = content.wall!;
+  // The deep of that sea comes when all else is there. See crossing.ts.
+  const floor = floorAt(next!, mixed, x, Math.max(DEEP, rowBehind(content, wall, behind)));
+  const isWall = behind < wall.rows;
+  world.floor[i] = floor;
+  world.rock[i] = isWall ? wall.high : floor;
+  world.rockType[i] = isWall ? list.length - 1 : 0;
+  world.health[i] = isWall ? 1 : 0;
+  world.ore[i] = 0;
+}
+
+/**
+ * Writes the sea bed, the cliff and still water into a world whose arrays are all 0. `wall` is the row of the land where
+ * the wall begins, and 0 when there is none.
+ */
+export function buildLand(world: World, content: Content, seed: number, offset: number, wall = 0): void {
   const mixed = mixSeed(seed);
-  const { floor, rock, bed, water } = world;
-  const { bumps } = land.floor;
-  for (let z = 0; z < NZ; z++) {
-    const slope = slopeAt(seaBed, z);
-    for (let x = 0; x < NX; x++) {
-      const i = z * NX + x;
-      const height =
-        z < DEEP
-          ? seaBed.deep
-          : Math.round(slope + bumps.amount * sampleNoise(mixed, bumps, x, z));
-      floor[i] = height;
-      rock[i] = height;
-      // The cliff line is one wandering row, so it is sampled along x only.
-      const line = Z0 + land.cliffLine.amount * (sampleNoise(mixed, land.cliffLine, x, 0) - 0.5);
-      if (z >= line) layRock(world, content, mixed, i, x, z + offset);
-    }
-  }
+  const { rock, bed, water } = world;
+  const front = wall === 0 ? NZ : wall - offset;
   for (let i = 0; i < N; i++) {
+    const z = Math.floor(i / NX);
+    if (z < front) layCoast(world, content, mixed, i, i % NX, z, offset);
+    else layWall(world, content, mixed, i, i % NX, z - front);
     bed[i] = rock[i]!;
-    water[i] = Math.max(0, SEA - bed[i]!);
+    water[i] = Math.max(0, (z < front ? SEA : SEA + content.wall!.higher) - bed[i]!);
   }
 }

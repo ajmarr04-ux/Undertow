@@ -9,20 +9,30 @@ import type { World } from './state';
 // column, speed on the edges between two. The sums keep the prototype's order, because a test
 // compares the two bit by bit.
 
+/** Where the water is worked out in a step, and at what height all of it is held. See setBasin in crossing.ts. */
+export interface Basin {
+  /** Only in rows below this one, at most `NZ - 1`. No water crosses the edge of it. */
+  rows: number;
+  level: number;
+  /** Whether it is held at all. */
+  holds: boolean;
+}
+
+/** A bay in front of its cliff. */
+export const createBasin = (): Basin => ({ rows: WATER_END, level: SEA, holds: true });
+/** The same, for callers with no other. Never written to. */
+export const BAY: Readonly<Basin> = createBasin();
+
 // Copies, because the test runner and the bot look an imported name up on every use, which would
 // make these loops several times slower there.
 const WIDTH = NX;
-const ROWS = WATER_END;
 const GRAVITY = G;
-const LEVEL = SEA;
 const TILE_ROWS = TILE_Z;
-/** Columns that can hold water. */
-const WET = ROWS * WIDTH;
 
 /**
  * Room to work in. Nothing in it outlives a step, so it is not part of the state.
  * `outX` and `outZ` are the water crossing each edge in one solver step. They stay 0 in column 0,
- * row 0 and row `WATER_END`, so the edge past the last column or row always reads as closed.
+ * row 0 and the row where the basin ends, so the edge past the last column or row always reads as closed.
  */
 export interface WaterScratch {
   readonly outX: Float32Array;
@@ -52,12 +62,13 @@ function pushEdges(
   pull: MoonContent['pull'],
   strength: number,
   { pushX, pushZ, pullX, pullZ }: WaterScratch,
+  rows: number,
 ): void {
   const { radius } = pull;
   const height = pull.height * strength;
   for (let x = 0; x < WIDTH; x++) pullX[x] = Math.exp(-(((x - 0.5 - moon.x) / radius) ** 2));
-  for (let z = 0; z < ROWS; z++) pullZ[z] = Math.exp(-(((z - 0.5 - moon.z) / radius) ** 2));
-  for (let z = 0; z < ROWS; z++) {
+  for (let z = 0; z < rows; z++) pullZ[z] = Math.exp(-(((z - 0.5 - moon.z) / radius) ** 2));
+  for (let z = 0; z < rows; z++) {
     const pastZ = (z - 0.5 - moon.z) / radius;
     for (let x = 0; x < WIDTH; x++) {
       const i = z * WIDTH + x;
@@ -79,6 +90,7 @@ function crossEdges(
   { runs, seams }: Awake,
   alongX: boolean,
   h: number,
+  rows: number,
 ): void {
   const speeds = alongX ? flowX : flowZ;
   const out = alongX ? outX : outZ;
@@ -88,7 +100,7 @@ function crossEdges(
   const { slope, rate, maxShare, minDepth } = spill;
   const splash = froth.spill;
 
-  for (let z = alongX ? 0 : 1; z < ROWS; z++) {
+  for (let z = alongX ? 0 : 1; z < rows; z++) {
     const tz = Math.floor(z / TILE_ROWS);
     const { count, from, to, perRow } = !alongX && z % TILE_ROWS === 0 ? seams : runs;
     for (let r = tz * perRow; r < tz * perRow + count[tz]!; r++) {
@@ -132,9 +144,9 @@ function crossEdges(
 }
 
 /** Shares out what a column has when more would leave than that. */
-function limitOutflow(water: Float32Array, { outX, outZ }: WaterScratch, { runs }: Awake): void {
+function limitOutflow(water: Float32Array, { outX, outZ }: WaterScratch, { runs }: Awake, rows: number): void {
   const { count, from, to, perRow } = runs;
-  for (let z = 0; z < ROWS; z++) {
+  for (let z = 0; z < rows; z++) {
     const tz = Math.floor(z / TILE_ROWS);
     for (let r = tz * perRow; r < tz * perRow + count[tz]!; r++) {
       const end = z * WIDTH + to[r]!;
@@ -159,9 +171,9 @@ function limitOutflow(water: Float32Array, { outX, outZ }: WaterScratch, { runs 
   }
 }
 
-function moveWater(water: Float32Array, { outX, outZ }: WaterScratch, { runs }: Awake): void {
+function moveWater(water: Float32Array, { outX, outZ }: WaterScratch, { runs }: Awake, rows: number): void {
   const { count, from, to, perRow } = runs;
-  for (let z = 0; z < ROWS; z++) {
+  for (let z = 0; z < rows; z++) {
     const tz = Math.floor(z / TILE_ROWS);
     for (let r = tz * perRow; r < tz * perRow + count[tz]!; r++) {
       const end = z * WIDTH + to[r]!;
@@ -174,19 +186,20 @@ function moveWater(water: Float32Array, { outX, outZ }: WaterScratch, { runs }: 
 }
 
 /**
- * Pulls all the water in the bay back toward what would lie still in it at `SEA`, by the same height
+ * Pulls all the water in the bay back toward what would lie still in it at the height it is held at, by the same height
  * everywhere it is deep enough.
  */
-function holdLevel({ bed, water }: World, { minDepth, rate }: WaterContent['level']): void {
+function holdLevel({ bed, water }: World, { minDepth, rate }: WaterContent['level'], { rows, level }: Basin): void {
+  const wet = rows * WIDTH;
   let missing = 0;
   let count = 0;
-  for (let i = 0; i < WET; i++) {
-    missing += Math.max(0, LEVEL - bed[i]!) - water[i]!;
+  for (let i = 0; i < wet; i++) {
+    missing += Math.max(0, level - bed[i]!) - water[i]!;
     if (water[i]! > minDepth) count++;
   }
   if (count === 0) return;
   const lift = (missing / count) * rate;
-  for (let i = 0; i < WET; i++) if (water[i]! > minDepth) water[i]! += lift;
+  for (let i = 0; i < wet; i++) if (water[i]! > minDepth) water[i]! += lift;
 }
 
 /** Evens out a speed with its four neighbours, where the water moves across all five edges. */
@@ -202,14 +215,14 @@ function smoothSpeed(speeds: Float32Array, i: number, amount: number): void {
 }
 
 /** Smooths the flow, then works out energy and foam from it. */
-function settleFlow(world: World, content: WaterContent, { runs }: Awake): void {
+function settleFlow(world: World, content: WaterContent, { runs }: Awake, rows: number): void {
   const { count, from: starts, to: ends, perRow } = runs;
   const { water, flowX, flowZ, energy, foam } = world;
   const { smoothing } = content;
   const { keep: keepEnergy, carry } = content.energy;
   const { keep: keepFoam, fade } = content.foam;
   const { from, span, max, minDepth } = content.foam.speed;
-  for (let z = 0; z < ROWS; z++) {
+  for (let z = 0; z < rows; z++) {
     const first = z * WIDTH;
     const last = first + WIDTH - 1;
     const tz = Math.floor(z / TILE_ROWS);
@@ -239,7 +252,7 @@ function settleFlow(world: World, content: WaterContent, { runs }: Awake): void 
 
 /**
  * Moves the water by one step under a moon that pulls with `pull`, times `strength`, and with the beams
- * behind the gaps between boulders, if there are any.
+ * behind the gaps between boulders, if there are any. `basin` says where there is water to move.
  */
 export function stepWater(
   world: World,
@@ -250,25 +263,30 @@ export function stepWater(
   scratch: WaterScratch,
   awake: Awake = ALL_AWAKE,
   beams: Beams | null = null,
+  basin: Readonly<Basin> = BAY,
 ): void {
+  const { rows } = basin;
   // Nothing crosses the edges of a tile that sleeps.
   if (awake.count < TILES) {
     scratch.outX.fill(0);
     scratch.outZ.fill(0);
   }
-  pushEdges(moon, pull, strength, scratch);
+  // Nor the end of the basin, which may have been farther back in the last step.
+  scratch.outZ.fill(0, rows * WIDTH, (rows + 1) * WIDTH);
+  pushEdges(moon, pull, strength, scratch, rows);
   if (beams !== null && beams.any) {
     const { push } = beams;
     const { pushX } = scratch;
-    for (let i = 0; i < WET; i++) pushX[i]! += push[i]!;
+    const wet = rows * WIDTH;
+    for (let i = 0; i < wet; i++) pushX[i]! += push[i]!;
   }
   const h = DT / content.substeps;
   for (let k = 0; k < content.substeps; k++) {
-    crossEdges(world, content, scratch, awake, true, h);
-    crossEdges(world, content, scratch, awake, false, h);
-    limitOutflow(world.water, scratch, awake);
-    moveWater(world.water, scratch, awake);
+    crossEdges(world, content, scratch, awake, true, h, rows);
+    crossEdges(world, content, scratch, awake, false, h, rows);
+    limitOutflow(world.water, scratch, awake, rows);
+    moveWater(world.water, scratch, awake, rows);
   }
-  holdLevel(world, content.level);
-  settleFlow(world, content, awake);
+  if (basin.holds) holdLevel(world, content.level, basin);
+  settleFlow(world, content, awake, rows);
 }

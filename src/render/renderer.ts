@@ -54,10 +54,10 @@ const SPRAY_COLOURS: Readonly<Record<number, readonly [number, number, number]>>
 const COLUMN_UNIFORMS = [
   'view', 'moon', 'time', 'glow', 'flash', 'offset', 'wide', 'rows', 'pass', 'A', 'B', 'C',
   'rockColour', 'bandColour', 'boulderColour', 'placedColour', 'reefColour', 'ruinColour', 'postColour', 'mud', 'sky', 'pointRock', 'pointSand',
-  'pointBoulder', 'pointReef',
+  'pointBoulder', 'pointReef', 'wall', 'wallLight', 'wallStone', 'wallSeam', 'bright',
 ] as const;
-const CUBE_UNIFORMS = ['view', 'at', 'swell', 'tint'] as const;
-const BOX_UNIFORMS = ['view', 'moon', 'sky'] as const;
+const CUBE_UNIFORMS = ['view', 'at', 'swell', 'tint', 'pale'] as const;
+const BOX_UNIFORMS = ['view', 'moon', 'sky', 'bright'] as const;
 
 type Uniforms<Name extends string> = Record<Name, WebGLUniformLocation | null>;
 
@@ -128,9 +128,12 @@ export class Renderer {
   private readonly crabSwell: number;
   /** How clearly crabs show through the water, from 0 to 1. */
   private readonly crabsThroughWater: number;
-  /** The colours of the layers one after another, and of what they leave behind. */
-  private readonly rockColours: Float32Array;
-  private readonly bandColours: Float32Array;
+  /** For each sea the colours of the layers one after another, and of its mud. */
+  private readonly rockColours: readonly Float32Array[];
+  private readonly bandColours: readonly Float32Array[];
+  private readonly mud: readonly Float32Array[];
+  private readonly wall: ViewContent['wall'];
+  private readonly moonLook: ViewContent['effects']['moon'];
   private readonly boulderColour: Float32Array;
   private readonly placedColour: Colour;
   private readonly boulderLook: ViewContent['effects']['boulders'];
@@ -139,7 +142,6 @@ export class Renderer {
   private readonly ruinColour: Colour;
   private readonly postColour: Colour;
   private readonly buildings: BuildingBoxes;
-  private readonly mud: Float32Array;
   private resources: Resources | null = null;
 
   /** What the textures hold, four numbers for each column. See the shader for which. */
@@ -159,36 +161,36 @@ export class Renderer {
   private readonly moonNumbers = moonCubes();
 
   /**
-   * `sea` is the one to draw, counted from 0, `crabs` the most there can be, and `placed` the most
-   * boulders a player can place. Returns null where there is no WebGL 2.
+   * `crabs` is the most there can be, and `placed` the most boulders a player can place. Returns null where there is no
+   * WebGL 2.
    */
   static create(
-    canvas: HTMLCanvasElement, view: ViewContent, sea: number, crabs: number,
-    placed: number,
+    canvas: HTMLCanvasElement, view: ViewContent, crabs: number, placed: number,
   ): Renderer | null {
     const gl = canvas.getContext('webgl2', {
       antialias: true, alpha: true, premultipliedAlpha: true, stencil: true,
     });
-    return gl && new Renderer(gl, canvas, view, sea, crabs, placed);
+    return gl && new Renderer(gl, canvas, view, crabs, placed);
   }
 
   private constructor(
     gl: WebGL2RenderingContext,
     canvas: HTMLCanvasElement,
     view: ViewContent,
-    sea: number,
     crabs: number,
     placed: number,
   ) {
-    const { cloud, layers } = view.seas[sea]!;
     this.gl = gl;
     this.canvas = canvas;
     this.content = view.camera;
     this.moonSwell = view.effects.pulse.moonSwell;
     this.crabSwell = view.effects.pulse.crabSwell;
     this.crabsThroughWater = view.effects.crabs.throughWater;
-    this.rockColours = new Float32Array(layers.flatMap(({ colour }) => [...colour]));
-    this.bandColours = new Float32Array(layers.flatMap(({ band }) => [...band]));
+    this.rockColours = view.seas.map(({ layers }) => new Float32Array(layers.flatMap(({ colour }) => [...colour])));
+    this.bandColours = view.seas.map(({ layers }) => new Float32Array(layers.flatMap(({ band }) => [...band])));
+    this.mud = view.seas.map(({ cloud }) => new Float32Array(cloud));
+    this.wall = view.wall;
+    this.moonLook = view.effects.moon;
     this.boulderColour = new Float32Array(view.boulder);
     this.placedColour = view.placedBoulder;
     this.boulderLook = view.effects.boulders;
@@ -196,8 +198,7 @@ export class Renderer {
     this.reefLook = view.effects.reefs;
     this.ruinColour = view.buildings.look.ruin;
     this.postColour = view.hamlets.look.post;
-    this.buildings = new BuildingBoxes(view.buildings, view.buildings, view.hamlets);
-    this.mud = new Float32Array(cloud);
+    this.buildings = new BuildingBoxes(view.buildings, view.buildings, view.hamlets, view.wall);
     this.texels = Array.from({ length: TEXTURES }, () => new Float32Array(N * 4));
     this.sprayNumbers = new Float32Array(view.spray.max * CUBE_NUMBERS);
     this.crabNumbers = new Float32Array(crabs * CUBES_PER_CRAB * CUBE_NUMBERS);
@@ -466,14 +467,22 @@ export class Renderer {
     gl.uniform1f(column.pointReef, pulse.of('reef', still));
     gl.uniform1f(column.flash, effects.flash);
     gl.uniform1f(column.offset, state.offset);
-    gl.uniform3fv(column.rockColour, this.rockColours);
-    gl.uniform3fv(column.bandColour, this.bandColours);
+    gl.uniform3fv(column.rockColour, this.rockColours[state.sea]!);
+    gl.uniform3fv(column.bandColour, this.bandColours[state.sea]!);
+    const { crossing } = state;
+    // While it falls it is still where it stood. Without one it is far behind all that is drawn.
+    gl.uniform3f(column.wall, crossing.wall === 0 ? 1000 : crossing.wall - state.offset, this.wall.rows, effects.wall);
+    gl.uniform3fv(column.wallLight, this.wall.look.light);
+    gl.uniform3fv(column.wallStone, this.wall.look.stone);
+    gl.uniform3fv(column.wallSeam, this.wall.look.seam);
+    const bright = 1 + effects.moon * this.moonLook.light;
+    gl.uniform1f(column.bright, bright);
     gl.uniform3fv(column.boulderColour, this.boulderColour);
     gl.uniform3fv(column.placedColour, this.placedColour);
     gl.uniform3fv(column.reefColour, this.reef.colour);
     gl.uniform3fv(column.ruinColour, this.ruinColour);
     gl.uniform3fv(column.postColour, this.postColour);
-    gl.uniform3fv(column.mud, this.mud);
+    gl.uniform3fv(column.mud, this.mud[state.sea]!);
     gl.uniform3fv(column.sky, effects.light);
     gl.uniform1i(column.wide, NX);
     gl.uniform1i(column.rows, NZ);
@@ -491,11 +500,13 @@ export class Renderer {
     const point = pulse.of('moon', still);
     gl.uniform1f(cube.swell, still ? 0 : point * this.moonSwell);
     gl.uniform1f(cube.tint, Math.max(point, effects.repeat));
+    gl.uniform1f(cube.pale, Math.min(1, effects.moon * this.moonLook.pale));
     const moonSize = this.moonNumbers.length / CUBE_NUMBERS;
     gl.drawArraysInstanced(gl.TRIANGLES, 0, BOX_VERTICES, moonSize);
     // From here on each cube says itself where it is.
     gl.uniform3f(cube.at, 0, 0, 0);
     gl.uniform1f(cube.swell, 0);
+    gl.uniform1f(cube.pale, 0);
     let crabCount = 0;
     const lit = pulse.of('crabs', still);
     if (state.crabs.count > 0) {
@@ -579,6 +590,7 @@ export class Renderer {
     gl.uniformMatrix4fv(box.view, false, camera.matrix);
     gl.uniform3f(box.moon, state.moon.x, MOON_Y, -state.moon.z);
     gl.uniform3fv(box.sky, effects.light);
+    gl.uniform1f(box.bright, 1 + effects.moon * this.moonLook.light);
     gl.bindVertexArray(buildingBoxes);
     gl.bindBuffer(gl.ARRAY_BUFFER, buildingBuffer);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, buildingNumbers, 0, count * BOX_NUMBERS);
