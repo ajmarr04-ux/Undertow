@@ -123,7 +123,7 @@ export function stepCrossing(state: GameState, content: Content, beat: Beat | nu
 
 /** Counts the strong crests in a row at a wall that stands. */
 function listen(state: GameState, content: Content, beat: Beat | null, news: CrossingNews): void {
-  const { crossing, resonance, tick } = state;
+  const { crossing, moon, resonance, tick } = state;
   const { cliff: { slide }, resonance: { streak } } = content;
   const { crests, multiplier } = content.wall!;
   if (crossing.ready === 0) {
@@ -136,7 +136,9 @@ function listen(state: GameState, content: Content, beat: Beat | null, news: Cro
   }
   const had = crossing.crests;
   if (resonance.lastCrest === tick) {
-    crossing.crests = beat === 'hit' && state.multiplier >= multiplier ? had + 1 : 0;
+    // Only one that the player swung: a moon that drifts or repeats does not cross alone.
+    const swung = moon.idle * TICKS_PER_SECOND <= resonance.slosh;
+    crossing.crests = swung && beat === 'hit' && state.multiplier >= multiplier ? had + 1 : 0;
   } else if (had > 0 && tick - resonance.lastCrest > resonance.slosh * streak.holds) {
     // None has come for so long that the streak would fade. The Tide memory holds that, but not this.
     crossing.crests = 0;

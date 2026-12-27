@@ -185,8 +185,8 @@ describe('once most of the coast is there', () => {
     expect(state.keepsakes.subarray(first + size).every((n) => n === 0)).toBe(true);
   });
 
-  it('with enough Resonance the moon does it alone too, whether it repeats swings or drifts', () => {
-    const cross = (memory: number): string[] => {
+  it('the moon never does it alone, whether it repeats swings or drifts, and the player can come back to it', () => {
+    const cross = (memory: number): void => {
       const state = atWall(3);
       state.upgrades['memory.unlock'] = memory;
       state.resonance.level = 6;
@@ -198,10 +198,34 @@ describe('once most of the coast is there', () => {
       for (let t = 0; t < 60 * 60; t++) sim.step(beat(), []);
       state.hamlets.stage[4] = FALLEN;
       state.resonance.steps = 0;
-      return playUntil(sim, () => FREE, (all) => all.includes('falls 5'), 240);
+      // The crests of the last swings by hand are still on their way.
+      for (let t = 0; t < 2 * state.resonance.slosh; t++) sim.step(FREE, []);
+      let strong = 0;
+      const alone = playUntil(sim, () => {
+        if (state.multiplier >= wall.multiplier && state.resonance.lastCrest === state.tick) strong++;
+        return FREE;
+      }, () => false, 240);
+      // It had crests enough.
+      expect(strong).toBeGreaterThan(wall.crests);
+      expect(alone.filter((word) => word !== 'cracks' && word !== 'heals')).toEqual([]);
+      expect(state.crossing).toMatchObject({ stage: STANDS, ready: 1, crests: 0 });
+      expect(playUntil(sim, onBeat(state, 120), (all) => all.includes('falls 5'))).toContain('falls 5');
     };
-    expect(cross(1)).toContain('falls 5');
-    expect(cross(0)).toContain('falls 5');
+    cross(1);
+    cross(0);
+  });
+
+  it('swings with the finger lifted in between count as the player\'s', () => {
+    const state = atWall(3);
+    const sim = new Sim(content, state);
+    const beat = onBeat(state, 120);
+    let t = 0;
+    const said = playUntil(sim, () => {
+      const move = beat();
+      // Held for the way in and most of the way out, and let go of for the rest.
+      return (t++ % Math.round(state.resonance.slosh)) < 0.8 * state.resonance.slosh ? move : FREE;
+    }, (all) => all.includes('falls 5'));
+    expect(said).toContain('falls 5');
   });
 });
 
