@@ -85,6 +85,8 @@ export interface EffectsContent {
   readonly glow: { readonly fullAt: number; readonly ease: number };
   /** Each crest that counts flashes the glow, and makes the multiplier `grow` for a moment. */
   readonly flash: { readonly keep: number; readonly grow: number };
+  /** A moon that repeats the player's swing turns this share of the way to the colour of the glow. */
+  readonly repeat: { readonly tint: number; readonly ease: number };
   /** A slab of more than `minColumns` shakes the picture, by `base` to `base + size` pixels. */
   readonly shake: {
     readonly minColumns: number;

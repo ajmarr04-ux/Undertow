@@ -8,6 +8,8 @@ export class Effects {
   glow = 0;
   /** 1 when a crest has just counted, then fading. */
   flash = 0;
+  /** How far the moon has turned to the colour of the glow, because it repeats the player's swing. */
+  repeat = 0;
   /** Pixels. */
   shake = 0;
   /** The light of the sky: red, green and blue. */
@@ -29,7 +31,7 @@ export class Effects {
 
   /** Follows one step of the game. Only slabs between columns `from` and `to` shake the picture. */
   step(state: GameState, events: readonly SimEvent[], from: number, to: number): void {
-    const { glow, flash, shake, newLayer } = this.content;
+    const { glow, flash, repeat, shake, newLayer } = this.content;
     this.flash *= flash.keep;
     for (const event of events) {
       if (event.type === 'layer') this.lift = 1;
@@ -42,6 +44,7 @@ export class Effects {
     this.shake *= shake.keep;
     const target = Math.min(1, state.resonance.steps / glow.fullAt);
     this.glow += (target - this.glow) * glow.ease;
+    this.repeat += ((state.memory.playing ? repeat.tint : 0) - this.repeat) * repeat.ease;
     // The lift comes and goes softly: it is 0 both at the start and at the end.
     this.lift *= newLayer.keep;
     const lift = 1 + newLayer.lift * 4 * this.lift * (1 - this.lift);

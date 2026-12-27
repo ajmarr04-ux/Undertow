@@ -5,6 +5,7 @@ import { crcOfText } from './bytes';
 import { decodeCoast, encodeSoundCoast, type Coast, type CoastData } from './coast';
 import type { SaveContent } from './content';
 import { isSoundCrabs, readOldCrabs, takeCrabs } from './crabs';
+import { isSoundMemory, takeMemory, type SavedMemory } from './memory';
 import { isSoundPlaced, takePlaced } from './placed';
 import { isSoundReefs, takeReefs } from './reefs';
 import { knownFrom, readLearned } from './learned';
@@ -12,12 +13,12 @@ import { isObject, newProgress, readProgress, type Progress } from './progress';
 
 // A save is JSON, so that one that was cut off cannot be read at all:
 //   { app, version, view, progress, check, away, awayCheck, coast: { check, data }, crabs, crabsCheck,
-//     placed, placedCheck, reefs, reefsCheck, learned, learnedCheck }
-// Progress, coast, crabs, placed boulders, reefs, what is kept for the time away and what has been learned are checked apart,
+//     placed, placedCheck, reefs, reefsCheck, memory, memoryCheck, learned, learnedCheck }
+// Progress, coast, crabs, placed boulders, reefs, the Tide memory, what is kept for the time away and what has been learned are checked apart,
 // so that damage to one of the others leaves the progress whole. Every version to come keeps `app` and `version`, so that an
 // older game knows to leave it alone.
 
-export const VERSION = 7;
+export const VERSION = 8;
 const APP = 'undertow';
 
 /** Enough to read and check a save. */
@@ -36,6 +37,8 @@ export interface Save {
   readonly coast: Coast | null;
   /** Left out before version 2, and when it is damaged. */
   readonly away?: Away;
+  /** The swings that the moon remembers. Null before version 8, and when they are damaged. */
+  readonly memory: SavedMemory | null;
   /** What needs no more hints. Worked out from the progress before version 4, or when damaged. */
   readonly learned: readonly string[];
 }
@@ -67,6 +70,8 @@ const MIGRATIONS: readonly ((old: Envelope, context: SaveContext) => Envelope)[]
   (old) => ({ ...old, version: 6 }),
   // Version 7 added `reefs`, and the coral of the coast. Nobody could buy a seed before.
   (old) => ({ ...old, version: 7 }),
+  // Version 8 added `memory`. Nobody could buy it before, so no swing was kept.
+  (old) => ({ ...old, version: 8 }),
 ];
 
 export function migrate(old: Envelope, context: SaveContext): Envelope {
@@ -116,6 +121,7 @@ function readEnvelope(envelope: Envelope, context: SaveContext): Read {
   if (!progress) return DAMAGED;
   const { view, coast, away, awayCheck, crabs, crabsCheck } = migrated;
   const { learned, learnedCheck, placed, placedCheck, reefs, reefsCheck } = migrated;
+  const { memory, memoryCheck } = migrated;
   const content = context.seas[progress.sea]!;
   const land = readCoast(coast, content);
   // Without its coast a crab would stand in the air.
@@ -135,6 +141,10 @@ function readEnvelope(envelope: Envelope, context: SaveContext): Read {
     reefs !== undefined &&
     crcOfText(JSON.stringify(reefs)) === reefsCheck &&
     isSoundReefs(reefs, content.reef);
+  const swung =
+    memory !== undefined &&
+    crcOfText(JSON.stringify(memory)) === memoryCheck &&
+    isSoundMemory(memory, content);
   const kept = away !== undefined && crcOfText(JSON.stringify(away)) === awayCheck;
   const told = learned !== undefined && crcOfText(JSON.stringify(learned)) === learnedCheck;
   const before = kept ? readAway(away) : undefined;
@@ -149,6 +159,7 @@ function readEnvelope(envelope: Envelope, context: SaveContext): Read {
       coast: land && {
         ...land, ...(walked && { crabs }), ...(lying && { placed }), ...(growing && { reefs }),
       },
+      memory: swung ? memory : null,
       ...(before && { away: before }),
     },
   };
@@ -213,6 +224,8 @@ export function writeSave(
   const placed = isSoundPlaced(lying, content.boulders) ? lying : undefined;
   const growing = takeReefs(state.reefs);
   const reefs = isSoundReefs(growing, content.reef) ? growing : undefined;
+  const swings = takeMemory(state.memory);
+  const memory = isSoundMemory(swings, content) ? swings : undefined;
   return JSON.stringify({
     app: APP,
     version: VERSION,
@@ -228,6 +241,8 @@ export function writeSave(
     placedCheck: placed && crcOfText(JSON.stringify(placed)),
     reefs,
     reefsCheck: reefs && crcOfText(JSON.stringify(reefs)),
+    memory,
+    memoryCheck: memory && crcOfText(JSON.stringify(memory)),
     learned,
     learnedCheck: learned && crcOfText(JSON.stringify(learned)),
   });

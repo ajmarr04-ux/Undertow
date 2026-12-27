@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { content, screen, seas } from '../../src/content';
+import { content, idle, screen, seas } from '../../src/content';
 import { readCode, writeCode } from '../../src/save/code';
 import { newProgress, readProgress, restoreGame, takeProgress } from '../../src/save/progress';
 import { leaveBoulder } from '../../src/sim/boulders';
@@ -19,6 +19,8 @@ const MODULE_3 = [
   'cliff.salt', 'cliff.weight', 'cliff.splash', 'sand.sieve',
   'crab.count', 'crab.carry', 'crab.grip',
 ];
+/** Those of the Tide memory that need no more than sand and pearls. */
+const MEMORY = ['memory.unlock', 'memory.sleep'];
 
 const rich = (): GameState => {
   const state = createState(content, 0);
@@ -31,16 +33,16 @@ describe('the shop', () => {
     expect(open(createState(content, 0))).toEqual([]);
   });
 
-  it('offers only the rows of module 3, even to a player with everything', () => {
+  it('offers only the rows of module 3 and the Tide memory to a player with everything but boulders', () => {
     const state = rich();
     buy(state, upgrades, 'res.level');
     // Crabs come before all that is for them.
-    expect(open(state)).toEqual(MODULE_3.slice(0, -2));
+    expect(open(state)).toEqual([...MODULE_3.slice(0, -2), ...MEMORY]);
     buy(state, upgrades, 'crab.count');
-    expect(open(state)).toEqual(MODULE_3);
+    expect(open(state)).toEqual([...MODULE_3, ...MEMORY]);
     // Nor what a code brought along.
     state.upgrades['res.harmonic'] = state.upgrades['crab.surf'] = 1;
-    expect(open(state)).toEqual(MODULE_3);
+    expect(open(state)).toEqual([...MODULE_3, ...MEMORY]);
   });
 
   it('opens rows one by one as sand and gold are earned', () => {
@@ -147,6 +149,37 @@ describe('the shop', () => {
     buy(state, upgrades, 'reef.spill');
     expect(state.pearls).toBe(0);
     expect(ofReefs()).toEqual(['boulder.hold', 'boulder.smooth', 'reef.seed', 'reef.lime', 'reef.spill']);
+  });
+
+  it('opens the Tide memory beside the moon, and what builds on it after it', () => {
+    const state = createState(content, 0);
+    const ofMemory = (): string[] => open(state).filter((id) => id.startsWith('memory'));
+    const offer = (id: string) => offersOf(state, upgrades).find((each) => each.id === id);
+    state.sand = 1e6;
+    // Without a streak there is nothing of it to keep.
+    expect(ofMemory()).toEqual([]);
+    state.resonance.level = 1;
+    state.sand = 5839;
+    expect(ofMemory()).toEqual([]);
+    state.sand = 5840;
+    expect(ofMemory()).toEqual(['memory.unlock']);
+    expect(offer('memory.unlock')).toMatchObject({
+      system: 'moon', price: 12_000, currency: 'sand', affordable: false, now: 0, next: content.memory.swings, max: 1,
+    });
+    state.sand = 1e6;
+    expect(ofMemory()).toEqual(['memory.unlock']);
+    buy(state, upgrades, 'memory.unlock');
+    expect(ofMemory()).toEqual(['memory.unlock', 'memory.keep']);
+    // The numbers it shows are those of the simulation and of the time away.
+    expect(offer('memory.keep')).toMatchObject({ price: 60_000, max: 5 });
+    expect(offer('memory.keep')!.now).toBeCloseTo(content.memory.share * 100, 9);
+    expect(offer('memory.keep')!.next).toBeCloseTo((content.memory.share + 0.08) * 100, 9);
+    state.pearls = 9;
+    expect(ofMemory()).not.toContain('memory.sleep');
+    state.pearls = 10;
+    expect(offer('memory.sleep')).toMatchObject({
+      system: 'moon', price: 20, currency: 'pearls', affordable: false, now: idle.hours, next: idle.hours + 2, max: 4,
+    });
   });
 
   it('says what a level costs and does, and whether it can be bought', () => {

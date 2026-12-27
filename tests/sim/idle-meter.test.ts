@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { content, idle } from '../../src/content';
-import { awayEarnings, IdleMeter, NO_RATES, type Rates } from '../../src/sim/idle';
+import { createState } from '../../src/sim/state';
+import { statOf } from '../../src/sim/upgrades';
+import { awayEarnings, IdleMeter, NO_RATES, withHours, type Rates } from '../../src/sim/idle';
 
 const { drift } = content.moon;
 const ALONE = drift.work.after + 1;
@@ -81,6 +83,17 @@ describe('time away', () => {
     expect(most).toEqual({ sand: 28800, gold: 3600 });
     for (const seconds of [5 * HOUR, 1e12, Infinity]) {
       expect(awayEarnings(rates, seconds, idle)).toEqual(most);
+    }
+  });
+
+  it('pays for 2 hours more with each level of Night tide', () => {
+    const state = createState(content, 0);
+    for (let level = 0; level <= 4; level++) {
+      state.upgrades['memory.sleep'] = level;
+      const paid = withHours(idle, statOf(state, content.upgrades, 'memory.hours'));
+      const most = 4 + 2 * level;
+      expect(awayEarnings(rates, 24 * HOUR, paid).sand).toBeCloseTo(4 * most * HOUR * 0.5, 6);
+      expect(awayEarnings(rates, 3 * HOUR, paid)).toEqual(awayEarnings(rates, 3 * HOUR, idle));
     }
   });
 

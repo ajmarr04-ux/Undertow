@@ -17,11 +17,11 @@ export const MILESTONES: readonly Milestone[] = [
   { name: 'First purchase', target: [45, 45], moment: 'purchase' },
   { name: 'Resonance 1', target: minutes(2), moment: 'resonance' },
   { name: 'First crab', target: minutes(8), moment: 'crab' },
-  // Module 4 brings towns and the Tide memory.
+  // Module 4 brings towns.
   { name: 'First hamlet falls', target: minutes(15), moment: null },
   { name: 'Flint chalk', target: minutes(25), moment: 'flint' },
   { name: 'First boulder', target: minutes(25), moment: 'boulder' },
-  { name: 'Tide memory', target: minutes(40), moment: null },
+  { name: 'Tide memory', target: minutes(40), moment: 'memory' },
   { name: 'First pearl', target: minutes(70), moment: 'pearl' },
 ];
 

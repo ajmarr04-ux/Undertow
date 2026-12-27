@@ -15,6 +15,7 @@ import idleList from './idle.json';
 import land from './land.json';
 import layers from './layers.json';
 import loop from './loop.json';
+import memory from './memory.json';
 import moon from './moon.json';
 import reef from './reef.json';
 import resonance from './resonance.json';
@@ -44,6 +45,7 @@ export const seas: readonly Content[] = list.map((sea) => ({
   seaBed: sea.bed,
   layers: { ...layers, ore: sea.ore, list: sea.layers },
   land, bed, boulders, reef, cloud, moon, water, cliff, sand, resonance, sleep, crabs, upgrades,
+  memory: { ...memory, unlocked: false },
 }));
 
 /** The first sea, where a new game begins. */

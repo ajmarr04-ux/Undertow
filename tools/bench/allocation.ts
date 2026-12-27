@@ -80,4 +80,8 @@ function judgeBay(name: string, bay: Bay): void {
 // is still compiling those while this measures. After the first bay it is done with them, so the second
 // has all of it, as the coast of a player does.
 judgeBay('a bay full of crabs', new Bay(1, true, true, 0, true, false));
-judgeBay('a bay full of crabs with every boulder and reef placed', new Bay(1, true, true));
+const full = new Bay(1, true, true);
+judgeBay('a bay full of crabs with every boulder and reef placed', full);
+full.letGo();
+judgeBay('the same bay while the moon repeats the last swings', full);
+if (!full.sim.state.memory.playing) throw new Error('the moon does not repeat them');

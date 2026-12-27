@@ -3,8 +3,8 @@ import type { ResonanceContent } from './content';
 import type { World } from './state';
 
 // Ported from the prototype. Resonance reads the water, never the moon or the player's hand, so
-// nothing here may take a moon or an input. The one thing it is told is the column to measure the
-// slosh time at. A test compares the port with the prototype bit by bit.
+// nothing here may take a moon or an input. All it is told is the column to measure the slosh time at, and
+// whether the Tide memory holds the streak. A test compares the port with the prototype bit by bit.
 
 export interface Resonance {
   /** How many levels of the upgrade the player has. At 0 there is no streak. */
@@ -107,6 +107,9 @@ function crestEnds(
  * Listens to the water of one step: a strong crest in time with the slosh adds to the streak, one
  * out of time takes from it, and it fades when none come. `column` is only where `T` is measured.
  * Without the upgrade there is no streak, so nothing is returned, but crests are still followed.
+ *
+ * With `held` the streak stays as it is: crests neither add to it nor take from it, and it does not fade. One in
+ * time is still returned, as it can be seen.
  */
 export function stepResonance(
   resonance: Resonance,
@@ -114,6 +117,7 @@ export function stepResonance(
   column: number,
   tick: number,
   { slosh, crest, beat, streak }: ResonanceContent,
+  held = false,
 ): Beat | null {
   if (tick % slosh.everyTicks === 1) measureSlosh(resonance, world, column, slosh);
   const hasStreak = resonance.level > 0;
@@ -124,6 +128,7 @@ export function stepResonance(
       // The next crest is then still measured from the last one on the beat.
       if (hasStreak && beat.halfTime && !inTime && gap < beat.to / 2) return null;
       resonance.lastCrest = tick;
+      if (held) return hasStreak && inTime ? 'hit' : null;
       if (hasStreak && inTime) {
         resonance.steps = Math.min(streak.stepsPerLevel * resonance.level, resonance.steps + 1);
         return 'hit';
@@ -133,6 +138,7 @@ export function stepResonance(
     }
   }
   if (
+    !held &&
     resonance.steps > 0 &&
     tick - resonance.lastCrest > resonance.slosh * streak.holds &&
     tick % Math.round(resonance.slosh * streak.fadesEvery) === 0

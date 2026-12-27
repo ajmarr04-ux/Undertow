@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { content, screen, seas } from '../../src/content';
+import { content, idle, screen, seas } from '../../src/content';
 import { newProgress, restoreGame } from '../../src/save/progress';
 import { averageFace } from '../../src/sim/coast';
 import { N, NX, SEA, WATER_END, Z0 } from '../../src/sim/constants';
 import type { Content } from '../../src/sim/content';
 import { hashState } from '../../src/sim/hash';
+import { withHours } from '../../src/sim/idle';
 import { strengthOf } from '../../src/sim/moon';
 import { offersOf } from '../../src/sim/shop';
 import { Sim } from '../../src/sim/sim';
 import { buildWorld, createState, type GameState } from '../../src/sim/state';
 import { createTuning } from '../../src/sim/tuning';
+import { statOf } from '../../src/sim/upgrades';
 import { playOnBeat, stayer } from './players';
 import { withPull } from './ten-minutes';
 
@@ -478,14 +480,17 @@ describe('the levels', () => {
     expect(tuning.numbers).toEqual(content);
   });
 
-  it('of every row in the shop change a number of the sim', () => {
+  it('of every row in the shop change a number of the sim, or the hours away that are paid for', () => {
     const state = createState(content, 1);
     const tuning = createTuning(content);
     for (const { id, shop } of list) {
       if (!shop || id === 'res.level') continue;
       state.upgrades[id] = 1;
       tuning.follow(state);
-      expect(tuning.numbers, id).not.toEqual(content);
+      // Night tide works while nobody plays, so no step of the sim can know of it.
+      if (id === 'memory.sleep') {
+        expect(withHours(idle, statOf(state, content.upgrades, 'memory.hours')).hours).toBeGreaterThan(idle.hours);
+      } else expect(tuning.numbers, id).not.toEqual(content);
       state.upgrades[id] = 0;
     }
   });

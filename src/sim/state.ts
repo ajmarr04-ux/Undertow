@@ -4,6 +4,7 @@ import { clearBoulders, createBoulders, type Boulders } from './boulders';
 import { clearCrabs, createCrabs, type Crabs } from './crabs';
 import { buildLand, layerAtDepth } from './land';
 import { clearPlaced, createPlaced, type Placed } from './placed';
+import { clearMemory, createMemory, type TideMemory } from './memory';
 import { resetMoon, type Moon } from './moon';
 import { createRandom, seedRandom } from './random';
 import { clearReefs, createReefs, type Reefs } from './reefs';
@@ -83,6 +84,7 @@ export interface GameState {
   readonly placed: Placed;
   readonly reefs: Reefs;
   readonly crabs: Crabs;
+  readonly memory: TideMemory;
   readonly world: World;
 }
 
@@ -108,6 +110,7 @@ export function createState(content: Content, seed: number, offset = 0): GameSta
     placed: createPlaced(content.boulders),
     reefs: createReefs(content.reef),
     crabs: createCrabs(content.crabs),
+    memory: createMemory(content.memory, content.resonance),
     world: {
       floor: column(),
       rock: column(),
@@ -154,6 +157,7 @@ export function buildWorld(state: GameState, content: Content, seed: number, off
   clearPlaced(state.placed);
   clearReefs(state.reefs);
   clearCrabs(state.crabs);
+  clearMemory(state.memory);
   for (const array of Object.values(state.world) as (Float32Array | Uint8Array)[]) array.fill(0);
   buildLand(state.world, content, state.seed, offset);
 }

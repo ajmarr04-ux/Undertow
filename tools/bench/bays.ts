@@ -8,8 +8,8 @@ import { growTo, plant, sandForHeight } from '../../src/sim/reefs';
 import { createAwake, wakeTiles } from '../../src/sim/sleep';
 import { createState } from '../../src/sim/state';
 
-/** Levels of a player with several upgrades, and with all the crabs there can be. */
-const LEVELS = { 'moon.mass': 10 };
+/** Levels of a player with several upgrades, whose swings the moon writes down, and with all the crabs there can be. */
+const LEVELS = { 'moon.mass': 10, 'memory.unlock': 1 };
 const ALL_CRABS = { 'crab.count': content.crabs.most };
 /** Where all the boulders there can be lie: in one line, because that makes the most gaps, which is 5. */
 const BOULDERS = { row: 32, columns: [-20, -12, -4, 4, 12, 20] } as const;
@@ -33,7 +33,7 @@ export class Bay {
   /** Added up over the steps, for averages. */
   multiplier = 0;
   steps = 0;
-  private readonly busy: boolean;
+  private busy: boolean;
   private readonly input = { held: true, moveX: 0, moveZ: 0 };
   private readonly awake = createAwake();
   private toCoast = false;
@@ -94,6 +94,12 @@ export class Bay {
     this.multiplier += sim.state.multiplier;
     this.steps++;
     return took;
+  }
+
+  /** The hand lets go of the moon. In a busy bay she then repeats its last swings. */
+  letGo(): void {
+    this.busy = false;
+    Object.assign(this.input, { held: false, moveX: 0, moveZ: 0 });
   }
 
   /** Share of the tiles that will sleep in the next step. */

@@ -11,7 +11,7 @@ import { buy } from '../../src/sim/upgrades';
 import { Player, type Habits } from './players';
 
 /** A moment that a game can reach by itself. The times to reach them at are in milestones.ts. */
-export type Moment = 'slab' | 'purchase' | 'resonance' | 'crab' | 'flint' | 'boulder' | 'pearl';
+export type Moment = 'slab' | 'purchase' | 'resonance' | 'crab' | 'flint' | 'boulder' | 'memory' | 'pearl';
 
 export interface Purchase {
   /** Seconds from the start of the game. */
@@ -122,6 +122,7 @@ export function playGame(
     reach('purchase');
     if (id === 'res.level') reach('resonance');
     if (id === 'crab.count') reach('crab');
+    if (id === 'memory.unlock') reach('memory');
   };
 
   /** Lets some visits like the one between `from` and `to` pass. */

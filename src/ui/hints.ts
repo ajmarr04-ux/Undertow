@@ -41,13 +41,16 @@ export interface HintWorld {
   readonly boulders: number;
   /** Whether there is a reef seed in the hand. */
   readonly seeds: boolean;
+  /** The moon can repeat a swing, and whether it does now. */
+  readonly remembers: boolean;
+  readonly repeats: boolean;
   /** Steps of the game played, over all visits. */
   readonly played: number;
 }
 
 /** `played` is in steps, over all visits. */
 export function worldOf(state: GameState, offers: readonly Offer[], played: number): HintWorld {
-  const { resonance, upgrades, boulders, placed } = state;
+  const { resonance, upgrades, boulders, placed, memory } = state;
   return {
     affordable: offers.some((offer) => offer.affordable),
     bought: resonance.level > 0 || Object.values(upgrades).some((level) => level > 0),
@@ -55,12 +58,16 @@ export function worldOf(state: GameState, offers: readonly Offer[], played: numb
     crabs: upgrades['crab.count'] ?? 0,
     boulders: boulders.count + placed.count,
     seeds: (upgrades['reef.seed'] ?? 0) > plantedSeeds(state),
+    remembers: (upgrades['memory.unlock'] ?? 0) > 0,
+    repeats: memory.playing,
     played,
   };
 }
 
 /** The order in which they are offered. */
-export const ORDER: readonly Lesson[] = ['drag', 'back', 'shop', 'rhythm', 'push', 'boulder', 'reef', 'travel'];
+export const ORDER: readonly Lesson[] = [
+  'drag', 'back', 'shop', 'rhythm', 'push', 'boulder', 'reef', 'memory', 'travel',
+];
 
 export class Hints {
   private readonly numbers: HintNumbers;
@@ -174,6 +181,7 @@ export class Hints {
   /** The lesson whose hint is wanted now, or null. */
   choose(world: HintWorld): Lesson | null {
     if (world.bought) this.learn('shop');
+    if (world.repeats) this.learn('memory');
     const limit = this.numbers.seconds * TICKS_PER_SECOND;
     this.now =
       ORDER.find(
@@ -202,6 +210,8 @@ export class Hints {
         return world.boulders > 0;
       case 'reef':
         return world.seeds;
+      case 'memory':
+        return world.remembers;
       case 'travel':
         return (
           this.done.has('drag') &&

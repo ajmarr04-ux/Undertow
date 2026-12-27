@@ -6,6 +6,7 @@ import { boughtLevels, RESONANCE, setLevels } from '../sim/upgrades';
 import { buildWorld, type GameState } from '../sim/state';
 import { applyCoast, type Coast } from './coast';
 import type { SaveContent } from './content';
+import { applyMemory, type SavedMemory } from './memory';
 import { applyPlaced } from './placed';
 import { applyReefs } from './reefs';
 
@@ -118,7 +119,7 @@ export function takeProgress(state: GameState, kept: Progress): Progress {
 /**
  * Puts a saved game into `state`. Without a coast, one is built again from seed, sea and distance.
  * The moon and the rhythm then start afresh, and all the player's boulders and reef seeds are
- * in the hand.
+ * in the hand. `memory` holds the swings she remembers. A save code has none.
  */
 export function restoreGame(
   state: GameState,
@@ -126,6 +127,7 @@ export function restoreGame(
   progress: Progress,
   coast: Coast | null,
   maxResonance: number,
+  memory: SavedMemory | null = null,
 ): void {
   const content = seas[progress.sea]!;
   if (coast) {
@@ -144,4 +146,5 @@ export function restoreGame(
   state.resonance.level = Math.min(maxResonance, progress.upgrades[RESONANCE] ?? 0);
   // Last, because the levels say how many seeds there are.
   applyReefs(state, coast?.reefs ?? [], content);
+  applyMemory(state, memory, coast !== null);
 }

@@ -13,11 +13,12 @@ import { newProgress, restoreGame, takeProgress, type Progress } from './save/pr
 import { browserStorage, SaveStore } from './save/store';
 import { loadView, saveView } from './save/view';
 import { ROWS_PER_METRE, TICKS_PER_SECOND } from './sim/constants';
-import { awayEarnings, IdleMeter } from './sim/idle';
+import { awayEarnings, IdleMeter, withHours } from './sim/idle';
 import { earnedOf, offersOf, spentOn } from './sim/shop';
 import type { MoonInput } from './sim/moon';
 import { Sim, type Command, type SimEvent } from './sim/sim';
 import { createState, type GameState } from './sim/state';
+import { statOf } from './sim/upgrades';
 import type { StartOptions } from './start';
 import { Announcer, type Earned } from './ui/announcer';
 import { AwayScreen } from './ui/away-screen';
@@ -90,7 +91,9 @@ export class Game {
     const saved = this.store?.load().save ?? null;
     this.state = createState(content, seed, metres * ROWS_PER_METRE);
     if (saved) {
-      restoreGame(this.state, seas, saved.progress, saved.coast, screen.start.maxResonance);
+      restoreGame(
+        this.state, seas, saved.progress, saved.coast, screen.start.maxResonance, saved.memory,
+      );
     } else {
       this.state.resonance.level = resonance;
       this.granted = spentOn(this.state, content.upgrades, 'sand');
@@ -233,7 +236,8 @@ export class Game {
     if (secondsSince(from, now) < idle.leastSeconds || store.locked) return;
     // Another tab may have run since, and then those hours are its own.
     from = Math.max(from!, store.mark() ?? 0);
-    const found = awayEarnings(this.meter.rates(), secondsSince(from, now), idle);
+    const paid = withHours(idle, statOf(state, content.upgrades, 'memory.hours'));
+    const found = awayEarnings(this.meter.rates(), secondsSince(from, now), paid);
     if (found.sand === 0 && found.gold === 0) return;
     state.sand += found.sand;
     state.gold += found.gold;

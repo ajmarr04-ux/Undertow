@@ -252,7 +252,7 @@ describe('version 0, the game before saves', () => {
     const read = readOldGame('along', context);
     expect(read).toEqual({
       kind: 'ok',
-      save: { view: 'along', progress: newProgress(screen.start.seed), coast: null, learned: [] },
+      save: { view: 'along', progress: newProgress(screen.start.seed), coast: null, memory: null, learned: [] },
     });
   });
 });

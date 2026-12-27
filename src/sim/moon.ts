@@ -63,14 +63,19 @@ export function strengthOf(
   return full > safe.from ? limited(full, safe) / height : strength;
 }
 
-/** Moves the moon after its target. `tick` only times the drift of a moon nobody touches. */
-export function stepMoon(moon: Moon, content: MoonContent, input: MoonInput, tick: number): void {
+/**
+ * Moves the moon after its target. `tick` only times the drift of a moon nobody touches. With `led`, something
+ * else has moved the target already, and it does not drift.
+ */
+export function stepMoon(
+  moon: Moon, content: MoonContent, input: MoonInput, tick: number, led = false,
+): void {
   const { range, follow, drift } = content;
   moon.targetX += input.moveX;
   moon.targetZ += input.moveZ;
   if (input.held) moon.idle = 0;
   else moon.idle = (input.moveX !== 0 || input.moveZ !== 0 ? 0 : moon.idle) + DT;
-  if (moon.idle > drift.after) {
+  if (moon.idle > drift.after && !led) {
     const seconds = tick / TICKS_PER_SECOND;
     const { x, z, work } = drift;
     moon.targetX += (NX * driftTo(x, seconds) - moon.targetX) * x.ease;

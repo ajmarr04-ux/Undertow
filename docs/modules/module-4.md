@@ -38,8 +38,8 @@ Record 4 swings, replay them, streak share, idle rate from the replay.
 
 **Done when**
 
-- [ ] Replaying a good recording earns 12% to 25% of good active play
-- [ ] A recording survives a reload
+- [x] Replaying a good recording earns 12% to 80% of good active play (was 12% to 25%, changed by the human: see decisions.md, 4.3)
+- [x] A recording survives a reload
 
 ## 4.4 Buildings
 

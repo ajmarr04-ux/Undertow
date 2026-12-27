@@ -1,0 +1,10 @@
+{
+  "share": 0.6,
+  "swings": 4,
+  "rows": 8,
+  "longest": 2,
+  "everyTicks": 2,
+  "points": 48,
+  "after": 0.5,
+  "ease": 0.05
+}

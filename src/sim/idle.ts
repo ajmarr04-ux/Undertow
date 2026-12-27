@@ -108,6 +108,10 @@ export class IdleMeter {
   }
 }
 
+/** `content` with the hours that upgrades add to the most that is paid for. */
+export const withHours = (content: IdleContent, more: number): IdleContent =>
+  ({ ...content, hours: content.hours + more });
+
 /** What `seconds` away bring in. Nothing for a short time, or for one that makes no sense. */
 export function awayEarnings({ idle, best }: Rates, seconds: number, content: IdleContent): Rate {
   if (!(seconds >= content.leastSeconds)) return { sand: 0, gold: 0 };

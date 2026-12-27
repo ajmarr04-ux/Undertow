@@ -6,6 +6,7 @@ const WHOLE_MACHINE = [
   'tests/bot/pace.test.ts',
   'tests/sim/even-coast.test.ts',
   'tests/sim/idle.test.ts',
+  'tests/sim/memory-income.test.ts',
   'tests/sim/sleep-sand.test.ts',
   'tests/sim/tempo.test.ts',
 ];

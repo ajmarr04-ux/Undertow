@@ -447,7 +447,7 @@ export class Renderer {
     gl.uniform3f(cube.at, moon.x, MOON_Y, -moon.z);
     const point = pulse.of('moon', still);
     gl.uniform1f(cube.swell, still ? 0 : point * this.moonSwell);
-    gl.uniform1f(cube.tint, point);
+    gl.uniform1f(cube.tint, Math.max(point, effects.repeat));
     const moonSize = this.moonNumbers.length / CUBE_NUMBERS;
     gl.drawArraysInstanced(gl.TRIANGLES, 0, BOX_VERTICES, moonSize);
     // From here on each cube says itself where it is.

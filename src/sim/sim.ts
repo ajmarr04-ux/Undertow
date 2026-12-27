@@ -5,6 +5,7 @@ import { stepCoast } from './coast';
 import { NX } from './constants';
 import type { Content } from './content';
 import { createLoosened, stepCrabs, type Loosened } from './crabs';
+import { holdStreak, recordSwing, repeatSwing } from './memory';
 import { stepMoon, strengthOf, type MoonInput } from './moon';
 import { multiplierOf, stepResonance, type Beat } from './resonance';
 import { aimBeams, createBeams, pickUp, putDown, rollPlaced, type Beams } from './placed';
@@ -176,16 +177,20 @@ export class Sim {
     const hand = state.placed.hand;
     const planted = plantedSeeds(state);
     wakeTiles(state, content.sleep, awake);
-    stepMoon(state.moon, content.moon, input, state.tick);
+    const { memory } = content;
+    const repeats = repeatSwing(state, memory, input);
+    stepMoon(state.moon, content.moon, input, state.tick, repeats);
+    if (memory.unlocked) recordSwing(state, memory);
     const { pull } = content.moon;
     const strength = strengthOf(pull, state.multiplier);
     aimBeams(state, content.boulders, this.beams);
     stepWater(state.world, state.moon, content.water, pull, strength, this.waterScratch, awake, this.beams);
     rollPlaced(state, content.boulders);
     stepCloud(state.world, content.cloud, content.water, this.cloudScratch);
-    // All that resonance is told about the moon is the column to measure the slosh time at.
+    // Of the moon, resonance is told only the column to measure the slosh time at, and whether the streak is held.
     const column = Math.max(0, Math.min(NX - 1, Math.round(state.moon.x)));
-    const beat = stepResonance(resonance, state.world, column, state.tick, content.resonance);
+    holdStreak(state, memory, content.resonance.streak.stepsPerLevel);
+    const beat = stepResonance(resonance, state.world, column, state.tick, content.resonance, repeats);
     state.multiplier = multiplierOf(resonance, content.resonance);
     if (beat !== null) {
       rhythmEvent.type = beat;

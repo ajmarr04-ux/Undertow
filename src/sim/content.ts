@@ -332,6 +332,27 @@ export interface BedContent {
   readonly throw: number;
 }
 
+/** Tide memory: how the player's swings are kept, and how the moon repeats them. See memory.ts. */
+export interface MemoryContent {
+  /** Whether the player has it. Only upgrades change it. */
+  readonly unlocked: boolean;
+  /** Share of the steps the player reached that the streak is held at while the moon repeats. */
+  readonly share: number;
+  /** How many full swings are kept. All of them must be there before the moon repeats any. */
+  readonly swings: number;
+  /** A swing goes at least so many rows toward the cliff, and as many back. */
+  readonly rows: number;
+  /** In slosh times. What takes longer than this is no swing. */
+  readonly longest: number;
+  /** The hand is followed at every so many ticks, and a swing is kept as so many points. */
+  readonly everyTicks: number;
+  readonly points: number;
+  /** Seconds without a touch until the moon repeats. */
+  readonly after: number;
+  /** Share of the way to the loop that the moon comes in each step, when it begins. */
+  readonly ease: number;
+}
+
 export interface ResonanceContent {
   /** How the slosh time `T` is measured, every so many ticks. */
   readonly slosh: {
@@ -663,6 +684,7 @@ export interface Content {
   readonly cliff: CliffContent;
   readonly sand: SandContent;
   readonly resonance: ResonanceContent;
+  readonly memory: MemoryContent;
   readonly sleep: SleepContent;
   readonly crabs: CrabsContent;
   /** The same in every sea. */
