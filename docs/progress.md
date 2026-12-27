@@ -28,3 +28,4 @@
 | 3.9 | Played by the owner | 9169678 | Crabs are useful now. Upgrades were bought as they came rather than aimed for, with no long waits; look again in 4.8. Module 3 done |
 | 4.1 | 683 unit, 58 e2e passed | e037b05 | Two with a gap raise the crest 22 to 58%; the grid needs a modelled push for it. Saves are now version 6. Step 2.91 ms average, 5.40 ms p99 with crabs and boulders. Smooth stone enters the shop in 4.2 |
 | 4.2 | 730 unit, 62 e2e passed | 778ebd2 | Waves break 4 to 24 rows earlier over a grown reef. Bot's first pearl at 58 to 72 min in 3 of 4 games. Saves are now version 7. Step 3.34 ms average, 5.24 ms p99. Bot not rerun: nothing changes for it in the first 30 min |
+| 4.3 | 768 unit, 65 e2e passed | c4ace33 | The human kept the 60% and widened the income target to 12% to 80%. Saves are now version 8. Step 2.99 ms average, 3.78 ms p99. Bot: all judged medians within 25%, but it had not bought Tide memory by 55 min, for 4.8 to look at |
