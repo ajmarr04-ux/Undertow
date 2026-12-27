@@ -3,6 +3,7 @@ import type { Content } from './content';
 import { clearBuildings, createBuildings, type Buildings } from './buildings';
 import { clearBoulders, createBoulders, type Boulders } from './boulders';
 import { clearCrabs, createCrabs, type Crabs } from './crabs';
+import { createKeepsakes } from './keepsakes';
 import { createHamlets, settleCoast, type Hamlets } from './hamlets';
 import { buildLand, layerAtDepth } from './land';
 import { clearPlaced, createPlaced, type Placed } from './placed';
@@ -95,6 +96,8 @@ export interface GameState {
   readonly wood: Wood;
   readonly hamlets: Hamlets;
   readonly memory: TideMemory;
+  /** 1 for each keepsake that has been found, by its number. See keepsakes.ts. */
+  readonly keepsakes: Uint8Array;
   readonly world: World;
 }
 
@@ -124,6 +127,7 @@ export function createState(content: Content, seed: number, offset = 0): GameSta
     wood: createWood(content.buildings),
     hamlets: createHamlets(content.hamlets),
     memory: createMemory(content.memory, content.resonance),
+    keepsakes: createKeepsakes(content),
     world: {
       floor: column(),
       rock: column(),
@@ -175,6 +179,7 @@ export function buildWorld(state: GameState, content: Content, seed: number, off
   clearBuildings(state.buildings);
   clearWood(state.wood);
   clearMemory(state.memory);
+  state.keepsakes.fill(0);
   for (const array of Object.values(state.world) as (Float32Array | Uint8Array)[]) array.fill(0);
   buildLand(state.world, content, state.seed, offset);
   settleCoast(state, content);

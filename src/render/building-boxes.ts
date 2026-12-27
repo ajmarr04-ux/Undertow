@@ -7,6 +7,7 @@ import type { GameState } from '../sim/state';
 import { mostWood } from '../sim/wood';
 import { BoxWriter } from './box-writer';
 import type { BuildingsLook, Colour, ViewContent } from './content';
+import type { Finds } from './finds';
 import { HamletBoxes, MOST_HAMLET_BOXES } from './hamlet-boxes';
 
 // Buildings, the smoke of their chimneys and the wood that floats, as boxes that can be longer than wide and lie
@@ -77,13 +78,14 @@ export class BuildingBoxes extends BoxWriter {
   }
 
   /** Writes all boxes for WebGL into `out`, and returns how many there are. With `still` nothing sways or drifts. */
-  write(state: GameState, still: boolean, out: Float32Array): number {
+  write(state: GameState, still: boolean, out: Float32Array, finds?: Finds): number {
     this.out = out;
     this.count = 0;
     const { buildings } = state;
     for (let k = 0; k < buildings.count; k++) this.writeBuilding(state, k, still ? 0 : state.tick / TICKS_PER_SECOND);
     this.writeWood(state);
     this.hamlets.write(state, still ? 0 : state.tick / TICKS_PER_SECOND, this);
+    finds?.write(state, still, this, this.turn);
     return this.count;
   }
 

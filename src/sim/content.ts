@@ -878,6 +878,20 @@ export interface UpgradesContent {
 }
 
 /** All the numbers the simulation plays with in one sea. The files are in src/content. */
+/** See keepsakes.ts. The words and looks of each are not the simulation's to know. */
+export interface KeepsakesContent {
+  /** The number of the first one of this sea. */
+  readonly first: number;
+  /** How many there are in a set, and in all sets. */
+  readonly size: number;
+  readonly total: number;
+  /** A full set adds so much to all gold, as a share. */
+  readonly bonus: number;
+  /** A town leaves from `least` to `most` of them. */
+  readonly least: number;
+  readonly most: number;
+}
+
 export interface Content {
   readonly seaBed: SeaBed;
   readonly land: LandContent;
@@ -896,6 +910,7 @@ export interface Content {
   readonly memory: MemoryContent;
   readonly sleep: SleepContent;
   readonly crabs: CrabsContent;
+  readonly keepsakes: KeepsakesContent;
   /** The same in every sea. */
   readonly upgrades: UpgradesContent;
 }

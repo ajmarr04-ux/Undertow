@@ -122,9 +122,17 @@ export interface HamletEvent {
   readonly hamlet: number;
 }
 
+/** Hamlet number `hamlet` has left keepsake number `keepsake` behind, which had not been found. */
+export interface KeepsakeEvent {
+  readonly type: 'keepsake';
+  readonly keepsake: number;
+  readonly hamlet: number;
+}
+
 /** Something that happened, for the UI, audio and hints. */
 export type SimEvent =
-  | BuyEvent | SlabEvent | LayerEvent | RhythmEvent | BoulderEvent | SeedEvent | PearlEvent | HamletEvent;
+  | BuyEvent | SlabEvent | LayerEvent | RhythmEvent | BoulderEvent | SeedEvent | PearlEvent | HamletEvent
+  | KeepsakeEvent;
 
 const LIFTED: BoulderEvent = { type: 'lifted' };
 const PLACED: BoulderEvent = { type: 'placed' };
@@ -156,13 +164,19 @@ export class Sim {
   private readonly bellEvent: Writable<HamletEvent> = { type: 'bell', hamlet: 0 };
   private readonly leftEvent: Writable<HamletEvent> = { type: 'left', hamlet: 0 };
   private readonly fallenEvent: Writable<HamletEvent> = { type: 'fallen', hamlet: 0 };
-  private readonly hamletNews: HamletNews = createHamletNews();
+  private readonly hamletNews: HamletNews;
+  /** As many as a step can find. */
+  private readonly keepsakeEvents: readonly Writable<KeepsakeEvent>[];
   private readonly reefNews: ReefNews = createReefNews();
   // One for each upgrade, as several can be bought in a step.
   private readonly buyEvents: readonly Writable<BuyEvent>[];
 
   constructor(content: Content, state: GameState) {
     this.content = content;
+    this.hamletNews = createHamletNews(content);
+    this.keepsakeEvents = Array.from(
+      { length: content.keepsakes.total }, () => ({ type: 'keepsake', keepsake: 0, hamlet: 0 }),
+    );
     this.tuning = createTuning(content);
     this.tuning.follow(state);
     this.state = state;
@@ -248,6 +262,13 @@ export class Sim {
     if (hamletNews.fallen >= 0) {
       fallenEvent.hamlet = hamletNews.fallen;
       events.push(fallenEvent);
+    }
+    const { finds } = hamletNews;
+    for (let n = 0; n < finds.count; n++) {
+      const event = this.keepsakeEvents[n]!;
+      event.keepsake = finds.keepsake[n]!;
+      event.hamlet = finds.hamlet[n]!;
+      events.push(event);
     }
     breakPosts(state, content);
     stepBuildings(state, content);

@@ -7,6 +7,7 @@ import { decodeCoast, encodeSoundCoast, type Coast, type CoastData } from './coa
 import type { SaveContent } from './content';
 import { isSoundCrabs, readOldCrabs, takeCrabs } from './crabs';
 import { isSoundHamlets, takeHamlets } from './hamlets';
+import { allOf, isSoundKeepsakes } from './keepsakes';
 import { isSoundMemory, takeMemory, type SavedMemory } from './memory';
 import { isSoundPlaced, takePlaced } from './placed';
 import { isSoundReefs, takeReefs } from './reefs';
@@ -16,12 +17,12 @@ import { isObject, newProgress, readProgress, type Progress } from './progress';
 // A save is JSON, so that one that was cut off cannot be read at all:
 //   { app, version, view, progress, check, away, awayCheck, coast: { check, data }, crabs, crabsCheck,
 //     placed, placedCheck, reefs, reefsCheck, buildings: { check, data },
-//     hamlets, hamletsCheck, memory, memoryCheck, learned, learnedCheck }
-// Progress, coast, crabs, placed boulders, reefs, buildings, hamlets, the Tide memory, what is kept for the time away and what has been learned are checked apart,
+//     hamlets, hamletsCheck, memory, memoryCheck, learned, learnedCheck, keepsakes, keepsakesCheck }
+// Progress, keepsakes, coast, crabs, placed boulders, reefs, buildings, hamlets, the Tide memory, what is kept for the time away and what has been learned are checked apart,
 // so that damage to one of the others leaves the progress whole. Every version to come keeps `app` and `version`, so that an
 // older game knows to leave it alone.
 
-export const VERSION = 10;
+export const VERSION = 11;
 const APP = 'undertow';
 
 /** Enough to read and check a save. */
@@ -44,6 +45,8 @@ export interface Save {
   readonly memory: SavedMemory | null;
   /** What needs no more hints. Worked out from the progress before version 4, or when damaged. */
   readonly learned: readonly string[];
+  /** It is from before there were keepsakes, and hamlets may have fallen in it. */
+  readonly beforeKeepsakes?: true;
 }
 
 type Envelope = Record<string, unknown> & { readonly version: number };
@@ -80,6 +83,9 @@ const MIGRATIONS: readonly ((old: Envelope, context: SaveContext) => Envelope)[]
   // Version 10 added `hamlets`, and the posts of the coast. Null says that no hamlet has been in sight yet, so that they
   // are on the land still to come. See applyHamlets.
   (old) => ({ ...old, version: 10, hamlets: null }),
+  // Version 11 added `keepsakes`. Null says that the game had hamlets, and that those that fell left nothing. One from
+  // before there were hamlets has nothing to make up for.
+  (old) => ({ ...old, version: 11, keepsakes: old.hamlets === null ? undefined : null }),
 ];
 
 export function migrate(old: Envelope, context: SaveContext): Envelope {
@@ -129,7 +135,11 @@ function readEnvelope(envelope: Envelope, context: SaveContext): Read {
   if (!progress) return DAMAGED;
   const { view, coast, away, awayCheck, crabs, crabsCheck } = migrated;
   const { learned, learnedCheck, placed, placedCheck, reefs, reefsCheck } = migrated;
-  const { memory, memoryCheck, buildings, hamlets, hamletsCheck } = migrated;
+  const { memory, memoryCheck, buildings, hamlets, hamletsCheck, keepsakes, keepsakesCheck } = migrated;
+  const shelved =
+    keepsakes !== undefined &&
+    crcOfText(JSON.stringify(keepsakes)) === keepsakesCheck &&
+    isSoundKeepsakes(keepsakes, context.limits);
   const content = context.seas[progress.sea]!;
   const land = readCoast(coast, content);
   // Without its coast a crab would stand in the air.
@@ -163,7 +173,8 @@ function readEnvelope(envelope: Envelope, context: SaveContext): Read {
   return {
     kind: 'ok',
     save: {
-      progress,
+      progress: { ...progress, keepsakes: allOf(progress.keepsakes, shelved ? keepsakes : []) },
+      ...(keepsakes === null && { beforeKeepsakes: true as const }),
       learned:
         (told ? readLearned(learned) : null) ??
         knownFrom(progress, before?.touched ?? progress.sand > 0, context.limits),
@@ -225,12 +236,12 @@ export function writeSave(
   state: GameState,
   progress: Progress,
   view: string,
-  { seas }: SaveContext,
+  context: SaveContext,
   away?: Away,
   learned?: readonly string[],
 ): string {
   const kept = away && isSoundAway(away) ? away : undefined;
-  const content = seas[progress.sea] ?? seas[0]!;
+  const content = context.seas[progress.sea] ?? context.seas[0]!;
   const walking = takeCrabs(state.crabs);
   const crabs = isSoundCrabs(walking, content.crabs) ? walking : undefined;
   const lying = takePlaced(state.placed);
@@ -243,12 +254,15 @@ export function writeSave(
   const hamlets = isSoundHamlets(homes, content) ? homes : undefined;
   const swings = takeMemory(state.memory);
   const memory = isSoundMemory(swings, content) ? swings : undefined;
+  const found = isSoundKeepsakes(progress.keepsakes, context.limits) ? progress.keepsakes : undefined;
+  // One that makes no sense stays with the progress, which then does not check out.
+  const rest = found ? { ...progress, keepsakes: [] } : progress;
   return JSON.stringify({
     app: APP,
     version: VERSION,
     view,
-    progress,
-    check: crcOfText(JSON.stringify(progress)),
+    progress: rest,
+    check: crcOfText(JSON.stringify(rest)),
     away: kept,
     awayCheck: kept && crcOfText(JSON.stringify(kept)),
     coast: encodeSoundCoast(state, content),
@@ -265,5 +279,7 @@ export function writeSave(
     memoryCheck: memory && crcOfText(JSON.stringify(memory)),
     learned,
     learnedCheck: learned && crcOfText(JSON.stringify(learned)),
+    keepsakes: found,
+    keepsakesCheck: found && crcOfText(JSON.stringify(found)),
   });
 }

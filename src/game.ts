@@ -1,7 +1,8 @@
 import { Clock } from './clock';
-import { content, idle, screen, seas, view } from './content';
+import { content, idle, keepsakes, screen, seas, view } from './content';
 import { Camera } from './render/camera';
 import { Effects } from './render/effects';
+import { Finds } from './render/finds';
 import { Pulse } from './render/pulse';
 import { Renderer } from './render/renderer';
 import { Spray } from './render/spray';
@@ -15,6 +16,7 @@ import { loadView, saveView } from './save/view';
 import { placeRows } from './sim/building-rows';
 import { ROWS_PER_METRE, TICKS_PER_SECOND } from './sim/constants';
 import { awayEarnings, IdleMeter, withHours } from './sim/idle';
+import { fullSets } from './sim/keepsakes';
 import { earnedOf, offersOf, spentOn } from './sim/shop';
 import type { MoonInput } from './sim/moon';
 import { Sim, type Command, type SimEvent } from './sim/sim';
@@ -30,6 +32,7 @@ import { Hand } from './ui/hand';
 import { worldOf } from './ui/hints';
 import { Hud } from './ui/hud';
 import { SavePanel } from './ui/save-panel';
+import { Shelf } from './ui/shelf';
 import { Shop, type ShopEntry } from './ui/shop';
 import { Signs } from './ui/signs';
 import { ViewArrows, type Side } from './ui/view-arrows';
@@ -80,6 +83,11 @@ export class Game {
   private touched: boolean;
   private away: AwayScreen | null = null;
   private readonly shop: Shop;
+  private readonly shelf: Shelf;
+  /** What has just been found, in the bay. */
+  private readonly finds = new Finds(view.keepsakes);
+  /** How many sets of keepsakes are complete, as far as it has been said. */
+  private full = 0;
   private readonly announcer: Announcer;
   private readonly pulse = new Pulse(view.effects.pulse);
   /** What the levels a tester asked for would have cost. Nothing of it was ever earned. */
@@ -96,6 +104,7 @@ export class Game {
     if (saved) {
       restoreGame(
         this.state, seas, saved.progress, saved.coast, screen.start.maxResonance, saved.memory,
+        saved.beforeKeepsakes,
       );
     } else {
       this.state.resonance.level = resonance;
@@ -151,15 +160,27 @@ export class Game {
       pulse: (system) => this.pulse.start(system),
       opening: () => {
         this.hud.openedShop();
+        this.shelf.close(false);
         savePanel.hide();
       },
     });
+    // It is opened from the distance counter, which the hud has made.
+    this.shelf = new Shelf(
+      app, app.querySelector<HTMLElement>('#distance')!, screen.text.shelf, keepsakes, content.keepsakes.bonus,
+      () => {
+        this.shop.close(false);
+        savePanel.hide();
+      },
+    );
     const savePanel = new SavePanel(app, screen.text.save, {
       status: () => this.status(),
       code: () => this.code(),
       read: (text) => readCode(text, SAVES),
       use: (progress) => this.use(progress),
-      opening: () => this.shop.close(false),
+      opening: () => {
+        this.shop.close(false);
+        this.shelf.close(false);
+      },
     });
     this.announcer = new Announcer(
       app,
@@ -176,6 +197,11 @@ export class Game {
     }
     this.hud.reset(saved?.learned ?? []);
     this.announcer.reset(offersOf(this.state, content.upgrades), this.earned());
+    this.full = fullSets(this.state.keepsakes, content.keepsakes.size);
+    // What hamlets that were down before there were keepsakes have left is news.
+    if (saved?.beforeKeepsakes) {
+      for (let n = 0; n < this.state.keepsakes.length; n++) if (this.state.keepsakes[n] === 1) this.tellFound(n);
+    }
     this.refresh();
     this.resize();
     if (this.store?.locked === 'newer') {
@@ -287,12 +313,20 @@ export class Game {
     };
   }
 
-  /** Brings the counters, the shop and the news up to date. */
+  /** Keepsake number `n` has been found: the shelf marks it, and it is said when its turn comes. */
+  private tellFound(n: number): void {
+    const { size } = content.keepsakes;
+    this.announcer.found(keepsakes.sets[Math.floor(n / size)]![n % size]!.name);
+    this.shelf.arrived();
+  }
+
+  /** Brings the counters, the shop, the shelf and the news up to date. */
   private refresh(): void {
     const offers = offersOf(this.state, content.upgrades);
     const earned = this.earned();
     this.hud.count(this.state, earned, worldOf(this.state, offers, this.played));
     this.shop.update(offers);
+    this.shelf.update(this.state.keepsakes, SEA);
     this.showHand();
     this.announcer.note(offers, earned);
   }
@@ -341,6 +375,9 @@ export class Game {
     this.commands.length = 0;
     this.granted = 0;
     this.shop.close(false);
+    this.shelf.reset();
+    this.finds.clear();
+    this.full = fullSets(this.state.keepsakes, content.keepsakes.size);
     // A code holds no list of what was learned, and whoever has one has played.
     const known = knownFrom(progress, true, screen.saving);
     this.hud.reset([...new Set([...this.hud.learned(), ...known])]);
@@ -380,19 +417,31 @@ export class Game {
       if (type === 'crowded') this.tell(screen.text.reefs.noRoom);
       if (type === 'washed') this.tell(screen.text.reefs.washed);
     }
+    let found = false;
+    for (const event of events) {
+      if (event.type !== 'keepsake') continue;
+      found = true;
+      this.tellFound(event.keepsake);
+    }
+    if (found && fullSets(state.keepsakes, content.keepsakes.size) > this.full) {
+      this.full = fullSets(state.keepsakes, content.keepsakes.size);
+      this.announcer.add(fill(screen.text.shop.shelfFull, Math.round(content.keepsakes.bonus * 100)));
+    }
     camera.step();
     camera.follow(state.moon.x, this.carry.active);
     const from = camera.from;
     const to = from + view.camera.columns;
     this.effects.step(state, events, from, to);
     this.spray.step(state);
+    this.finds.step(state, events);
     const { moon } = state;
-    const covered = this.shop.isOpen || (this.away?.isOpen ?? false);
+    const covered = this.shop.isOpen || this.shelf.isOpen || (this.away?.isOpen ?? false);
     this.hud.step(input, moon.targetX - targetX, moon.targetZ - targetZ, events, covered);
     const moved = events.some(({ type }) => MOVED.has(type));
     const bought = buying && events.some(({ type }) => type === 'bought');
-    if (bought || moved || state.tick % screen.hud.everyTicks === 0) this.refresh();
-    if (bought || moved) this.purchased();
+    if (bought || moved || found || state.tick % screen.hud.everyTicks === 0) this.refresh();
+    // At once, so that nothing that was found is lost.
+    if (bought || moved || found) this.purchased();
     this.announcer.step();
     this.pulse.step();
     this.played++;
@@ -412,7 +461,7 @@ export class Game {
     const { effects, state } = this;
     const still = this.calm.matches;
     this.shake(still ? 0 : effects.shake);
-    this.renderer?.draw(state, this.camera, effects, this.spray, this.pulse, still, this.carry.held());
+    this.renderer?.draw(state, this.camera, effects, this.spray, this.pulse, still, this.carry.held(), this.finds);
     this.signs.draw(state, content, this.camera);
     this.hud.draw(state, still ? 0 : effects.flash * view.effects.flash.grow);
   }

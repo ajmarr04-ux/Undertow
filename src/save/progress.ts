@@ -1,4 +1,5 @@
 import { averageFace } from '../sim/coast';
+import { leftBefore } from '../sim/hamlets';
 import { Z0 } from '../sim/constants';
 import type { Content } from '../sim/content';
 import { ownedBoulders } from '../sim/placed';
@@ -8,6 +9,7 @@ import { applyBuildings } from './buildings';
 import { applyCoast, type Coast } from './coast';
 import type { SaveContent } from './content';
 import { applyHamlets } from './hamlets';
+import { allOf } from './keepsakes';
 import { applyMemory, type SavedMemory } from './memory';
 import { applyPlaced } from './placed';
 import { applyReefs } from './reefs';
@@ -115,13 +117,16 @@ export function takeProgress(state: GameState, kept: Progress): Progress {
     pearls: state.pearls,
     phases: state.phases,
     upgrades,
+    // One that has been found stays found.
+    keepsakes: allOf(kept.keepsakes, [...state.keepsakes.keys()].filter((n) => state.keepsakes[n] === 1)),
   };
 }
 
 /**
  * Puts a saved game into `state`. Without a coast, one is built again from seed, sea and distance.
  * The moon and the rhythm then start afresh, and all the player's boulders and reef seeds are
- * in the hand. `memory` holds the swings she remembers. A save code has none.
+ * in the hand. `memory` holds the swings she remembers. A save code has none. `before` is for a save
+ * from before there were keepsakes: the hamlets that are down then leave theirs now.
  */
 export function restoreGame(
   state: GameState,
@@ -130,6 +135,7 @@ export function restoreGame(
   coast: Coast | null,
   maxResonance: number,
   memory: SavedMemory | null = null,
+  before = false,
 ): void {
   const content = seas[progress.sea]!;
   if (coast) {
@@ -151,4 +157,7 @@ export function restoreGame(
   // Last, because the levels say how many seeds there are.
   applyReefs(state, coast?.reefs ?? [], content);
   applyMemory(state, memory, coast !== null);
+  state.keepsakes.fill(0);
+  for (const n of progress.keepsakes) state.keepsakes[n] = 1;
+  if (before) leftBefore(state, content);
 }

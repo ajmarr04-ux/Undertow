@@ -1,4 +1,4 @@
-import type { BuildingsLook, SeaLook, ViewContent } from '../render/content';
+import type { BuildingsLook, KeepsakesLook, SeaLook, ViewContent } from '../render/content';
 import type { BuildingsContent, Content, RockLayer, SeaBed, UpgradesContent } from '../sim/content';
 import type { IdleContent } from '../sim/idle';
 import type { ScreenContent } from '../ui/content';
@@ -13,6 +13,7 @@ import crabs from './crabs.json';
 import effects from './effects.json';
 import hamletList from './hamlets.json';
 import hud from './hud.json';
+import keepsakeList from './keepsakes.json';
 import idleList from './idle.json';
 import land from './land.json';
 import layers from './layers.json';
@@ -46,6 +47,11 @@ const buildings = buildingList as unknown as BuildingsContent & BuildingsLook;
 
 const { look: hamletLook, ...hamlets } = hamletList;
 
+/** All keepsakes, by their numbers: the set of the first sea, then of the second and the third. */
+export const keepsakes: KeepsakesLook = keepsakeList as unknown as KeepsakesLook;
+/** How many there are in the set of each sea. */
+const SET = keepsakeList.sets[0]!.length;
+
 /** The numbers of each sea, from the first to the third. Most are the same in all of them. */
 export const seas: readonly Content[] = list.map((sea, k) => ({
   seaBed: sea.bed,
@@ -54,6 +60,9 @@ export const seas: readonly Content[] = list.map((sea, k) => ({
   hamlets: k === 0 ? hamlets : { ...hamlets, rows: [], layouts: [] },
   land, bed, boulders, buildings, reef, cloud, moon, water, cliff, sand, resonance, sleep, crabs, upgrades,
   memory: { ...memory, unlocked: false },
+  keepsakes: {
+    first: k * SET, size: SET, total: seaList.length * SET, bonus: keepsakeList.bonus, ...keepsakeList.leaves,
+  },
 }));
 
 /** The first sea, where a new game begins. */
@@ -63,7 +72,7 @@ export const content: Content = seas[0]!;
 export const idle: IdleContent = idleList;
 
 /** Numbers that only change what is drawn. */
-export const view: ViewContent = { camera, effects, spray, boulder: boulders.colour, placedBoulder: boulders.placedColour, reef, buildings, hamlets: { look: hamletLook, sea: content }, seas: list };
+export const view: ViewContent = { camera, effects, spray, boulder: boulders.colour, placedBoulder: boulders.placedColour, reef, buildings, hamlets: { look: hamletLook, sea: content }, keepsakes, seas: list };
 
 /** Numbers and words of the page around the game. */
 export const screen: ScreenContent = { loop, start, controls, hud, saving, text };

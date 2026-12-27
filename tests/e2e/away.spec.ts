@@ -161,7 +161,8 @@ test('a save from version 1 loads whole and pays for nothing, and a tester has n
     const now = await saved(page);
     expect([now.version, now.away.at]).toEqual([VERSION, T]);
     expect(now.coast).toEqual(JSON.parse(old).coast);
-    expect(now.progress).toEqual(JSON.parse(old).progress);
+    // The keepsakes are kept apart from the rest of the progress.
+    expect({ ...now.progress, keepsakes: now.keepsakes }).toEqual(JSON.parse(old).progress);
   });
   await withGame(page, 'debug=paused&seed=3', async () => {
     await leaveAlone(page);

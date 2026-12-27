@@ -110,6 +110,22 @@ export interface ScreenContent {
       readonly currencies: Readonly<Record<'sand' | 'gold' | 'pearls' | 'phases', string>>;
       readonly opened: string;
       readonly gained: string;
+      /** What has been left behind, and that a set of it is complete. */
+      readonly found: string;
+      readonly shelfFull: string;
+    };
+    /** The shelf of keepsakes. `{}` is filled in, in order. */
+    readonly shelf: {
+      readonly title: string;
+      readonly close: string;
+      /** The name of the distance counter once it opens the shelf, and what is added while there is something new. */
+      readonly open: string;
+      readonly fresh: string;
+      /** Over the set of each sea. */
+      readonly sets: readonly string[];
+      readonly count: string;
+      readonly full: string;
+      readonly empty: string;
     };
     readonly noWebGL: string;
     /** The save button and its panel. Never more than 12 words in a line. */

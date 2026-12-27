@@ -1,4 +1,5 @@
 import type { Content } from './content';
+import { fullSets } from './keepsakes';
 import type { GameState } from './state';
 import { levelOf, statOf } from './upgrades';
 
@@ -48,6 +49,8 @@ export function createTuning(content: Content): Tuning {
   };
   /** The level of each row that `numbers` was last worked out for. None yet. */
   const levels = new Float64Array(list.length).fill(-1);
+  /** And how many full sets of keepsakes. */
+  let sets = -1;
 
   const follow = (state: GameState): void => {
     // Looked at in every step, because a save, a new coast or a test sets levels without buying.
@@ -58,7 +61,11 @@ export function createTuning(content: Content): Tuning {
       levels[row] = level;
       same = false;
     }
-    if (same) return;
+    const full = fullSets(state.keepsakes, content.keepsakes.size);
+    if (same && full === sets) return;
+    sets = full;
+    /** What the full sets of keepsakes make of all gold, however it is earned. */
+    const shelf = 1 + content.keepsakes.bonus * full;
     const stat = (name: string): number => statOf(state, upgrades, name);
     pull.height = content.moon.pull.height * stat('moon.pull');
     pull.radius = content.moon.pull.radius + stat('moon.radius');
@@ -84,10 +91,10 @@ export function createTuning(content: Content): Tuning {
     reef.count = Math.min(reef.most, content.reef.count + stat('reef.count'));
     grow.rate = content.reef.grow.rate * stat('reef.growth');
     chip.spill = stat('reef.spill') > 0;
-    buildings.gold = content.buildings.gold * stat('town.gold');
+    buildings.gold = content.buildings.gold * stat('town.gold') * shelf;
     memory.unlocked = stat('memory.swing') > 0;
     memory.share = Math.min(1, content.memory.share + stat('memory.streak'));
-    sand.goldValue = content.sand.goldValue * stat('sand.gold');
+    sand.goldValue = content.sand.goldValue * stat('sand.gold') * shelf;
   };
   return { numbers, follow };
 }

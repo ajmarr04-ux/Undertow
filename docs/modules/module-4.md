@@ -76,9 +76,9 @@ Data for 36 keepsakes in three sets, each a tiny voxel object with one line of t
 
 **Done when**
 
-- [ ] No duplicate drops until a set is complete
-- [ ] A set gives its bonus once
-- [ ] No text explains the chain or the ending
+- [x] No duplicate drops until a set is complete
+- [x] A set gives its bonus once
+- [x] No text explains the chain or the ending
 
 ## 4.7 First wall and crossing
 

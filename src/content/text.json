@@ -50,7 +50,19 @@
     "touches": "Show {} in the bay",
     "currencies": { "sand": "sand", "gold": "gold", "pearls": "pearls", "phases": "phases" },
     "opened": "New in the shop: {}.",
-    "gained": "Gained {}."
+    "gained": "Gained {}.",
+    "found": "Left behind: {}.",
+    "shelfFull": "A shelf is full. Gold +{}%."
+  },
+  "shelf": {
+    "title": "Shelf",
+    "close": "Close",
+    "open": "Open the shelf. Keepsakes: {}.",
+    "fresh": "Something new.",
+    "sets": ["From the hamlets", "From the harbour towns", "From the city"],
+    "count": "{} of {}. All {}: gold +{}%.",
+    "full": "All {} found. Gold +{}%.",
+    "empty": "An empty place"
   },
   "noWebGL": "This browser can’t draw the bay. It needs WebGL 2.",
   "save": {

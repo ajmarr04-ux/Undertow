@@ -8,6 +8,7 @@ import type { Camera } from './camera';
 import type { CameraContent, Colour, ViewContent } from './content';
 import { CUBES_PER_CRAB, crabCubes } from './crab-cubes';
 import type { Effects } from './effects';
+import { findBoxCount, type Finds } from './finds';
 import { CUBE_NUMBERS, moonCubes } from './moon-cubes';
 import type { Pulse } from './pulse';
 import { reefCubeCount, reefCubes } from './reef-cubes';
@@ -202,7 +203,7 @@ export class Renderer {
     this.crabNumbers = new Float32Array(crabs * CUBES_PER_CRAB * CUBE_NUMBERS);
     this.boulderNumbers = new Float32Array(boulderCubeCount(placed) * CUBE_NUMBERS);
     this.reefNumbers = new Float32Array(reefCubeCount(view.reef) * CUBE_NUMBERS);
-    const boxes = buildingBoxCount(view.buildings, view.buildings.look, MOST_BOXES);
+    const boxes = buildingBoxCount(view.buildings, view.buildings.look, MOST_BOXES) + findBoxCount(view.keepsakes);
     this.buildingNumbers = new Float32Array(boxes * BOX_NUMBERS);
     this.start();
   }
@@ -433,7 +434,7 @@ export class Renderer {
    */
   draw(
     state: GameState, camera: Camera, effects: Effects, spray: Spray, pulse: Pulse, still: boolean,
-    held: Held | null,
+    held: Held | null, finds?: Finds,
   ): void {
     const { gl, canvas, resources } = this;
     if (!resources || gl.isContextLost()) return;
@@ -481,7 +482,7 @@ export class Renderer {
     gl.uniform1i(column.C, 2);
     this.drawColumns(column.pass, 0);
     this.drawColumns(column.pass, 1);
-    this.drawBuildings(resources, state, camera, effects, still);
+    this.drawBuildings(resources, state, camera, effects, still, finds);
 
     gl.useProgram(resources.cubes);
     gl.uniformMatrix4fv(cube.view, false, camera.matrix);
@@ -569,10 +570,10 @@ export class Renderer {
   /** Draws the buildings and what is left of them. Before all that leaves a mark, so that they can hide it. */
   private drawBuildings(
     { boxes, boxUniforms: box, buildingBoxes, buildingBuffer }: Resources, state: GameState, camera: Camera,
-    effects: Effects, still: boolean,
+    effects: Effects, still: boolean, finds: Finds | undefined,
   ): void {
     const { gl, buildingNumbers } = this;
-    const count = this.buildings.write(state, still, buildingNumbers);
+    const count = this.buildings.write(state, still, buildingNumbers, finds);
     if (count === 0) return;
     gl.useProgram(boxes);
     gl.uniformMatrix4fv(box.view, false, camera.matrix);

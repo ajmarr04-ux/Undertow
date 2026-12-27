@@ -216,7 +216,34 @@ export interface HamletsLook {
   };
 }
 
+/** Something left behind, as a few boxes on a grid: column, height, how far back, their sizes, and a paint. */
+export type KeepsakeBox = readonly [
+  x: number, y: number, z: number, wide: number, high: number, deep: number, paint: string,
+];
+
+export interface Keepsake {
+  readonly name: string;
+  readonly line: string;
+  readonly boxes: readonly KeepsakeBox[];
+}
+
+/** The keepsakes as they are seen, and how one comes up where it was found. */
+export interface KeepsakesLook {
+  readonly paints: Readonly<Record<string, Colour>>;
+  readonly sets: readonly (readonly Keepsake[])[];
+  readonly look: {
+    /** How long it is in the bay, how large a cube of it is there, and how far apart two are. */
+    readonly seconds: number;
+    readonly size: number;
+    readonly apart: number;
+    /** How far it comes up, and how much it shines by itself. */
+    readonly rise: number;
+    readonly glow: number;
+  };
+}
+
 export interface ViewContent {
+  readonly keepsakes: KeepsakesLook;
   readonly camera: CameraContent;
   readonly effects: EffectsContent;
   readonly spray: SprayContent;

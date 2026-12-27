@@ -3,6 +3,7 @@ import { CLIFF_TOP, DT, NX, NZ, TICKS_PER_SECOND, WATER_END, Z0 } from './consta
 import type { Content, HamletsContent } from './content';
 import { BELL, BOAT, BUILDING, chooseName, createHamletPlan, findPlaces, planHamlet, type HamletPlan } from './hamlet-plan';
 import { buildJetty, clearJetties, createJetties, slideJetties, type Jetties } from './jetties';
+import { createFinds, leaveKeepsakes, type Finds } from './keepsakes';
 import { latticeHash, mixSeed } from './noise';
 import type { GameState, World } from './state';
 
@@ -410,9 +411,32 @@ export interface HamletNews {
   left: number;
   /** The last building has fallen. */
   fallen: number;
+  /** What has been found of what was left behind. */
+  readonly finds: Finds;
 }
 
-export const createHamletNews = (): HamletNews => ({ struck: -1, left: -1, fallen: -1 });
+export const createHamletNews = (content: Content): HamletNews => (
+  { struck: -1, left: -1, fallen: -1, finds: createFinds(content) }
+);
+
+/** How many hamlets of the coast still stand, or are still to come. */
+function standing({ hamlets }: GameState, { rows }: HamletsContent): number {
+  let count = 0;
+  for (let k = 0; k < rows.length; k++) if (hamlets.stage[k] !== NEVER && hamlets.stage[k] !== FALLEN) count++;
+  return count;
+}
+
+/**
+ * Gives what the hamlets that are down on this coast have left, for a game that was saved before they left anything.
+ */
+export function leftBefore(state: GameState, content: Content): void {
+  const { stage } = state.hamlets;
+  let waiting = standing(state, content.hamlets);
+  for (let k = 0; k < content.hamlets.rows.length; k++) waiting += Number(stage[k] === FALLEN);
+  for (let k = 0; k < content.hamlets.rows.length; k++) {
+    if (stage[k] === FALLEN) leaveKeepsakes(state, content, k, --waiting);
+  }
+}
 
 /**
  * Rings the bell of every hamlet that the cliff has come near to, and moves those who leave. Call it when the cliff
@@ -423,6 +447,7 @@ export function stepHamlets(state: GameState, content: Content, news: HamletNews
   const { lanterns, stage, rung } = hamlets;
   const { lanterns: { haste }, rows } = content.hamlets;
   news.struck = news.left = news.fallen = -1;
+  news.finds.count = 0;
   for (let k = 0; k < rows.length; k++) {
     if (stage[k] === NEVER || stage[k] === FALLEN || !hasCome(state, k)) continue;
     if (stage[k] === LIVED_IN) {
@@ -456,6 +481,7 @@ export function stepHamlets(state: GameState, content: Content, news: HamletNews
     if (stage[k] === EMPTY && hamlets.row[k]! - state.offset + layoutOf(state, content, k).back < ROWS && buildingsOf(state, content, k) === 0) {
       stage[k] = FALLEN;
       news.fallen = k;
+      leaveKeepsakes(state, content, k, standing(state, content.hamlets), news.finds);
     }
   }
 }
