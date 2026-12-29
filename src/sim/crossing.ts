@@ -17,6 +17,9 @@ import { slideCrabs } from './crabs';
 import type { GameState, World } from './state';
 import type { Basin } from './water';
 import { FALLS, resetCrossing, SLIDES, STANDS, wallFor, wallRow, type Link } from './wall';
+import { slideBall } from './ball';
+import { slideStones } from './stones';
+import { clearTrails } from './trails';
 import { slideWood } from './wood';
 
 // The wall at the end of a sea, and the way through it. Spec 3.4.
@@ -235,6 +238,7 @@ function slideCoast(state: GameState, content: Content): void {
   liftBoulders(state, content.boulders);
   liftPlaced(state, content.boulders);
   liftReefs(state, content.reef);
+  clearTrails(state);
   // The rows of the deep stay. What the first row of the bed held falls into them, and the water there stands as high.
   for (let x = 0; x < WIDTH; x++) {
     const from = FIRST * WIDTH + x;
@@ -261,6 +265,8 @@ function slideCoast(state: GameState, content: Content): void {
   slideBuildings(state);
   slideWood(state);
   slideHamlets(state, content);
+  slideStones(state, content);
+  slideBall(state, content);
   if (state.crossing.link.age > 0) state.crossing.link.z--;
 }
 

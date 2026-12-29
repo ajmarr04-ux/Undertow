@@ -4,6 +4,7 @@ import { defineConfig } from 'vitest/config';
 /** Tests that start a thread for each core themselves. They run one at a time, after the others. */
 const WHOLE_MACHINE = [
   'tests/bot/pace.test.ts',
+  'tests/sim/abrasives-wild.test.ts',
   'tests/sim/crossings.test.ts',
   'tests/sim/even-coast.test.ts',
   'tests/sim/idle.test.ts',

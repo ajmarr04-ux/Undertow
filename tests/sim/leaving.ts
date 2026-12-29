@@ -1,5 +1,5 @@
 import { parentPort, workerData } from 'node:worker_threads';
-import { content } from '../../src/content';
+import { content as played, seasWithAbrasives } from '../../src/content';
 import { faceRow } from '../../src/sim/coast';
 import { CLIFF_TOP, NX, WATER_END, Z0 } from '../../src/sim/constants';
 import { BOAT, BUILDING } from '../../src/sim/hamlet-plan';
@@ -11,6 +11,7 @@ import { Sim } from '../../src/sim/sim';
 import { createState, type GameState } from '../../src/sim/state';
 import { carveTo } from './hamlet-coast';
 import { randomInput } from './random-input';
+import { strew } from './stony-coast';
 import { holdStreak } from './ten-minutes';
 
 // Plays runs `from` up to `to` of leaving.test.ts. Each has a coast and a sea of its own, and ends when the first
@@ -34,7 +35,9 @@ export interface Leaving {
   readonly people: number;
 }
 
-const { from, to, seconds } = workerData as { from: number; to: number; seconds: number };
+const { from, to, seconds, stony = false } = workerData as { from: number; to: number; seconds: number; stony?: boolean };
+/** With `stony` there is a beach full of flints and the iron ball before the hamlet. */
+const content = stony ? seasWithAbrasives[0]! : played;
 
 /** The column of the hamlet's ground where the cliff is nearest. */
 function weakest({ world }: GameState, left: number, right: number): number {
@@ -100,6 +103,8 @@ function play(run: number): Leaving {
   if (placesBoulders) {
     for (const side of [-4, 4]) putDown(state, sim.numbers.boulders, Math.max(6, Math.min(NX - 7, aim + side)), 38);
   }
+
+  if (stony) strew(state, content, spot);
 
   const { lanterns } = hamlets;
   let [bell, inland, wrong, people] = [NaN, NaN, '', 0];

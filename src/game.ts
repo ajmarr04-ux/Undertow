@@ -1,5 +1,5 @@
 import { Clock } from './clock';
-import { content, idle, keepsakes, screen, seas, view } from './content';
+import { content, idle, keepsakes, screen, seas, seasWithAbrasives, view, viewWithAbrasives } from './content';
 import { Camera } from './render/camera';
 import { Effects } from './render/effects';
 import { Finds } from './render/finds';
@@ -21,6 +21,7 @@ import { earnedOf, offersOf, spentOn } from './sim/shop';
 import type { MoonInput } from './sim/moon';
 import { Sim, type Command, type SimEvent } from './sim/sim';
 import { createState, type GameState } from './sim/state';
+import { layFirst } from './sim/stones';
 import { setLevels, statOf } from './sim/upgrades';
 import { STANDS } from './sim/wall';
 import type { StartOptions } from './start';
@@ -42,7 +43,9 @@ import { ViewArrows, type Side } from './ui/view-arrows';
 const CROSSED: ReadonlySet<SimEvent['type']> = new Set(['cracks', 'falls', 'opens', 'arrives']);
 const NO_COMMANDS: readonly Command[] = [];
 /** What the player has moved by hand. */
-const MOVED: ReadonlySet<SimEvent['type']> = new Set(['placed', 'lifted', 'planted', 'uprooted']);
+const MOVED: ReadonlySet<SimEvent['type']> = new Set([
+  'placed', 'lifted', 'planted', 'uprooted', 'ballLifted', 'ballPlaced', 'ballReturned',
+]);
 /** The rows that the shop can show. */
 const SHOP_ROWS: readonly ShopEntry[] = content.upgrades.list.flatMap(({ id, name, shop }) =>
   shop ? [{ id, name, ...shop }] : [],
@@ -56,6 +59,8 @@ export class Game {
   readonly state: GameState;
   readonly camera: Camera;
   private readonly sim: Sim;
+  /** The numbers of each sea, with those of abrasives in a tester's trial of them. */
+  private readonly seas: typeof seas;
   private readonly renderer: Renderer | null;
   private effects: Effects;
   private spray: Spray;
@@ -63,6 +68,8 @@ export class Game {
   private readonly carry: Carry;
   private readonly hand: Hand;
   private readonly seeds: Hand;
+  /** Only in a trial of abrasives. */
+  private readonly ball: Hand | null;
   private readonly hud: Hud;
   private readonly arrows: ViewArrows;
   private readonly signs: Signs;
@@ -97,23 +104,25 @@ export class Game {
   private readonly commands: Command[] = [];
 
   constructor(app: HTMLElement, options: StartOptions & { readonly saves?: boolean }) {
-    const { seed, resonance, metres = 0, buildings = 0, wall = false, paused, saves = false } = options;
+    const { seed, resonance, metres = 0, buildings = 0, wall = false, abrasives = false, paused, saves = false } = options;
     this.paused = paused;
     this.store = saves ? new SaveStore(browserStorage(), SAVES) : null;
     const saved = this.store?.load().save ?? null;
-    this.state = createState(content, seed, wall ? screen.start.wall.rows : metres * ROWS_PER_METRE);
+    this.seas = abrasives ? seasWithAbrasives : seas;
+    const beginning = wall ? screen.start.wall : abrasives ? screen.start.abrasives : null;
+    const rows = !wall && metres > 0 ? metres * ROWS_PER_METRE : (beginning?.rows ?? 0);
+    this.state = createState(this.seas[0]!, seed, rows);
     if (saved) {
       restoreGame(
         this.state, seas, saved.progress, saved.coast, screen.start.maxResonance, saved.memory,
         saved.beforeKeepsakes,
       );
     } else {
-      if (wall) {
-        setLevels(this.state, screen.start.wall.upgrades);
-        // All hamlets have fallen by then.
-        this.state.keepsakes.fill(1, 0, content.keepsakes.size);
-      }
-      this.state.resonance.level = resonance || (wall ? screen.start.wall.resonance : 0);
+      if (beginning) setLevels(this.state, beginning.upgrades);
+      if (abrasives) layFirst(this.state, this.seas[0]!, screen.start.abrasives.stones);
+      // All hamlets have fallen by then.
+      if (wall) this.state.keepsakes.fill(1, 0, content.keepsakes.size);
+      this.state.resonance.level = resonance || (beginning?.resonance ?? 0);
       placeRows(this.state, content.buildings, buildings);
       this.granted = spentOn(this.state, content.upgrades, 'sand');
     }
@@ -124,7 +133,7 @@ export class Game {
     this.at = saved?.away?.at ?? null;
     // A save from before this was kept has been played if anything was earned in it.
     this.touched = saved?.away?.touched ?? this.earned().sand > 0;
-    this.sim = new Sim(content, this.state);
+    this.sim = new Sim(this.seas[0]!, this.state);
     this.effects = this.newEffects();
     this.camera = new Camera(view.camera, content.moon.range);
     this.camera.show(saved?.view ?? loadView() ?? view.camera.firstView);
@@ -139,15 +148,16 @@ export class Game {
     // Under everything else on the page, as they are things in the bay.
     this.signs = new Signs(app, content.hamlets.most);
     this.hud = new Hud(app, screen);
-    const { boulders: words, reefs } = screen.text;
+    const { boulders: words, reefs, ball } = screen.text;
+    const wordsFor = { boulder: words, seed: reefs, ball };
     this.carry = new Carry(this.state, this.camera, () => canvas, screen.controls.boulder, {
       ask: (command) => this.commands.push(command),
       numbers: () => this.sim.numbers,
       full: (most) =>
         this.tell(fill(most < content.boulders.hand.most ? words.more : words.full, most)),
       rooted: () => this.tell(reefs.rooted),
-      noRoom: (kind) => this.tell((kind === 'seed' ? reefs : words).noRoom),
-      kept: (kind) => this.tell((kind === 'seed' ? reefs : words).kept),
+      noRoom: (kind) => this.tell(wordsFor[kind].noRoom),
+      kept: (kind) => this.tell(wordsFor[kind].kept),
     });
     this.controls = new Controls(canvas, this.camera, screen.controls, this.carry);
     this.hand = new Hand(app, 'boulder', words.hand, {
@@ -158,6 +168,10 @@ export class Game {
       press: (event) => this.controls.takeFromHand(event, 'seed'),
       put: () => this.carry.putUnderMoon('seed'),
     });
+    this.ball = this.state.abrasives ? new Hand(app, 'ball', ball.hand, {
+      press: (event) => this.controls.takeFromHand(event, 'ball'),
+      put: () => this.carry.putUnderMoon('ball'),
+    }) : null;
     this.arrows = new ViewArrows(app, screen.text.views, (side) => this.turn(side));
     this.arrows.show((side) => this.camera.canTurn(side));
     // Before the save button, so that Tab goes from the system buttons on into the shop.
@@ -196,7 +210,8 @@ export class Game {
     );
     // After the save panel, which covers it while it is open.
     this.away = new AwayScreen(app, screen.text.away, () => canvas.focus());
-    this.renderer = Renderer.create(canvas, view, content.crabs.most, content.boulders.hand.most);
+    const look = abrasives ? viewWithAbrasives : view;
+    this.renderer = Renderer.create(canvas, look, content.crabs.most, content.boulders.hand.most);
     if (!this.renderer) {
       this.hud.say(screen.text.noWebGL);
       return;
@@ -347,6 +362,7 @@ export class Game {
     const { carry } = this;
     this.hand.show(Math.max(0, carry.inHand('boulder') - (carry.what === 'boulder' ? 1 : 0)));
     this.seeds.show(Math.max(0, carry.inHand('seed') - (carry.what === 'seed' ? 1 : 0)));
+    this.ball?.show(Math.max(0, carry.inHand('ball') - (carry.what === 'ball' ? 1 : 0)));
   }
 
   /** What the player has bought or moved is saved at once. */
@@ -371,7 +387,7 @@ export class Game {
    */
   use(progress: Progress): void {
     this.save();
-    restoreGame(this.state, seas, progress, null, screen.start.maxResonance);
+    restoreGame(this.state, this.seas, progress, null, screen.start.maxResonance);
     this.kept = progress;
     this.played = progress.played;
     this.suggested = progress.suggested;
@@ -430,6 +446,8 @@ export class Game {
       if (type === 'returned') this.tell(screen.text.boulders.returned);
       if (type === 'crowded') this.tell(screen.text.reefs.noRoom);
       if (type === 'washed') this.tell(screen.text.reefs.washed);
+      if (type === 'ballRefused') this.tell(screen.text.ball.noRoom);
+      if (type === 'ballReturned') this.tell(screen.text.ball.returned);
       if (type === 'opens') this.effects.enter(view.seas[state.sea]!);
     }
     let found = false;

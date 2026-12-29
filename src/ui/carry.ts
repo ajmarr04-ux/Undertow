@@ -1,4 +1,5 @@
 import type { Held } from '../render/boulder-cubes';
+import { ballRestFor } from '../sim/ball';
 import { NX } from '../sim/constants';
 import type { Content } from '../sim/content';
 import { gripAt, restFor } from '../sim/placed';
@@ -9,7 +10,7 @@ import type { Boulders } from './controls';
 import type { ScreenContent } from './content';
 
 /** What is carried. */
-export type Kind = 'boulder' | 'seed';
+export type Kind = 'boulder' | 'seed' | 'ball';
 
 /** What a boulder in the hand needs to know of the picture. The camera is one. */
 export interface BedSight {
@@ -104,6 +105,20 @@ export class Carry implements Boulders {
         reef = list === reefs ? k : -1;
       }
     }
+    const ball = state.abrasives?.ball;
+    if (ball?.out === 1) {
+      const { wide } = this.actions.numbers().abrasives!.ball;
+      const seen = sight.project(ball.x, ball.y + wide / 2, ball.z);
+      if (Math.hypot(seen.x - x, seen.y - y) < nearest) {
+        const home = { x: Math.floor(ball.x), z: Math.floor(ball.z) };
+        this.actions.ask({ type: 'liftBall', ...home });
+        const from = sight.project(ball.x, ball.y, ball.z);
+        this.begin('ball', x, y, touch, home);
+        this.asideX = from.x - x;
+        this.asideY = from.y - y;
+        return true;
+      }
+    }
     if (!at) return false;
     const { boulders, reef: numbers } = this.actions.numbers();
     if (reef >= 0) {
@@ -130,6 +145,7 @@ export class Carry implements Boulders {
 
   /** How many of that kind the player has in the hand, with the one that is carried. */
   inHand(kind: Kind): number {
+    if (kind === 'ball') return this.state.abrasives?.ball.out === 0 ? 1 : 0;
     return kind === 'seed' ? seedsInHand(this.state, this.actions.numbers().reef) : this.state.placed.hand;
   }
 
@@ -185,14 +201,14 @@ export class Carry implements Boulders {
   }
 
   private ask(kind: Kind, x: number, z: number): void {
-    this.actions.ask({ type: kind === 'seed' ? 'plant' : 'place', x, z });
+    this.actions.ask({ type: ({ boulder: 'place', seed: 'plant', ball: 'placeBall' } as const)[kind], x, z });
   }
 
   /** What to draw, or null when nothing is carried. */
   held(): Held | null {
     if (!this.carrying) return null;
     const { state, found, home, kind } = this;
-    const { boulders, reef } = this.actions.numbers();
+    const { boulders, reef, abrasives } = this.actions.numbers();
     const over = home !== null || this.look();
     if (!home && over) {
       this.overX = Math.floor(found[0]!);
@@ -200,12 +216,13 @@ export class Carry implements Boulders {
     }
     const [x, z] = [this.overX, this.overZ];
     const lies = (): number =>
-      kind === 'seed' ? seedRestFor(state, reef, x, z) : restFor(state, boulders, x, z);
+      kind === 'ball' ? ballRestFor(state, abrasives!.ball, x, z)
+        : kind === 'seed' ? seedRestFor(state, reef, x, z) : restFor(state, boulders, x, z);
     const i = over ? lies() : -1;
-    const seed = kind === 'seed' ? ({ seed: true } as const) : {};
-    if (i < 0) return { x, z, rest: null, ...seed };
+    const what = kind === 'boulder' ? {} : kind === 'seed' ? ({ seed: true } as const) : ({ ball: true } as const);
+    if (i < 0) return { x, z, rest: null, ...what };
     const rest = { x: i % NX, z: Math.floor(i / NX) };
-    return { ...rest, rest, ...seed };
+    return { ...rest, rest, ...what };
   }
 
   /** Finds the ground that the boulder is held over. Returns whether there is any. */

@@ -3,13 +3,15 @@ import { addCloud } from './cloud';
 import { CLIFF_TOP, DEEP, DT, LOOSE_END, N, NX, NZ, SEA, TILE_Z, WATER_END } from './constants';
 import type { CliffContent, Content, Draw, RockLayer } from './content';
 import { averageFace } from './coast';
+import { isLivedOn } from './hamlets';
 import { sampleNoiseInto } from './land';
 import { limited } from './limit';
 import { latticeHash, mixSeed } from './noise';
 import { nextRandom } from './random';
 import { addSand, load } from './sand';
 import { ALL_AWAKE, type Awake } from './sleep';
-import { wallRow } from './wall';
+import { leaveStone } from './stones';
+import { FALLS, wallRow } from './wall';
 import type { GameState, World } from './state';
 
 // Undercutting and falling slabs, ported from the prototype. The sums and the order of random
@@ -93,12 +95,113 @@ function measureDamage(
   }
 }
 
+/**
+ * A blow on the rock: the health that it takes from rock with a plain grain, and the heights of its lower and its upper
+ * side. Afterward the first is the health that it has taken. In an array for the same reason as `load` in sand.ts.
+ */
+export const blow = new Float64Array(3);
+export const [FORCE, LOW, HIGH] = [0, 1, 2] as const;
+/** Between these it breaks what the water breaks, and no more. */
+export const byWater = (): void => {
+  blow[LOW] = blow[HIGH] = LEVEL;
+};
+byWater();
+
+/** The first row that the water did not wear in the last step of erosion. Nothing else wears it either. */
+let wornTo = 0;
+
+/**
+ * Column `i` has no health left. It becomes a notch with a cap hanging over it, or only a notch where the rock slumps.
+ * The notch reaches at least from the lower to the upper side of the `blow` that broke it.
+ */
+function breakThrough(state: GameState, content: Content, mixed: number, i: number, slumps: boolean): void {
+  const { world, offset } = state;
+  const { floor, rock, capBottom, capTop, ore } = world;
+  const { capAbove, notchBelow, yield: left } = content.cliff.undercut;
+  const x = i % WIDTH;
+  const landZ = Math.floor(i / WIDTH) + offset;
+  if (!slumps) {
+    const top = rock[i]!;
+    const hangs = LEVEL + capAbove.base + Math.round(capAbove.vary * latticeHash(mixed, x, landZ));
+    capTop[i] = top;
+    capBottom[i] = blow[HIGH]! > hangs ? Math.max(hangs, Math.min(top - 2, blow[HIGH]!)) : hangs;
+  }
+  const notch = LEVEL - notchBelow.base - Math.round(notchBelow.vary * latticeHash(mixed, landZ, x));
+  rock[i] = Math.max(floor[i]!, Math.min(notch, Math.floor(blow[LOW]!)));
+  load[0] = left;
+  // Rock that slumps does not fall, so this is when its stones come free.
+  if (slumps && state.abrasives) leaveStone(state, content, i, 1);
+  addSand(world, i, ore, i);
+}
+
+function strike(state: GameState, content: Content, i: number): void {
+  const { world, seed, offset } = state;
+  const { floor, rock, capTop, health, rockType, ore, boulder, coral, ruin, post } = world;
+  const { grain, shelf } = content.cliff;
+  const force = blow[FORCE]!;
+  blow[FORCE] = 0;
+  const z = Math.floor(i / WIDTH);
+  if (state.crossing.stage === FALLS || z <= DEEP || z >= wornTo) return;
+  if (isLivedOn(state, content, content.abrasives!.hit.clear, i % WIDTH, z)) return;
+  const top = rock[i]!;
+  if (capTop[i] === 0 && top > CLIFF) {
+    const mixed = mixSeed(seed);
+    sampleNoiseInto(sampled, mixed, grain.noise, i % WIDTH, z + offset);
+    const had = health[i]!;
+    const taken = Math.min(had, force / (grain.base + grain.noise.amount * sampled[0]!));
+    const { slump } = content.layers.list[rockType[i]!]!;
+    sunk[0] = had;
+    health[i] = had - taken;
+    if (slump) sink(world, content, slump, i);
+    if (had - taken < 0.0001) {
+      health[i] = 0;
+      breakThrough(state, content, mixed, i, slump !== undefined);
+      state.abrasives!.smashed++;
+    }
+    blow[FORCE] = taken;
+    state.abrasives!.struck += taken;
+  } else if (
+    top > floor[i]! + ruin[i]! && top <= CLIFF && boulder[i] === 0 && coral[i] === 0 && post[i] === 0
+  ) {
+    const cut = Math.min(top - floor[i]! - ruin[i]!, force * content.abrasives!.hit.plane);
+    rock[i] = top - cut;
+    load[0] = cut * shelf.yield;
+    addSand(world, i, ore, i);
+    state.abrasives!.planed += cut;
+  }
+}
+
+/**
+ * Something hard strikes column `i` with `blow`. It takes health from whole cliff, as the water does, and planes low rock
+ * that is in its way. It does nothing where the water could not wear anything: not to the wall, nor to a boulder, a
+ * reef, a ruin or a post. Nor does it to the ground of a hamlet and what is just before it, until the last one has left.
+ */
+export function strikeRock(state: GameState, content: Content, i: number): void {
+  let left = blow[FORCE]!;
+  let taken = 0;
+  // What the column could not take goes on to those beside and behind it, so that a hard blow leaves a crater.
+  for (let n = 0; n < CRATER_X.length && left > 0.001; n++) {
+    const x = (i % WIDTH) + CRATER_X[n]!;
+    if (x < 0 || x >= WIDTH) continue;
+    blow[FORCE] = left;
+    strike(state, content, i + CRATER_X[n]! + CRATER_Z[n]! * WIDTH);
+    taken += blow[FORCE]!;
+    left -= blow[FORCE]!;
+    // It goes no farther through what it has not broken.
+    if (n === 0 && blow[FORCE] === 0) break;
+  }
+  blow[FORCE] = taken;
+  byWater();
+}
+/** The columns of a crater, from the one that is struck outward and into the land. */
+const CRATER_X = [0, -1, 1, 0, -1, 1, -2, 2, 0, -2, 2, -1, 1, 0];
+const CRATER_Z = [0, 0, 0, 1, 1, 1, 0, 0, 2, 1, 1, 2, 2, 3];
+
 /** Wears rock at the tide line, and planes the drowned shelf. */
 export function stepErosion(state: GameState, content: Content, awake: Awake = ALL_AWAKE): void {
   const { count, from, to, perRow } = awake.runs;
   const { world, rng, offset } = state;
-  const { floor, rock, sand, capBottom, capTop, health, rockType, ore, boulder, coral, ruin, post, bed, water, energy } =
-    world;
+  const { floor, rock, sand, capTop, health, rockType, ore, boulder, coral, ruin, post, bed, water, energy } = world;
   const { grain, undercut, shelf } = content.cliff;
   const { minDepth, minEnergy, energyUnit, runUp } = undercut;
   const lowest = LEVEL - undercut.lowest;
@@ -110,6 +213,7 @@ export function stepErosion(state: GameState, content: Content, awake: Awake = A
   const reach = Math.floor(averageFace(world) + undercut.behind) + 1;
   // Nothing wears the wall. See crossing.ts.
   const end = Math.min(NZ - 1, WATER_END, reach, wallRow(state));
+  wornTo = end;
 
   for (let z = DEEP + 1; z < end; z++) {
     const tz = Math.floor(z / TILE_ROWS);
@@ -139,17 +243,7 @@ export function stepErosion(state: GameState, content: Content, awake: Awake = A
           health[i]! -= (force * draw(rng, undercut.luck)) / hardness;
           if (slump) sink(world, content, slump, i);
           if (health[i]! > 0) continue;
-          const { capAbove, notchBelow } = undercut;
-          if (!slump) {
-            capTop[i] = top;
-            capBottom[i] =
-              LEVEL + capAbove.base + Math.round(capAbove.vary * latticeHash(mixed, x, landZ));
-          }
-          const notch =
-            LEVEL - notchBelow.base - Math.round(notchBelow.vary * latticeHash(mixed, landZ, x));
-          rock[i] = Math.max(floor[i]!, notch);
-          load[0] = undercut.yield;
-          addSand(world, i, ore, i);
+          breakThrough(state, content, mixed, i, slump !== undefined);
         } else if (
           top > floor[i]! + ruin[i]! &&
           boulder[i] === 0 &&
@@ -319,8 +413,10 @@ function fallCaps(state: GameState, content: Content): void {
   const { maxSpeed } = content.water;
   const { rockType } = world;
   const { rock, sand, capBottom, capTop, capSpeed, health, ore, foam } = world;
+  let falling = 0;
   for (let i = 0; i < LOOSE; i++) {
     if (capSpeed[i] === 0) continue;
+    falling++;
     capSpeed[i]! += slab.gravity * DT;
     const fall = capSpeed[i]! * DT;
     const ground = rock[i]! + sand[i]!;
@@ -334,6 +430,7 @@ function fallCaps(state: GameState, content: Content): void {
     capSpeed[i] = 0;
     health[i] = 0;
     load[0] = height * slab.yield;
+    if (state.abrasives) leaveStone(state, content, i, state.abrasives.crowd);
     addSand(world, i, ore, i);
     if (i >= 2 * WIDTH) throwWater(world, slab.splash, layer.slab?.splashRows ?? 2, maxSpeed, i);
     foam[i] = 1;
@@ -342,6 +439,7 @@ function fallCaps(state: GameState, content: Content): void {
       leaveBoulder(state, content, i % WIDTH, Math.floor(i / WIDTH));
     }
   }
+  if (state.abrasives) state.abrasives.crowd = falling;
 }
 
 /**

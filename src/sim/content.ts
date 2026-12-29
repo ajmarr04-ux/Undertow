@@ -904,6 +904,190 @@ export interface KeepsakesContent {
   readonly most: number;
 }
 
+/** A kind of small stone that the water throws about. See stone-steps.ts. */
+export interface StoneKind {
+  readonly id: string;
+  /** Next to water, which is 1. Below 1 it floats. */
+  readonly density: number;
+  /**
+   * It takes up water, so much density a minute, until it has reached `soaked`. Every kind says both, as the engine puts
+   * each number it reads on the heap when some kinds lack a part.
+   */
+  readonly soaks: number;
+  readonly soaked: number;
+  /** How well the water gets hold of it. */
+  readonly drag: number;
+  /** On the scale of the rock layers. */
+  readonly hardness: number;
+  /** Next to a sharp one, a blunt one does so much. It gets there `dulls` times as fast as it wears. */
+  readonly blunt: number;
+  readonly dulls: number;
+  /** The sand that a whole voxel of it turns into. */
+  readonly sand: number;
+}
+
+/** The stones that come out of a layer of rock. */
+export interface StonyRock {
+  readonly kind: string;
+  /** Of the columns that fall in the richest rock, so many leave a stone. */
+  readonly chance: number;
+  /** The width of a stone. All of the span only where at least `crowd` columns fall at once. */
+  readonly size: Draw;
+  readonly crowd: number;
+  /** How far veins decide how rich it is: 0 is the same everywhere, 1 is all in veins. */
+  readonly vein: number;
+}
+
+/** The iron ball. See ball.ts. */
+export interface BallContent {
+  readonly wide: number;
+  readonly density: number;
+  readonly drag: number;
+  /** It has settled into the bed, until water faster than this gets it rolling. */
+  readonly wakes: number;
+  /** What the front of a wave gives it, as `surge.share` for stones: more, for it is as high as the water is deep. */
+  readonly surge: number;
+  /** What rolling costs, as a share of its weight. */
+  readonly roll: number;
+  /** It rolls over steps of up to so many voxels. */
+  readonly climb: number;
+  readonly bounce: number;
+  /** Health of rock that a hit takes, for its weight and the square of its speed. */
+  readonly rate: number;
+  readonly hardness: number;
+  /** Put down where there is no room, it goes to a place up to so many columns away. */
+  readonly near: number;
+  /** The row where it lies in a new game. */
+  readonly start: number;
+}
+
+/** What walking crabs wear into the sea floor. See trails.ts. */
+export interface TrailsContent {
+  readonly deepest: number;
+  /** Voxels a second under a crab that walks, and so many columns to each side of it. */
+  readonly wear: number;
+  readonly half: number;
+  /** After so long without crabs about a third of it is left. Worked out once in `everyTicks`. Under `least` it is gone. */
+  readonly seconds: number;
+  readonly everyTicks: number;
+  readonly least: number;
+  /** The share of the drag of the bed that the deepest trail takes away. */
+  readonly smooth: number;
+  /** The sand on the deepest trail moves so much more easily. */
+  readonly loosens: number;
+  /** What a column of the way costs a crab, and how much less on the deepest trail. Whole numbers. */
+  readonly cost: number;
+  readonly saved: number;
+  /** A crab on a trail looks so many columns ahead. */
+  readonly ahead: number;
+  /** One that pushes looks for a worn way out up to so many columns to each side, at one column in `every`. */
+  readonly aside: number;
+  readonly every: number;
+  /** A way is looked for so many columns around the straight one, before the whole bay is searched. */
+  readonly margin: number;
+}
+
+/** Stones that water throws, an iron ball and what crabs do with them. Only in a tester's game. */
+export interface AbrasivesContent {
+  readonly most: number;
+  /** A stone less wide than this is sand. */
+  readonly least: number;
+  readonly gravity: number;
+  /**
+   * Water runs to the coast faster at the surface and back faster along the bed. This is by how much, as a share of
+   * the speed of the whole column.
+   */
+  readonly undertow: number;
+  /** Fast water lifts what lies on the bed, less the higher it is: a third as much for each `reach` voxels. */
+  readonly lift: { readonly rate: number; readonly reach: number };
+  /**
+   * The steep front of a wave strikes. Water that gets faster by more than `least` in a step, and is faster than `from`,
+   * gives a stone `share` of that at once, less the denser it is, and `up` of it upward. Slower water only drags.
+   */
+  readonly surge: {
+    readonly from: number;
+    readonly least: number;
+    readonly share: number;
+    readonly up: number;
+    /** No surge throws a stone upward faster than this. */
+    readonly highest: number;
+  };
+  readonly bed: {
+    /** Water has so much less hold on a stone that lies on the bed than on one that it has lifted. */
+    readonly slack: number;
+    /** What it takes to move a stone that lies, and to keep one rolling, as a share of its weight. */
+    readonly hold: number;
+    readonly roll: number;
+    /** A stone gets over a step of so much of its own width. */
+    readonly climb: number;
+    readonly bounce: number;
+    /** The share of `hold` and `roll` that the deepest trail takes away. */
+    readonly smooth: number;
+  };
+  readonly hit: {
+    /** Slower than this it does nothing. */
+    readonly least: number;
+    /** Health of rock that a hit takes, for the weight of the stone and the square of its speed. */
+    readonly rate: number;
+    /** Low rock that is in the way is planed by so many voxels for each health that whole cliff would lose. */
+    readonly plane: number;
+    readonly bounce: number;
+    /** The share of a stone that a hit takes, for the square of its speed. */
+    readonly wear: number;
+    /** A hit that takes at least so much health is seen. */
+    readonly chip: number;
+    /** No hit takes anything so many rows before a cliff that would make the people of a hamlet leave. */
+    readonly clear: number;
+  };
+  /** The share of a stone that a voxel of way along the bed takes. */
+  readonly grind: number;
+  readonly pile: {
+    /** Stones that lie raise the bed by so much of their height. */
+    readonly pack: number;
+    /** Water loses so much of its speed a second between them, for a square voxel of stone in water one voxel deep. */
+    readonly slows: number;
+    /**
+     * A stone with others as high on so many sides of it feels so much less of the water, and is wedged in: that much
+     * more has to push it. So a few loose stones are thrown about, and a beach of many wears away only from its edge.
+     */
+    readonly sides: number;
+    readonly shelter: number;
+    readonly wedge: number;
+    /** One that goes low over others loses so much of its speed in each step. */
+    readonly catches: number;
+    /** One that is slower than this lies. */
+    readonly still: number;
+  };
+  readonly kinds: readonly StoneKind[];
+  /** Where the rock is rich in stones: from this value of the noise on, up to `full`. Elsewhere it has `least`. */
+  readonly veins: NoiseField & { readonly from: number; readonly full: number; readonly least: number };
+  /** By the ID of the layer. */
+  readonly rocks: Readonly<Record<string, StonyRock | undefined>>;
+  /** At most this share of what a column leaves becomes a stone. The rest is sand. */
+  readonly share: number;
+  /** What drifts in from the deep: a few at a time, in one row, not far from each other. */
+  readonly drift: {
+    readonly kind: string;
+    readonly seconds: Draw;
+    readonly count: Draw;
+    readonly size: Draw;
+    readonly row: number;
+    readonly spread: number;
+  };
+  readonly ball: BallContent;
+  readonly trails: TrailsContent;
+  readonly crabs: {
+    /** Crabs push stones that weigh no more than this, and go around the others. */
+    readonly light: number;
+    /** A pile of at least so much sand draws other crabs, up to `pull` times more at `full`. */
+    readonly big: number;
+    readonly full: number;
+    readonly pull: number;
+    /** With nothing to push they walk so many steps, rather along trails. */
+    readonly wander: { readonly least: number; readonly most: number; readonly chance: number };
+  };
+}
+
 /**
  * The wall at the end of a sea, and the way through it. Spec 3.4. Seconds are of play, and speeds are per second.
  */
@@ -969,4 +1153,6 @@ export interface Content {
   readonly keepsakes: KeepsakesContent;
   /** The same in every sea. */
   readonly upgrades: UpgradesContent;
+  /** Only in a tester's game. Without it nothing of it is in the state. */
+  readonly abrasives?: AbrasivesContent;
 }

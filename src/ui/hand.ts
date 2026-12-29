@@ -7,8 +7,9 @@ const ICONS = {
   boulder: 'M4 1h4v1H4zM2 2h8v2H2zM1 4h10v5H1zM2 9h8v2H2z',
   // Three branches with a wide foot.
   seed: 'M1 1h2v2H1zM9 1h2v2H9zM5 0h2v2H5zM1 3h10v5H1zM2 8h8v2H2zM0 10h12v2H0z',
+  ball: 'M4 0h4v1H4zM2 1h8v1H2zM1 2h10v2H1zM0 4h12v4H0zM1 8h10v2H1zM2 10h8v1H2zM4 11h4v1H4z',
 } as const;
-const IDS = { boulder: 'hand', seed: 'seeds' } as const;
+const IDS = { boulder: 'hand', seed: 'seeds', ball: 'ball' } as const;
 
 export interface HandActions {
   /** A press on the hand, which may become a drag that takes something from it. */
@@ -17,7 +18,7 @@ export interface HandActions {
   put(): void;
 }
 
-/** The boulders or the reef seeds in the player's hand: a button that is there only while there are any. */
+/** The boulders, the reef seeds or the iron ball in the player's hand: a button that is there only while there are any. */
 export class Hand {
   private readonly button = document.createElement('button');
   private readonly number = document.createElement('b');

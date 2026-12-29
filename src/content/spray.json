@@ -21,6 +21,14 @@
     "up": { "min": 14, "span": 30 },
     "out": { "min": 6, "span": 20 }
   },
+  "blow": {
+    "least": 2,
+    "perForce": 2,
+    "most": 12,
+    "sideways": 22,
+    "up": { "min": 8, "span": 20 },
+    "out": { "min": 6, "span": 16 }
+  },
   "grain": {
     "perSand": 0.5,
     "y": { "min": 4, "span": 3 },

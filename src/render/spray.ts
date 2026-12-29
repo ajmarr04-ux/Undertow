@@ -2,6 +2,7 @@ import { CLIFF_TOP, DEEP, DT, LOOSE_END, N, NX, NZ, SEA, WATER_END } from '../si
 import type { Draw } from '../sim/content';
 import { createRandom, nextRandom, seedRandom } from '../sim/random';
 import type { GameState, World } from '../sim/state';
+import type { AbrasiveNews } from '../sim/stones';
 import type { SprayContent } from './content';
 
 /** What a cube is made of. */
@@ -57,6 +58,7 @@ export class Spray {
     }
     this.breakers(state.world);
     this.landings(state.world);
+    if (state.abrasives) this.blows(state.abrasives.news);
     this.grains(state);
     this.move(state.world);
   }
@@ -120,6 +122,20 @@ export class Spray {
             );
           }
         }
+      }
+    }
+  }
+
+  /** Where a stone or the ball strikes rock, chips and water fly. */
+  private blows({ blows, blowX, blowY, blowZ, force }: AbrasiveNews): void {
+    const { perForce, least, most, sideways, up, out } = this.content.blow;
+    for (let k = 0; k < blows; k++) {
+      const drops = Math.min(most, least + force[k]! * perForce);
+      for (let n = 0; n < drops; n++) {
+        this.add(
+          n % 3 === 2 ? WATER : ROCK, blowX[k]! + this.random() - 0.5, blowY[k]!, blowZ[k]! - 0.5,
+          (this.random() - 0.5) * sideways, this.draw(up), -this.draw(out),
+        );
       }
     }
   }

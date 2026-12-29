@@ -16,6 +16,9 @@ import { stepMoon, strengthOf, type MoonInput } from './moon';
 import { multiplierOf, stepResonance, type Beat } from './resonance';
 import { aimBeams, createBeams, pickUp, putDown, rollPlaced, type Beams } from './placed';
 import { createReefNews, plant, plantedSeeds, stepReefs, uproot, type ReefNews } from './reefs';
+import { layBall, liftBall } from './ball';
+import { stepAbrasives } from './stone-steps';
+import { stepTrails } from './trails';
 import { stepSand } from './sand';
 import { countCalm, createAwake, wakeTiles, type Awake } from './sleep';
 import type { GameState } from './state';
@@ -59,7 +62,14 @@ export interface UprootCommand {
   readonly z: number;
 }
 
-export type Command = BuyCommand | LiftCommand | PlaceCommand | PlantCommand | UprootCommand;
+/** The same with the iron ball, which is only there in a tester's game. See ball.ts. */
+export interface BallCommand {
+  readonly type: 'liftBall' | 'placeBall';
+  readonly x: number;
+  readonly z: number;
+}
+
+export type Command = BuyCommand | LiftCommand | PlaceCommand | PlantCommand | UprootCommand | BallCommand;
 
 /** One level of the upgrade `id` has been bought, and it now has `level`. */
 export interface BuyEvent {
@@ -105,6 +115,11 @@ export interface BoulderEvent {
  */
 export interface SeedEvent {
   readonly type: 'planted' | 'uprooted' | 'crowded' | 'washed';
+}
+
+/** The same as with a boulder has happened to the iron ball. */
+export interface BallEvent {
+  readonly type: 'ballLifted' | 'ballPlaced' | 'ballRefused' | 'ballReturned';
 }
 
 /** Reefs have made `pearls` in this step. A hard surge has chipped `chips` of them. */
@@ -154,7 +169,7 @@ export interface SeaEvent {
 /** Something that happened, for the UI, audio and hints. */
 export type SimEvent =
   | BuyEvent | SlabEvent | LayerEvent | RhythmEvent | BoulderEvent | SeedEvent | PearlEvent | HamletEvent
-  | KeepsakeEvent | WallEvent | SeaEvent;
+  | KeepsakeEvent | WallEvent | SeaEvent | BallEvent;
 
 const LIFTED: BoulderEvent = { type: 'lifted' };
 const PLACED: BoulderEvent = { type: 'placed' };
@@ -164,6 +179,11 @@ const PLANTED: SeedEvent = { type: 'planted' };
 const UPROOTED: SeedEvent = { type: 'uprooted' };
 const CROWDED: SeedEvent = { type: 'crowded' };
 const WASHED: SeedEvent = { type: 'washed' };
+
+const BALL_LIFTED: BallEvent = { type: 'ballLifted' };
+const BALL_PLACED: BallEvent = { type: 'ballPlaced' };
+const BALL_REFUSED: BallEvent = { type: 'ballRefused' };
+const BALL_RETURNED: BallEvent = { type: 'ballReturned' };
 
 type Writable<T> = { -readonly [K in keyof T]: T[K] };
 
@@ -249,6 +269,8 @@ export class Sim {
     for (let k = 0; k < commands.length; k++) this.carry(commands[k]!, content);
     const hand = state.placed.hand;
     const planted = plantedSeeds(state);
+    const { abrasives } = state;
+    const ballOut = abrasives?.ball.out === 1;
     // Nothing sleeps while the wall falls and the next coast comes in.
     const stands = state.crossing.stage === STANDS;
     if (!stands) state.calm.fill(0);
@@ -288,7 +310,9 @@ export class Sim {
     }
     // What falls with the wall is not worn any more.
     if (state.crossing.stage !== FALLS) stepErosion(state, content, awake);
+    if (abrasives) stepAbrasives(state, content);
     stepCrabs(state, content, this.loosened);
+    if (abrasives) stepTrails(state, content, this.loosened);
     stepSand(state, content.sand, awake, this.loosened.ease);
     const columns = stepSlabs(state, content, this.slabScratch);
     if (columns > 0) {
@@ -316,7 +340,7 @@ export class Sim {
     breakPosts(state, content);
     stepBuildings(state, content);
     stepWood(state, content);
-    stepBed(state.world, content.bed);
+    stepBed(state.world, content.bed, abrasives?.raised);
     if (stands && stepCoast(state, content)) {
       layerEvent.layer = state.layer;
       events.push(layerEvent);
@@ -324,6 +348,7 @@ export class Sim {
     this.cross(content, beat);
     if (state.placed.hand > hand) events.push(RETURNED);
     if (plantedSeeds(state) < planted) events.push(WASHED);
+    if (ballOut && abrasives!.ball.out === 0) events.push(BALL_RETURNED);
     countCalm(state, content, this.waterScratch, awake, basin);
     return events;
   }
@@ -355,7 +380,7 @@ export class Sim {
     events.push(seaEvent);
   }
 
-  private carry(command: Command, { boulders, reef }: Content): void {
+  private carry(command: Command, { boulders, reef, abrasives }: Content): void {
     const { state, events } = this;
     if (command.type === 'lift') {
       if (pickUp(state, boulders, command.x, command.z)) events.push(LIFTED);
@@ -365,6 +390,10 @@ export class Sim {
       events.push(plant(state, reef, command.x, command.z) ? PLANTED : CROWDED);
     } else if (command.type === 'uproot') {
       if (uproot(state, reef, command.x, command.z)) events.push(UPROOTED);
+    } else if (command.type === 'liftBall') {
+      if (abrasives && liftBall(state, abrasives.ball, command.x, command.z)) events.push(BALL_LIFTED);
+    } else if (command.type === 'placeBall') {
+      if (abrasives) events.push(layBall(state, abrasives.ball, command.x, command.z) ? BALL_PLACED : BALL_REFUSED);
     }
   }
 

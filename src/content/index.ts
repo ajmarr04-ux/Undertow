@@ -2,6 +2,7 @@ import type { BuildingsLook, KeepsakesLook, SeaLook, ViewContent } from '../rend
 import type { BuildingsContent, Content, RockLayer, SeaBed, UpgradesContent } from '../sim/content';
 import type { IdleContent } from '../sim/idle';
 import type { ScreenContent } from '../ui/content';
+import abrasives from './abrasives.json';
 import bed from './bed.json';
 import boulders from './boulders.json';
 import buildingList from './buildings.json';
@@ -92,3 +93,11 @@ export const view: ViewContent = {
 
 /** Numbers and words of the page around the game. */
 export const screen: ScreenContent = { loop, start, controls, hud, saving, text };
+
+/** The same with what stones, the iron ball and trails look like. */
+export const viewWithAbrasives: ViewContent = { ...view, abrasives };
+
+/** The same seas with the numbers of abrasives in them, for a tester's game. See stones.ts. */
+export const seasWithAbrasives: readonly Content[] = seas.reduceRight<Content[]>(
+  (behind, sea) => [{ ...sea, abrasives, next: behind[0] ?? null }, ...behind], [],
+);

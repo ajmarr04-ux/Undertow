@@ -10,6 +10,8 @@ const RUNS = 500;
 const EACH = 20;
 /** The longest that a run waits for a building to fall. */
 const SECONDS = 60;
+/** Runs in each thread of the trial of abrasives. */
+const STONY = 12;
 
 it(`has every lantern inland before the first building falls, in ${RUNS} random runs`, async () => {
   const jobs = Array.from({ length: RUNS / EACH }, (_, k) => ({ from: k * EACH, to: (k + 1) * EACH, seconds: SECONDS }));
@@ -37,4 +39,14 @@ it(`has every lantern inland before the first building falls, in ${RUNS} random 
     expect(inland).toBeLessThan(fall);
   }
   for (const hamlet of [0, 1, 2, 3, 4]) expect(fell.filter((run) => run.hamlet === hamlet).length).toBeGreaterThan(80);
+});
+
+it('has every lantern inland in a trial of abrasives too, with a beach full of flints and the iron ball', async () => {
+  const jobs = Array.from({ length: 4 }, (_, k) => ({ from: k * STONY, to: (k + 1) * STONY, seconds: SECONDS, stony: true }));
+  const runs = (await inThreads<Leaving[]>('./leaving.ts', jobs)).flat();
+  const fell = runs.filter(({ fall }) => fall < Infinity);
+  const spare = fell.map(({ fall, inland }) => fall - inland).sort((a, b) => a - b);
+  console.log(`A building fell in ${fell.length} of ${runs.length}. From the last lantern inland: least ${spare.slice(0, 3).map((s) => s.toFixed(1)).join(', ')} s`);
+  expect(runs.filter(({ late, wrong }) => late > 0 || wrong !== '')).toEqual([]);
+  expect(fell.length).toBeGreaterThan(runs.length * 0.9);
 });

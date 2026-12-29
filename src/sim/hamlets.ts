@@ -236,6 +236,27 @@ function hurryOf(state: GameState, content: Content, k: number): number {
 const isIn = (state: GameState, { left, right, back }: Readonly<HamletPlan>, k: number, x: number, z: number): boolean =>
   x >= left && x <= right && z >= state.hamlets.row[k]! - state.offset && z <= state.hamlets.row[k]! - state.offset + back;
 
+/**
+ * Whether column `x`, row `z` is ground of a hamlet that people live in, or fewer than `clear` rows or columns farther
+ * out than where the cliff makes them leave. While they leave, which takes a few seconds, every column is, as what is
+ * worn anywhere makes the land slide and brings their homes nearer to the sea. In a trial of abrasives no stone does
+ * anything there: how soon the bell rings was measured with what water can wear, and stones wear faster. See `strike`
+ * in cliff.ts.
+ */
+export function isLivedOn(state: GameState, content: Content, clear: number, x: number, z: number): boolean {
+  const { hamlets, offset } = state;
+  const { rows, rings, aside } = content.hamlets;
+  for (let k = 0; k < rows.length; k++) {
+    if (hamlets.stage[k] === LEAVING) return true;
+    if (hamlets.stage[k] !== LIVED_IN) continue;
+    if (z < hamlets.row[k]! - offset - rings - clear) continue;
+    const { left, right, back } = layoutOf(state, content, k);
+    const beside = aside + rings + clear;
+    if (x >= left - beside && x <= right + beside && z <= hamlets.row[k]! - offset + back + clear) return true;
+  }
+  return false;
+}
+
 /** Whether building number `n` of the state is one of hamlet `k`. */
 export const isOf = (state: GameState, content: Content, k: number, n: number): boolean =>
   isIn(state, layoutOf(state, content, k), k, state.buildings.x[n]!, state.buildings.z[n]!);

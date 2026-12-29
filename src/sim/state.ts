@@ -15,6 +15,7 @@ import { clearReefs, createReefs, type Reefs } from './reefs';
 import { createResonance, resetResonance, type Resonance } from './resonance';
 import { createLevels, setLevels } from './upgrades';
 import { createCrossing, resetCrossing, wallFor, type Crossing } from './wall';
+import { clearAbrasives, createAbrasives, type Abrasives } from './stones';
 import { clearWood, createWood, type Wood } from './wood';
 
 /**
@@ -105,6 +106,8 @@ export interface GameState {
   readonly keepsakes: Uint8Array;
   /** The wall at the end of the sea, and the way through it. See crossing.ts. */
   readonly crossing: Crossing;
+  /** Stones, the iron ball and trails. Only in a tester's game: in any other there is not even the name. */
+  readonly abrasives?: Abrasives;
   readonly world: World;
 }
 
@@ -138,6 +141,7 @@ export function createState(content: Content, seed: number, offset = 0): GameSta
     memory: createMemory(content.memory, content.resonance),
     keepsakes: createKeepsakes(content),
     crossing: createCrossing(),
+    ...(content.abrasives && { abrasives: createAbrasives(content.abrasives, content.crabs.most) }),
     world: {
       floor: column(),
       rock: column(),
@@ -196,4 +200,5 @@ export function buildWorld(state: GameState, content: Content, seed: number, off
   resetCrossing(state, content, wallFor(content, offset, Z0));
   buildLand(state.world, content, state.seed, offset, state.crossing.wall);
   settleCoast(state, content);
+  clearAbrasives(state, content);
 }

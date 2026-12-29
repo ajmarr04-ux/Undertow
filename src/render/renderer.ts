@@ -16,6 +16,7 @@ import {
   BOULDER, BOX_FRAGMENT, BOX_VERTEX, COLUMN_FRAGMENT, COLUMN_VERTEX, CUBE_FRAGMENT, CUBE_VERTEX, PLACED, POST, REEF, RUIN,
 } from './shaders';
 import { CUBE, GOLD, ROCK, SAND, WATER, type Spray } from './spray';
+import { StoneCubes, stoneCubeCount } from './stone-cubes';
 
 /** Corners of the four faces of a box that can be seen: top, front, right and left. */
 const FACES: readonly (readonly [normal: readonly number[], corners: readonly number[][]])[] = [
@@ -34,6 +35,8 @@ const WHOLE_BOX_VERTICES = BOX_VERTICES + HIDDEN_FACES.length * 6;
 const FLOAT = Float32Array.BYTES_PER_ELEMENT;
 
 const TEXTURES = 3;
+/** What the shader reads beside the number of the layer, `hidden`, takes up so much of the way to the next one. */
+const FRACTION = 0.4;
 /** The surface of a column without water, far below everything. */
 const NO_WATER = -9;
 /** Less water than this is not drawn. */
@@ -43,6 +46,7 @@ const LEAST_WATER = 0.25;
 const CRABS = 1;
 const BOULDERS = 2;
 const REEFS = 3;
+const STONES = 4;
 
 const SPRAY_COLOURS: Readonly<Record<number, readonly [number, number, number]>> = {
   [WATER]: [0.9, 0.97, 0.95],
@@ -54,7 +58,7 @@ const SPRAY_COLOURS: Readonly<Record<number, readonly [number, number, number]>>
 const COLUMN_UNIFORMS = [
   'view', 'moon', 'time', 'glow', 'flash', 'offset', 'wide', 'rows', 'pass', 'A', 'B', 'C',
   'rockColour', 'bandColour', 'boulderColour', 'placedColour', 'reefColour', 'ruinColour', 'postColour', 'mud', 'sky', 'pointRock', 'pointSand',
-  'pointBoulder', 'pointReef', 'wall', 'wallLight', 'wallStone', 'wallSeam', 'bright',
+  'pointBoulder', 'pointReef', 'wall', 'wallLight', 'wallStone', 'wallSeam', 'bright', 'nodules', 'nodule', 'worn',
 ] as const;
 const CUBE_UNIFORMS = ['view', 'at', 'swell', 'tint', 'pale'] as const;
 const BOX_UNIFORMS = ['view', 'moon', 'sky', 'bright'] as const;
@@ -77,6 +81,9 @@ interface Resources {
   readonly boulderBuffer: WebGLBuffer;
   readonly reefBoxes: WebGLVertexArrayObject;
   readonly reefBuffer: WebGLBuffer;
+  /** Null where there are no stones. */
+  readonly stoneBoxes: WebGLVertexArrayObject | null;
+  readonly stoneBuffer: WebGLBuffer | null;
   readonly boxes: WebGLProgram;
   readonly boxUniforms: Uniforms<(typeof BOX_UNIFORMS)[number]>;
   readonly buildingBoxes: WebGLVertexArrayObject;
@@ -156,6 +163,14 @@ export class Renderer {
   private readonly boulderNumbers: Float32Array;
   private readonly reefNumbers: Float32Array;
   private readonly buildingNumbers: Float32Array;
+  /** What stones, the ball and trails look like, where there are any. */
+  private readonly abrasives: ViewContent['abrasives'];
+  private readonly stones: StoneCubes | null;
+  private readonly stoneNumbers: Float32Array;
+  /** For each layer of each sea, how far veins decide where its stones are. */
+  private readonly veined: readonly (readonly number[])[];
+  /** The colour of the stones in the rock. */
+  private readonly nodule: Colour;
   /** 1 for each column where one of the player's boulders lies. */
   private readonly own = new Uint8Array(N);
   private readonly moonNumbers = moonCubes();
@@ -206,6 +221,12 @@ export class Renderer {
     this.reefNumbers = new Float32Array(reefCubeCount(view.reef) * CUBE_NUMBERS);
     const boxes = buildingBoxCount(view.buildings, view.buildings.look, MOST_BOXES) + findBoxCount(view.keepsakes);
     this.buildingNumbers = new Float32Array(boxes * BOX_NUMBERS);
+    const { abrasives } = view;
+    this.abrasives = abrasives;
+    this.stones = abrasives ? new StoneCubes(abrasives) : null;
+    this.stoneNumbers = new Float32Array(abrasives ? stoneCubeCount(abrasives) * CUBE_NUMBERS : 0);
+    this.veined = view.seas.map(({ layers }) => layers.map(({ id }) => abrasives?.rocks[id]?.vein ?? 0));
+    this.nodule = abrasives?.kinds[0]!.colour ?? view.boulder;
     this.start();
   }
 
@@ -245,6 +266,11 @@ export class Renderer {
     const reefBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, reefBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, this.reefNumbers.byteLength, gl.DYNAMIC_DRAW);
+    const stoneBuffer = this.stones && gl.createBuffer();
+    if (stoneBuffer) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, stoneBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, this.stoneNumbers.byteLength, gl.DYNAMIC_DRAW);
+    }
     const buildingBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buildingBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, this.buildingNumbers.byteLength, gl.DYNAMIC_DRAW);
@@ -264,6 +290,8 @@ export class Renderer {
       boulderBuffer,
       reefBoxes: this.createBox(box, reefBuffer),
       reefBuffer,
+      stoneBoxes: stoneBuffer && this.createBox(box, stoneBuffer),
+      stoneBuffer,
       boxes,
       boxUniforms: findUniforms(gl, boxes, BOX_UNIFORMS),
       buildingBoxes: this.createBox(box, buildingBuffer, [3, 3, 4, 4]),
@@ -327,12 +355,14 @@ export class Renderer {
   }
 
   /** Copies the coast into `texels`, and notes what changed. */
-  private read({ world, placed }: GameState): void {
+  private read({ world, placed, abrasives, sea }: GameState): void {
     const { rock, sand, gold, capBottom, capTop, health, floor, ore, bed, water, foam } = world;
     const { cloud, rockType, boulder, coral, ruin, post } = world;
     const { firstChanged, lastChanged } = this;
     const [a, b, c] = this.texels as [Float32Array, Float32Array, Float32Array];
     const { own } = this;
+    const veined = this.veined[sea]!;
+    const deepest = this.abrasives?.trails.deepest ?? 1;
     own.fill(0);
     for (let k = 0; k < placed.count; k++) {
       for (let row = placed.z[k]! - 1; row <= placed.z[k]! + 1; row++) {
@@ -370,7 +400,8 @@ export class Renderer {
           b[k + 3] = mud;
           changedB = true;
         }
-        const layer = rockType[i]! + (boulder[i]! > 0 ? (own[i] === 1 ? PLACED : BOULDER) : coral[i]! > 0 ? REEF : post[i]! > 0 ? POST : ruin[i]! > 0 ? RUIN : 0);
+        const layer = rockType[i]! + (boulder[i]! > 0 ? (own[i] === 1 ? PLACED : BOULDER) : coral[i]! > 0 ? REEF : post[i]! > 0 ? POST : ruin[i]! > 0 ? RUIN : 0)
+          + (abrasives ? FRACTION * this.hidden(abrasives, world, veined, deepest, i) : 0);
         if (
           c[k] !== floor[i] || c[k + 1] !== ore[i] || c[k + 2] !== health[i] || c[k + 3] !== layer
         ) {
@@ -385,6 +416,17 @@ export class Renderer {
       if (changedB) this.noteRow(1, z);
       if (changedC) this.noteRow(2, z);
     }
+  }
+
+  /** How rich in stones the rock of a column is, or how deep the trail on the floor there is, from 0 to 1. */
+  private hidden(
+    { veins, trail }: NonNullable<GameState['abrasives']>, { health, capTop, rockType }: GameState['world'],
+    veined: readonly number[], deepest: number, i: number,
+  ): number {
+    // In steps, so that a trail does not send its rows again each time.
+    if (health[i] === 0 && capTop[i] === 0) return Math.round((8 * trail[i]!) / deepest) / 8;
+    const vein = veined[rockType[i]!]!;
+    return vein === 0 ? 0 : vein + veins[i]! - 1;
   }
 
   private noteRow(texture: number, z: number): void {
@@ -489,6 +531,9 @@ export class Renderer {
     gl.uniform1i(column.A, 0);
     gl.uniform1i(column.B, 1);
     gl.uniform1i(column.C, 2);
+    gl.uniform1f(column.nodules, this.abrasives?.look.nodules ?? 0);
+    gl.uniform3fv(column.nodule, this.nodule);
+    gl.uniform1f(column.worn, this.abrasives?.look.worn ?? 0);
     this.drawColumns(column.pass, 0);
     this.drawColumns(column.pass, 1);
     this.drawBuildings(resources, state, camera, effects, still, finds);
@@ -523,7 +568,7 @@ export class Renderer {
       gl.stencilFunc(gl.ALWAYS, 0, 255);
       crabCount = count;
     }
-    const boulderHeld = held && !held.seed ? held : null;
+    const boulderHeld = held && !held.seed && !held.ball ? held : null;
     let onBed = 0;
     const litBoulders = pulse.of('boulders', still);
     if (boulderHeld || state.placed.count > 0) {
@@ -542,6 +587,13 @@ export class Renderer {
       reefCount = cubes.onBed;
       const { reefBoxes, reefBuffer } = resources;
       this.drawLying(resources, reefBoxes, reefBuffer, this.reefNumbers, cubes, litReefs, REEFS);
+    }
+    let stoneCount = 0;
+    const { stoneBoxes, stoneBuffer } = resources;
+    if (this.stones && stoneBoxes && stoneBuffer && state.abrasives) {
+      const cubes = this.stones.write(state, held, this.stoneNumbers);
+      stoneCount = cubes.onBed;
+      this.drawLying(resources, stoneBoxes, stoneBuffer, this.stoneNumbers, cubes, 0, STONES);
     }
     if (spray.count > 0) {
       this.readSpray(spray, effects.glow);
@@ -575,6 +627,9 @@ export class Renderer {
     }
     if (reefCount > 0) {
       this.drawAgain(resources, resources.reefBoxes, reefCount, litReefs, REEFS, this.reefLook.throughWater);
+    }
+    if (stoneCount > 0) {
+      this.drawAgain(resources, stoneBoxes!, stoneCount, 0, STONES, this.abrasives!.look.throughWater);
     }
   }
 

@@ -16,6 +16,8 @@ export interface Held {
   readonly rest: { readonly x: number; readonly z: number } | null;
   /** It is a reef seed and not a boulder. */
   readonly seed?: true;
+  /** It is the iron ball. */
+  readonly ball?: true;
 }
 
 const WIDE = 3;

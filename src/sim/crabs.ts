@@ -1,11 +1,14 @@
 import { faceRow } from './coast';
 import { CLIFF_TOP, DEEP, DT, LOOSE_END, N, NX, NZ, SEA, TICKS_PER_SECOND } from './constants';
-import type { Content, CrabsContent } from './content';
+import type { AbrasivesContent, Content, CrabsContent } from './content';
 import {
-  behindOf, clearTaken, createPile, findPile, isFloor, take, wayTo, wayToDeep, type Pile,
+  behindOf, call, clearCalls, clearTaken, createPile, findPile, heed, isFloor, readFloor, take, wayTo, wayToDeep, wearOf,
+  type Pile,
 } from './crab-paths';
 import { addSand, load as amount, moveSand } from './sand';
+import { nextRandom } from './random';
 import type { GameState, World } from './state';
+import type { Abrasives } from './stones';
 import { wallRow } from './wall';
 
 // Crabs roam the sea floor and push loose sand into the deep. What they push stays real sand on the
@@ -39,6 +42,8 @@ export const DIGS = 6;
 /** On its way down to the floor with its load. */
 export const CARRIES = 7;
 export const POURS = 8;
+/** Only in a tester's game with trails: with no sand left it walks about, rather where others have walked. */
+export const WANDERS = 9;
 
 /** Room for as many crabs as there can be. Those past `count` are all 0. */
 export interface Crabs {
@@ -179,10 +184,18 @@ const pile: Pile = createPile();
 function look(state: GameState, content: Content, k: number): void {
   const { crabs, world } = state;
   const { pile: numbers, patience, restSeconds } = content.crabs;
+  const { abrasives } = state;
   clearTaken();
+  if (abrasives) clearCalls();
   for (let other = 0; other < crabs.count; other++) {
     if (other === k) continue;
     const doing = crabs.doing[other];
+    // Where one has found a big pile there is room for more of them, the more the bigger it is.
+    if (abrasives && (doing === GOES || doing === PUSHES) && drawTo(abrasives, content.abrasives!.crabs, other)) {
+      const at = doing === GOES ? crabs.goalZ[other]! : Math.floor(crabs.z[other]!);
+      call(doing === GOES ? crabs.goalX[other]! : Math.floor(crabs.x[other]!), at, numbers, draw, 0);
+      continue;
+    }
     if (doing === GOES) take(crabs.goalX[other]!, crabs.goalZ[other]!, numbers);
     else if (doing === PUSHES) take(Math.floor(crabs.x[other]!), Math.floor(crabs.z[other]!), numbers);
   }
@@ -194,7 +207,9 @@ function look(state: GameState, content: Content, k: number): void {
     return;
   }
   const enough = pile.at >= 0 && (crabs.backup[k] === 0 || pile.sand >= numbers.enough);
-  if (!enough && findDig(state, content, k)) {
+  if (abrasives) abrasives.found[k] = Math.max(0, pile.sand);
+  // In a game with stones it is those that wear the cliff.
+  if (!enough && !abrasives && findDig(state, content, k)) {
     crabs.backup[k] = 1;
     begin(crabs, k, CLIMBS, 0);
     return;
@@ -205,9 +220,50 @@ function look(state: GameState, content: Content, k: number): void {
     if (enough) crabs.backup[k] = 0;
     setGoal(crabs, k, pile.behind, pile.way);
     begin(crabs, k, GOES, patience.walk);
-  } else {
+  } else if (!abrasives || !wander(state, content, k)) {
     begin(crabs, k, LOOKS, restSeconds);
   }
+}
+
+/** How much more a pile draws others, for `call`. */
+const draw = new Float32Array(1);
+
+/** Whether the pile that crab `k` has found is big enough to draw others, and how much, in `draw`. */
+function drawTo({ found }: Abrasives, { big, full, pull }: AbrasivesContent['crabs'], k: number): boolean {
+  draw[0] = pull * Math.min(1, found[k]! / full);
+  return found[k]! >= big;
+}
+
+/** How many ways a crab that wanders thinks of. */
+const THOUGHTS = 6;
+
+/** Crab `k` walks to some place not far away, one of a few, and rather along a way that is worn. */
+function wander(state: GameState, content: Content, k: number): boolean {
+  const { crabs, world } = state;
+  const abrasives = state.abrasives!;
+  const { least, most, chance } = content.abrasives!.crabs.wander;
+  const { rng } = abrasives;
+  const here = cellOf(crabs, k);
+  readFloor(world, false);
+  let best = -1;
+  let worth = 0;
+  for (let n = 0; n < THOUGHTS; n++) {
+    const angle = nextRandom(rng) * Math.PI * 2;
+    const far = least + (most - least) * nextRandom(rng);
+    const x = Math.round(crabs.x[k]! + Math.cos(angle) * far);
+    const z = Math.round(crabs.z[k]! + Math.sin(angle) * far);
+    const luck = chance * nextRandom(rng);
+    if (x < 0 || x >= WIDTH || z < FIRST || z >= LOOSE) continue;
+    const goal = z * WIDTH + x;
+    const worn = wearOf(here, goal, abrasives)[0]!;
+    if (worn < 0 || worn + luck <= worth) continue;
+    worth = worn + luck;
+    best = goal;
+  }
+  if (best < 0) return false;
+  setGoal(crabs, k, best, best);
+  begin(crabs, k, WANDERS, content.crabs.patience.walk);
+  return true;
 }
 
 /** Begins to push all that lies on the way to the deep, with what little is left on its back. */
@@ -229,7 +285,8 @@ function beginPush(state: GameState, { patience }: CrabsContent, k: number): voi
  * Shoves the sand under and in front of the claws of crab `k` one column on. It moves `load` of sand as
  * fast as the crab goes, or more sand so much slower. Returns whether there was enough to go on with.
  */
-function shove({ world, crabs }: GameState, content: CrabsContent, k: number): boolean {
+function shove(state: GameState, content: CrabsContent, k: number): boolean {
+  const { world, crabs, abrasives } = state;
   const { rock, sand } = world;
   const { half, ahead, behind, cup, climb } = content.claws;
   const x = crabs.x[k]!;
@@ -242,6 +299,7 @@ function shove({ world, crabs }: GameState, content: CrabsContent, k: number): b
   // From the front to the back, so that no sand is moved twice.
   const backX = headX < 0 ? 1 : -1;
   const backZ = headZ < 0 ? 1 : -1;
+  const goods = abrasives && abrasives.stones.count > 0 ? abrasives.goods : null;
   let lies = 0;
   let share = 0;
   // First all is added up, and then each column gives its share of what the crab can move.
@@ -253,7 +311,8 @@ function shove({ world, crabs }: GameState, content: CrabsContent, k: number): b
         const column = middleX + c * backX;
         if (column < 0 || column >= WIDTH) continue;
         const i = row * WIDTH + column;
-        if (sand[i]! < 0.01 || !isFloor(world, i)) continue;
+        const stony = goods !== null && goods[i]! > 0;
+        if ((sand[i]! < 0.01 && !stony) || !isFloor(world, i)) continue;
         const dx = column + 0.5 - x;
         const dz = row + 0.5 - z;
         const forward = dx * headX + dz * headZ;
@@ -261,6 +320,7 @@ function shove({ world, crabs }: GameState, content: CrabsContent, k: number): b
         if (forward < -behind || forward > ahead || Math.abs(aside) > half) continue;
         if (pass === 0) {
           lies += sand[i]!;
+          if (stony) lies += goods[i]!;
           continue;
         }
         // The claws are cupped: what lies to the side also goes toward the middle.
@@ -288,7 +348,35 @@ function shove({ world, crabs }: GameState, content: CrabsContent, k: number): b
       share = Math.min(1, (content.load * content.walk.push * content.pace * STEP) / lies);
     }
   }
+  if (goods !== null) shoveStones(state, content, k, share > 0.99);
   return lies >= content.claws.least;
+}
+
+/** The light stones that lie before the claws of crab `k` go along with it, unless it has more sand than it can move. */
+function shoveStones({ world, crabs, abrasives }: GameState, content: CrabsContent, k: number, free: boolean): void {
+  const { stones, goods } = abrasives!;
+  const { x, z, count } = stones;
+  const { half, ahead, behind } = content.claws;
+  const crabX = crabs.x[k]!;
+  const crabZ = crabs.z[k]!;
+  const headX = crabs.headX[k]!;
+  const headZ = crabs.headZ[k]!;
+  const long = content.walk.push * content.pace * STEP * (free ? 1 : 0.5);
+  for (let n = 0; n < count; n++) {
+    const dx = x[n]! - crabX;
+    const dz = z[n]! - crabZ;
+    const forward = dx * headX + dz * headZ;
+    if (forward < -behind || forward > ahead) continue;
+    const aside = dz * headX - dx * headZ;
+    if (aside > half || aside < -half) continue;
+    // Only what lies there, and is no heavier than a crab can push.
+    if (goods[(z[n]! | 0) * WIDTH + (x[n]! | 0)] === 0 || stones.y[n]! > crabs.y[k]! + ahead) continue;
+    const nextX = x[n]! + headX * long;
+    const nextZ = z[n]! + headZ * long;
+    if (nextX < 0.5 || nextX > WIDTH - 0.5 || (nextZ >= FIRST && !isFloor(world, (nextZ | 0) * WIDTH + (nextX | 0)))) continue;
+    x[n] = nextX;
+    z[n] = nextZ;
+  }
 }
 
 /** Whether crab `k` faces about the way it is to push. If not, it turns that way. */
@@ -354,6 +442,13 @@ function go(state: GameState, content: CrabsContent, k: number): void {
   const way = wayTo(world, cellOf(crabs, k), goal);
   if (way < 0) begin(crabs, k, LOOKS, 0);
   else setGoal(crabs, k, goal, way);
+}
+
+/** Crab `k` walks about. A new pile is seen at the end of the way, which is never long. */
+function stroll(state: GameState, content: CrabsContent, k: number): void {
+  const { crabs } = state;
+  const went = walk(state, content, k, true, false);
+  if (went !== ONWARD || --crabs.left[k]! <= 0) begin(crabs, k, LOOKS, 0);
 }
 
 /** Crab `k` climbs over what shuts it in. `left` is 1 once it is off the floor. */
@@ -821,6 +916,7 @@ export function stepCrabs(state: GameState, content: Content, loosened: Loosened
   crabs.count = wanted;
   // Only one looks around in a step, so that no step takes much longer than another.
   let looked = false;
+  heed(state.abrasives ?? null, content.abrasives?.trails);
   for (let k = 0; k < crabs.count; k++) {
     if (crabs.doing[k] === ARRIVES) arrive(state, content, k);
     leaveFallen(state, content, k);
@@ -854,6 +950,9 @@ export function stepCrabs(state: GameState, content: Content, loosened: Loosened
         settle(state, numbers, k);
         pour(state, numbers, k);
         break;
+      case WANDERS:
+        stroll(state, numbers, k);
+        break;
       default:
         settle(state, numbers, k);
         if (crabs.left[k]! > 0) crabs.left[k]!--;
@@ -863,6 +962,7 @@ export function stepCrabs(state: GameState, content: Content, loosened: Loosened
         }
     }
   }
+  heed(null, undefined);
   loosenSand(state, numbers, loosened);
 }
 

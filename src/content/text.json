@@ -32,6 +32,12 @@
     "kept": "The reef seed is in your hand. Drag it from there.",
     "washed": "The deep took a reef. Its seed is in your hand."
   },
+  "ball": {
+    "hand": "The iron ball is in your hand: {}. Drag it out.",
+    "noRoom": "No room there. Drag the ball from your hand instead.",
+    "kept": "The ball is in your hand. Drag it from there.",
+    "returned": "The deep gave the ball back. Drag it from your hand."
+  },
   "views": { "left": "Turn the view left", "right": "Turn the view right" },
   "away": {
     "title": "While you were away, the sea brought in",

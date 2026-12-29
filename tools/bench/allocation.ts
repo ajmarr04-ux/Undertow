@@ -137,3 +137,14 @@ judgeBay('a bay with a hamlet that people leave, and the jetty of another', sett
 }, WARM_UP_HAMLETS);
 console.log(`${walked.people} people were still on their way as the stretches ended, and a jetty stood ${walked.jetties} times as they began`);
 if (walked.people === 0 || walked.jetties === 0) throw new Error('nobody left, or there was no jetty');
+
+// A trial of abrasives: the same with 250 stones, the iron ball and trails. The code of the bay itself has long been
+// compiled by now.
+const stony = new Bay(1, true, true, 0, true, true, false, true);
+let thrown = 0;
+judgeBay('a bay full of stones and crabs that wear trails', stony, () => {
+  thrown += stony.strew();
+});
+const { struck, trail } = stony.sim.state.abrasives!;
+console.log(`${thrown} stones were thrown in, and took ${struck.toFixed(0)} health`);
+if (struck < 100 || !trail.some((deep) => deep > 0.5)) throw new Error('no stone struck, or there is no trail');

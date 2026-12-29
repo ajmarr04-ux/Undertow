@@ -2,6 +2,13 @@ import type { SaveContent } from '../save/content';
 import type { Lesson } from '../save/learned';
 import type { HintNumbers } from './hints';
 
+/** What a tester's game begins with. */
+export interface Beginning {
+  readonly rows: number;
+  readonly resonance: number;
+  readonly upgrades: Readonly<Record<string, number>>;
+}
+
 export interface ScreenContent {
   readonly loop: {
     /** Most seconds of play made up for in one frame. */
@@ -16,11 +23,9 @@ export interface ScreenContent {
     /** Most levels that `?resonance=` gives. */
     readonly maxResonance: number;
     /** What a tester's game shortly before the wall begins with. */
-    readonly wall: {
-      readonly rows: number;
-      readonly resonance: number;
-      readonly upgrades: Readonly<Record<string, number>>;
-    };
+    readonly wall: Beginning;
+    /** The same for the trial of abrasives, in flint chalk. */
+    readonly abrasives: Beginning & { readonly stones: number };
   };
   readonly controls: {
     /** Columns the moon moves for each column the finger does. */
@@ -90,6 +95,13 @@ export interface ScreenContent {
       readonly noRoom: string;
       readonly kept: string;
       readonly washed: string;
+    };
+    /** The same about the iron ball. */
+    readonly ball: {
+      readonly hand: string;
+      readonly noRoom: string;
+      readonly kept: string;
+      readonly returned: string;
     };
     /** Names of the two arrows, for screen readers. */
     readonly views: { readonly left: string; readonly right: string };

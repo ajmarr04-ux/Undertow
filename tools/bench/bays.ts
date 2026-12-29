@@ -1,4 +1,4 @@
-import { content } from '../../src/content';
+import { content, seasWithAbrasives } from '../../src/content';
 import { placeRows } from '../../src/sim/building-rows';
 import { clearBuildings } from '../../src/sim/buildings';
 import { DT, NX, NZ, ROWS_PER_METRE, TILES } from '../../src/sim/constants';
@@ -11,6 +11,7 @@ import { putDown } from '../../src/sim/placed';
 import { growTo, plant, sandForHeight } from '../../src/sim/reefs';
 import { createAwake, wakeTiles } from '../../src/sim/sleep';
 import { createState } from '../../src/sim/state';
+import { addStone, next } from '../../src/sim/stones';
 
 /** Levels of a player with several upgrades, whose swings the moon writes down, and with all the crabs there can be. */
 const LEVELS = { 'moon.mass': 10, 'memory.unlock': 1 };
@@ -53,13 +54,14 @@ export class Bay {
    * does, as it will for a player with the upgrades of that time, so that it falls and slumps. A busy
    * bay is full of crabs, but for `crabs` as false, and has every boulder and every reef there can be in front
    * of the moon, but for `structures` as false. Hamlets come with the land, but for `settled` as false.
+   * With `stony` it is a trial of abrasives, with as many stones as `strew` is told to keep there.
    */
-  constructor(coast: number, busy: boolean, sleeping: boolean, metres = 0, crabs = busy, structures = busy, settled = true) {
+  constructor(coast: number, busy: boolean, sleeping: boolean, metres = 0, crabs = busy, structures = busy, settled = true, stony = false) {
     const rows = metres * ROWS_PER_METRE;
     const { undercut } = cliff;
     const { hardness } = layers.list[layerAtDepth(layers, rows)]!;
     const numbers: Content = {
-      ...content,
+      ...(stony ? seasWithAbrasives[0]! : content),
       cliff: { ...cliff, undercut: { ...undercut, rate: undercut.rate * hardness } },
       sleep: { ...sleep, enabled: sleeping },
       hamlets: {
@@ -115,6 +117,18 @@ export class Bay {
   letGo(): void {
     this.busy = false;
     Object.assign(this.input, { held: false, moveX: 0, moveZ: 0 });
+  }
+
+  /** Throws flints into the water before the moon until there are as many as there can be. Returns how many that takes. */
+  strew(): number {
+    const { stones } = this.sim.state.abrasives!;
+    const missing = stones.kind.length - stones.count;
+    for (let k = 0; k < missing; k++) {
+      Object.assign(next, { x: NX / 2 - 40 + (k * 7) % 80, y: 14, z: 20 + (k * 3) % 28, alongX: 0, alongZ: 0, up: 0 });
+      Object.assign(next, { size: 1.5, sand: 1.5, gold: 0 });
+      addStone(this.sim.state, 0);
+    }
+    return missing;
   }
 
   /** Puts buildings on the coast until there are as many as there can be. Returns how many there are. */

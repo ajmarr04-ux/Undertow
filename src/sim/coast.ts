@@ -12,6 +12,9 @@ import { mixSeed } from './noise';
 import { addSand, load } from './sand';
 import type { GameState, World } from './state';
 import { wallRow } from './wall';
+import { slideBall } from './ball';
+import { slideStones } from './stones';
+import { liftTrails, slideTrails } from './trails';
 import { slideWood } from './wood';
 
 // Copies, for speed. See water.ts.
@@ -99,6 +102,7 @@ function slideRow(state: GameState, content: Content): void {
   liftPlaced(state, content.boulders);
   liftReefs(state, content.reef);
   liftJetties(state, content.hamlets);
+  liftTrails(state);
   // The wall comes with its bed, and with the sea behind it.
   const front = wallRow(state);
   for (let z = FIRST; z < Math.min(ROWS - 1, front); z++) {
@@ -134,6 +138,7 @@ function slideRow(state: GameState, content: Content): void {
   clearLastRow(world);
   if (front < ROWS) layWallRow(state, content, mixed);
   else for (let x = 0; x < WIDTH; x++) layRock(world, content, mixed, (ROWS - 1) * WIDTH + x, x, ROWS - 1 + state.offset);
+  slideTrails(state);
   slideBoulders(state, content);
   slidePlaced(state, content.boulders);
   slideReefs(state, content.reef);
@@ -141,6 +146,8 @@ function slideRow(state: GameState, content: Content): void {
   slideBuildings(state);
   slideWood(state);
   slideHamlets(state, content);
+  slideStones(state, content);
+  slideBall(state, content);
 }
 
 /**

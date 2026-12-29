@@ -66,6 +66,7 @@ export type Colour = readonly number[];
 
 /** What one layer of rock looks like. */
 export interface LayerLook {
+  readonly id: string;
   readonly colour: Colour;
   /** Of the thin bands in it. */
   readonly band: Colour;
@@ -164,6 +165,15 @@ export interface SprayContent {
     readonly drops: number;
     readonly above: number;
     readonly spread: number;
+    readonly sideways: number;
+    readonly up: Draw;
+    readonly out: Draw;
+  };
+  /** From each place where a stone or the ball strikes rock: more the harder it does. */
+  readonly blow: {
+    readonly least: number;
+    readonly perForce: number;
+    readonly most: number;
     readonly sideways: number;
     readonly up: Draw;
     readonly out: Draw;
@@ -275,7 +285,29 @@ export interface WallLook {
   };
 }
 
+/** Stones, the iron ball and trails. Only in a tester's game. Sizes are in voxels. */
+export interface AbrasivesLook {
+  readonly most: number;
+  readonly kinds: readonly { readonly colour: Colour; readonly rind: Colour }[];
+  readonly rocks: Readonly<Record<string, { readonly kind: string; readonly vein: number } | undefined>>;
+  readonly ball: { readonly wide: number; readonly colour: Colour; readonly rust: Colour };
+  readonly trails: { readonly deepest: number };
+  readonly look: {
+    /** A stone is drawn so much wider than it is. */
+    readonly grows: number;
+    /** As with boulders. */
+    readonly above: number;
+    readonly throughWater: number;
+    /** The richest rock shows stones in this share of its voxels, two by two. */
+    readonly nodules: number;
+    /** The floor of the deepest trail is so much darker. */
+    readonly worn: number;
+  };
+}
+
 export interface ViewContent {
+  /** Left out where there are none. */
+  readonly abrasives?: AbrasivesLook;
   readonly wall: WallContent & WallLook;
   readonly keepsakes: KeepsakesLook;
   readonly camera: CameraContent;

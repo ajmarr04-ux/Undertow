@@ -335,6 +335,13 @@ header b {
   right: calc(var(--side) + max(8px, env(safe-area-inset-right)));
 }
 
+/* Over the boulders. */
+#ball {
+  right: calc(var(--side) + max(8px, env(safe-area-inset-right)));
+  margin-bottom: 56px;
+  color: #aab3c9;
+}
+
 #seeds {
   left: max(8px, env(safe-area-inset-left));
   color: #ff9aa2;

@@ -5,5 +5,11 @@
     "rows": 701,
     "resonance": 5,
     "upgrades": { "moon.mass": 5, "moon.reach": 4, "cliff.salt": 8, "cliff.weight": 2, "crab.count": 6 }
+  },
+  "abrasives": {
+    "rows": 220,
+    "stones": 40,
+    "resonance": 3,
+    "upgrades": { "moon.mass": 4, "cliff.salt": 2, "crab.count": 6 }
   }
 }
