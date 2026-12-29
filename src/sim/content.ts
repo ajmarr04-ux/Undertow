@@ -1027,7 +1027,9 @@ export interface AbrasivesContent {
   readonly hit: {
     /** Slower than this it does nothing. */
     readonly least: number;
-    /** Health of rock that a hit takes, for the weight of the stone and the square of its speed. */
+    /** A stone that strikes no faster than this only knocks: it wears, and the rock does not. */
+    readonly breaks: number;
+    /** Health of rock that a hit takes, for the weight of the stone and the square of what it is faster than that. */
     readonly rate: number;
     /** Low rock that is in the way is planed by so many voxels for each health that whole cliff would lose. */
     readonly plane: number;

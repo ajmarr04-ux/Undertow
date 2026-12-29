@@ -3,15 +3,15 @@
   "least": 0.5,
   "gravity": 40,
   "undertow": 0.03,
-  "lift": { "rate": 0.4, "reach": 3 },
-  "surge": { "from": 8, "least": 1, "share": 5, "up": 0.6, "highest": 36 },
-  "bed": { "slack": 0.25, "hold": 0.8, "roll": 0.5, "climb": 1, "bounce": 0.35, "smooth": 0.4 },
-  "hit": { "least": 4, "rate": 0.065, "plane": 0.6, "bounce": 0.4, "wear": 0.06, "chip": 0.04, "clear": 4 },
+  "lift": { "rate": 0.12, "reach": 3 },
+  "surge": { "from": 8, "least": 1, "share": 2.4, "up": 0.6, "highest": 36 },
+  "bed": { "slack": 0.1, "hold": 0.8, "roll": 0.5, "climb": 1, "bounce": 0.35, "smooth": 0.4 },
+  "hit": { "least": 4, "breaks": 10, "rate": 0.005, "plane": 0.6, "bounce": 0.4, "wear": 0.02, "chip": 0.04, "clear": 4 },
   "grind": 0.0004,
-  "pile": { "pack": 0.75, "slows": 20, "sides": 1, "shelter": 1, "wedge": 10, "catches": 0.08, "still": 3 },
+  "pile": { "pack": 0.75, "slows": 60, "sides": 1, "shelter": 0.75, "wedge": 4, "catches": 0.08, "still": 3 },
   "kinds": [
     {
-      "id": "flint", "density": 2.6, "soaks": 0, "soaked": 2.6, "drag": 1, "hardness": 14, "blunt": 0.35, "dulls": 2, "sand": 0.5,
+      "id": "flint", "density": 2.6, "soaks": 0, "soaked": 2.6, "drag": 1, "hardness": 14, "blunt": 0.35, "dulls": 2, "sand": 0.25,
       "colour": [0.13, 0.15, 0.24], "rind": [0.93, 0.94, 0.96]
     },
     {
@@ -26,8 +26,8 @@
   "veins": { "sizeX": 13, "sizeZ": 9, "shiftX": 70, "shiftZ": 20, "from": 0.45, "full": 0.75, "least": 0.12 },
   "rocks": {
     "chalk": { "kind": "rubble", "chance": 0.03, "size": { "min": 1, "span": 0.9 }, "crowd": 50, "vein": 0 },
-    "flint-chalk": { "kind": "flint", "chance": 0.05, "size": { "min": 1.1, "span": 0.9 }, "crowd": 50, "vein": 1 },
-    "packed-clay": { "kind": "flint", "chance": 0.045, "size": { "min": 1.1, "span": 0.8 }, "crowd": 1, "vein": 0.6 }
+    "flint-chalk": { "kind": "flint", "chance": 0.2, "size": { "min": 1.3, "span": 1.1 }, "crowd": 50, "vein": 1 },
+    "packed-clay": { "kind": "flint", "chance": 0.2, "size": { "min": 1.3, "span": 1.1 }, "crowd": 1, "vein": 0.6 }
   },
   "share": 0.9,
   "drift": { "kind": "pumice", "seconds": { "min": 6, "span": 10 }, "count": { "min": 1, "span": 3 }, "size": { "min": 1.2, "span": 0.8 }, "row": 8, "spread": 5 },

@@ -85,7 +85,7 @@ function hit(state: GameState, content: Content, k: number, i: number, j: number
   const abrasives = state.abrasives!;
   const { stones } = abrasives;
   const numbers = content.abrasives!;
-  const { least, rate, wear: wears, chip } = numbers.hit;
+  const { least, breaks, rate, wear: wears, chip } = numbers.hit;
   const speed = striking[0]!;
   // Above the edge of the cliff there is nothing to strike. It only falls back.
   if (speed < least || stones.y[k]! >= Math.max(world.rock[j]! + world.sand[j]!, world.capTop[j]!)) return;
@@ -93,8 +93,9 @@ function hit(state: GameState, content: Content, k: number, i: number, j: number
   const { hardness } = content.layers.list[world.rockType[j]!]!;
   const bites = kind.hardness / (kind.hardness + hardness);
   const size = stones.size[k]!;
-  if (world.rock[j]! > world.floor[j]!) {
-    blow[FORCE] = rate * size * size * size * kind.density * speed * speed * stones.sharp[k]! * bites;
+  const fast = speed - breaks;
+  if (fast > 0 && world.rock[j]! > world.floor[j]!) {
+    blow[FORCE] = rate * size * size * size * kind.density * fast * fast * stones.sharp[k]! * bites;
     blow[LOW] = stones.y[k]!;
     blow[HIGH] = stones.y[k]! + size;
     const low = blow[LOW]!;
@@ -198,6 +199,11 @@ function stepStones(state: GameState, content: Content): void {
     let speedX = alongX[k]!;
     let speedZ = alongZ[k]!;
     let speedY = up[k]!;
+    // It came to be in this water. What a fall throws out must not strike the stones that come of the same fall.
+    if (age[k] === 1) {
+      wasX[k] = waterX;
+      wasZ[k] = waterZ;
+    }
     const quickX = waterX - wasX[k]!;
     const quickZ = waterZ - wasZ[k]!;
     const quick = Math.sqrt(quickX * quickX + quickZ * quickZ);

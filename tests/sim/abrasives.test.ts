@@ -121,12 +121,14 @@ describe('matter', () => {
     const rough = { ...alone, abrasives: { ...alone.abrasives!, grind: 0.02, lift: { rate: 0, reach: 1 } } };
     const state = createState(rough, 1, FLINT_CHALK);
     for (let k = 0; k < 20; k++) put(state, rough, 60 + 4 * k, 24.5, { size: 1 + k / 20 });
+    // It would break rock, which leaves sand of its own.
+    toHand(state, state.abrasives!.ball);
     const before = sandIn(state);
     const { stones, news } = state.abrasives!;
     let [worn, blunted] = [0, 1];
     for (let t = 0; t < 60 * 60 && stones.count > 0; t++) {
       state.tick++;
-      const there = Math.floor(t / 90) % 2 === 0 ? 24 : -24;
+      const there = Math.floor(t / 90) % 2 === 0 ? 36 : -36;
       run(state, there, 0);
       stepAbrasives(state, rough);
       for (let n = 0; n < news.ended; n++) if (news.why[n] === WORN) worn++;
@@ -175,7 +177,7 @@ describe('a hit', () => {
     new Sim(alone, state).step({ held: false, moveX: 0, moveZ: 0 }, []);
     state.world.flowX.fill(0);
     state.world.flowZ.fill(0);
-    const { size = 0.8, speed = 7, kind = 'flint', sharp = 1 } = what;
+    const { size = 0.8, speed = 14, kind = 'flint', sharp = 1 } = what;
     const k = put(state, alone, MIDDLE + 0.5, faceRow(state.world, MIDDLE) - 0.05, { size, kind, alongZ: speed, y: 20 });
     state.abrasives!.stones.sharp[k] = sharp;
     for (let t = 0; t < 4; t++) stepAbrasives(state, alone);
@@ -185,11 +187,12 @@ describe('a hit', () => {
   it('does more the faster, the heavier, the harder and the sharper the stone is', () => {
     const plain = hitWith({});
     expect(plain).toBeGreaterThan(0);
-    expect(hitWith({ speed: 10 })).toBeGreaterThan(plain * 1.3);
+    expect(hitWith({ speed: 20 })).toBeGreaterThan(plain * 1.3);
     expect(hitWith({ size: 1.1 })).toBeGreaterThan(plain * 1.3);
     expect(hitWith({ kind: 'rubble' })).toBeLessThan(plain * 0.7);
     expect(hitWith({ sharp: numbers.kinds[0]!.blunt })).toBeLessThan(plain * 0.7);
     expect(hitWith({ speed: numbers.hit.least - 1 })).toBe(0);
+    expect(hitWith({ speed: numbers.hit.breaks - 1 })).toBe(0);
   });
 
   it('leaves nothing behind for the water, which goes on to break rock at the tide line only', () => {
@@ -258,32 +261,38 @@ describe('a hit', () => {
 
 describe('on the beat', () => {
   it('flints come out of the cliff, go out and in with the water and strike the rock', () => {
-    const sim = game(alone, FLINT_CHALK);
-    const step = onBeat(sim);
-    const { stones, news, ball } = sim.state.abrasives!;
-    let [hits, there] = [0, 0];
-    /** The farthest out that each stone has been since it last came in. */
-    const out = new Float32Array(numbers.most).fill(99);
-    for (let t = 0; t < 60 * 60; t++) {
-      const { offset } = sim.state;
-      step();
-      expect(stones.count).toBeLessThanOrEqual(numbers.most);
-      expect(ball.out === 0 || ball.z > DEEP).toBe(true);
-      hits += news.blows;
-      // Then another stone may have the number of the one that is gone.
-      if (news.ended > 0 || sim.state.offset !== offset) out.fill(99);
-      for (let k = 0; k < stones.count; k++) {
-        if (stones.z[k]! > out[k]! + 10) {
-          there++;
-          out[k] = stones.z[k]!;
+    const coasts = [1, 2];
+    let [made, there, hits, struck] = [0, 0, 0, 0];
+    for (const seed of coasts) {
+      const sim = game(alone, FLINT_CHALK, seed);
+      const step = onBeat(sim);
+      const { stones, news, ball } = sim.state.abrasives!;
+      /** The farthest out that each stone has been since it last came in. */
+      const out = new Float32Array(numbers.most).fill(99);
+      for (let t = 0; t < 60 * 60; t++) {
+        const { offset } = sim.state;
+        step();
+        expect(stones.count).toBeLessThanOrEqual(numbers.most);
+        expect(ball.out === 0 || ball.z > DEEP).toBe(true);
+        hits += news.blows;
+        // Then another stone may have the number of the one that is gone.
+        if (news.ended > 0 || sim.state.offset !== offset) out.fill(99);
+        for (let k = 0; k < stones.count; k++) {
+          if (stones.z[k]! > out[k]! + 10) {
+            there++;
+            out[k] = stones.z[k]!;
+          }
+          out[k] = Math.min(out[k]!, stones.z[k]!);
         }
-        out[k] = Math.min(out[k]!, stones.z[k]!);
       }
+      made += sim.state.abrasives!.made;
+      struck += sim.state.abrasives!.struck;
     }
-    expect(sim.state.abrasives!.made).toBeGreaterThan(20);
-    expect(there).toBeGreaterThan(5);
-    expect(hits).toBeGreaterThan(20);
-    expect(sim.state.abrasives!.struck).toBeGreaterThan(50);
+    // How many there are to strike it differs a lot from coast to coast in the first minute.
+    expect(made).toBeGreaterThan(20 * coasts.length);
+    expect(there).toBeGreaterThan(5 * coasts.length);
+    expect(hits).toBeGreaterThan(20 * coasts.length);
+    expect(struck).toBeGreaterThan(50 * coasts.length);
   });
 
   it('a beach of stones shelters the cliff behind it in a moderate sea', () => {

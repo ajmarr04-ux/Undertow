@@ -16,7 +16,8 @@
     "e2e": "playwright test --project=e2e --trace off",
     "shots": "vite build && playwright test --project=shots --trace off",
     "bench": "tsx tools/bench/speed.ts",
-    "bot": "tsx tools/bot/run.ts"
+    "bot": "tsx tools/bot/run.ts",
+    "emergence": "tsx tools/bot/emergence.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
