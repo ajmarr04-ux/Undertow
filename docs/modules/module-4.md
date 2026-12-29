@@ -2,7 +2,7 @@
 
 Tools, hamlets and the first crossing: a complete 2.5 hour game.
 
-Do the sessions in order. Spec sections are in `docs/spec.md`.
+Do the sessions in the order in which they stand here. Spec sections are in `docs/spec.md`.
 
 ## 4.1 Boulders
 
@@ -92,6 +92,37 @@ The wall, the 90% rule, the 5 crests, the flood, the slide to a new coast, the c
 - [x] The crossing check in section 12 passes
 - [x] The moon can be dragged through the whole crossing
 - [x] A save made in the middle of a crossing loads correctly
+
+## 4.10 Emergence
+
+- **Builder:** `session-builder`
+- **Read:** spec 6.1, 6.9
+
+Comes before 4.8. The numbers of 4.8 and 4.9 stay, as other documents refer to them. Work on the behaviours of 6.9 that the trial did not show, still behind `?abrasives`: beaches, coves, water along trails, and playing that beats waiting.
+
+Keep measuring short: 2 coasts of 3 minutes while trying things, 4 coasts of 5 minutes once at the end, in threads. At most 3 tries at each behaviour. One that still does not arise is reported, and not scripted.
+
+**Done when**
+
+- [ ] Every target of 6.9 is measured in one short report that can be run again, and each that is missed is named with the reason
+- [ ] At least two of these three arise in ordinary play: beaches that form and are stripped, coves that dig and then choke, water that is faster along trails
+- [ ] On the beat carves more than casual play, and casual play more than idling, in flint chalk and in packed clay
+- [ ] Without `?abrasives` the game plays exactly as before
+
+## 4.11 Abrasives in the game
+
+- **Builder:** `session-builder`
+- **Read:** spec 6.1, 6.9, 7, 11.2
+
+Comes after 4.10 and before 4.8. Stones, the iron ball and the new crabs in every game. Saving, the ball in the shop, and the four upgrades of 6.9 with prices and rows in section 7.
+
+**Done when**
+
+- [ ] An older save loads, and stones, ball and trails survive a save and a load
+- [ ] The ball is bought once and never lost, not in a crossing either
+- [ ] Each of the four upgrades has a test that its effect shows in the sim
+- [ ] The first chalk plays as before until the first stones fall, and a new game is never stuck
+- [ ] Nobody is late in the hamlet check, and all 200 crossings pass
 
 ## 4.8 Tune the first sea
 
