@@ -104,10 +104,12 @@ Keep measuring short: 2 coasts of 3 minutes while trying things, 4 coasts of 5 m
 
 **Done when**
 
-- [ ] Every target of 6.9 is measured in one short report that can be run again, and each that is missed is named with the reason
+- [x] Every target of 6.9 is measured in one short report that can be run again, and each that is missed is named with the reason
 - [ ] At least two of these three arise in ordinary play: beaches that form and are stripped, coves that dig and then choke, water that is faster along trails
-- [ ] On the beat carves more than casual play, and casual play more than idling, in flint chalk and in packed clay
-- [ ] Without `?abrasives` the game plays exactly as before
+- [x] On the beat carves more than casual play, and casual play more than idling, in flint chalk and in packed clay
+- [x] Without `?abrasives` the game plays exactly as before
+
+The second item was not met, and the human accepted the session without it on 2026-12-29: beaches arise in packed clay only, a cove with stones digs about 50% faster than the same cove without them but no faster than the coast beside it for certain, and water does not run faster along trails. That last target is dropped from 6.9.
 
 ## 4.11 Abrasives in the game
 

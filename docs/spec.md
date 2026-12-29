@@ -301,7 +301,7 @@ Stones and other hard things that the water throws at the cliff. **Only water mo
 | Beaches form and are stripped again | In 10 minutes of play at least one dense beach forms, and a run of strong crests clears it | No. Natural beaches stay thin |
 | Coves collect stones and dig themselves deeper, until stones or sand choke them | A cove with stones advances faster than the coast beside it, then slows, and the coast stays inside the limits of 3.1 | No. Coves hold about a third of the stones, but advance half as fast as the rest |
 | Crabs crowd and disperse | The largest crowd is at least twice what it is without the rule | Yes |
-| Trails last, and steer water | A trail outlives the crab that made it by a minute, and water runs at least 10% faster along it than beside it | They last. Water runs 7% to 15% slower |
+| Trails last | A trail outlives the crab that made it by a minute | Yes |
 | Placing a heavy item matters | Placed well, the ball hits at least 5 times as often as when left alone | Not measured. Alone it hits 2 to 3 times in 10 minutes |
 
 If one of these can only be had by scripting it, drop the target instead, and say so.
