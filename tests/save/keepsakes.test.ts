@@ -14,6 +14,7 @@ import { createState, type GameState } from '../../src/sim/state';
 import { STANDS } from '../../src/sim/wall';
 import { seeOut } from '../sim/hamlet-coast';
 import { goldFrom } from '../sim/keepsake-gold';
+import { bare, hashBeforeStones } from './before-stones';
 import { context, play } from './games';
 
 const MOST = screen.start.maxResonance;
@@ -40,16 +41,17 @@ const fixture = (name: string): string => readFileSync(new URL(name, import.meta
 describe('a save of version 10', () => {
   // Written by the code of session 4.5, from a coast on which two hamlets have fallen and the third has been left, with
   // 87.5 gold, crabs, a fine sieve and resonance. It is never to be written again. The numbers were worked out by that
-  // code too: the hash of the state as it loads it, and again after 900 steps.
+  // code too: the hash of the state as it loads it. That after 900 steps is from the code of session 4.10, with all crabs
+  // sold, as they do other things now, and played here where no rock holds a stone.
   const file = fixture('version-10.json');
   const LOADED = 3270527568;
-  const PLAYED = 1639292248;
-  const without = (state: GameState): number => {
+  const PLAYED = 171235244;
+  const without = (state: GameState, crabs?: number[][]): number => {
     // Nor had it a wall, a second sea or Flick. See crossing.test.ts.
     const { keepsakes, sea, crossing, flick, ...rest } = state;
     expect(keepsakes).toHaveLength(36);
     expect([sea, crossing.stage, flick.speedX, flick.speedZ]).toEqual([0, STANDS, 0, 0]);
-    return hashState(rest as unknown as GameState);
+    return hashBeforeStones(rest, crabs);
   };
 
   it('keeps all it had, and the hamlets that were down leave theirs now', () => {
@@ -78,8 +80,9 @@ describe('a save of version 10', () => {
 
   it('plays on as it did before there were keepsakes, to the last bit of all else', () => {
     const back = restored(ok(file));
-    expect(without(back)).toBe(LOADED);
-    play(back, 5, 900);
+    expect(without(back, JSON.parse(file).crabs)).toBe(LOADED);
+    back.upgrades['crab.count'] = 0;
+    play(back, 5, 900, bare);
     expect(without(back)).toBe(PLAYED);
   });
 

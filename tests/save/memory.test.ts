@@ -10,6 +10,7 @@ import { newProgress, restoreGame, takeProgress } from '../../src/save/progress'
 import { hashState } from '../../src/sim/hash';
 import { Sim } from '../../src/sim/sim';
 import { createState, type GameState } from '../../src/sim/state';
+import { crabsNow } from './before-stones';
 import { context, play } from './games';
 
 const MOST = screen.start.maxResonance;
@@ -72,7 +73,7 @@ describe('a save of version 7', () => {
     expect(read.view).toBe('facing');
     expect(read.learned).toEqual(old.learned);
     expect(read.away).toMatchObject({ at: 1766770000000, idle: { sand: 6, gold: 0.3 } });
-    expect(read.coast!.crabs).toEqual(old.crabs);
+    expect(read.coast!.crabs).toEqual(crabsNow(old.crabs));
     expect(read.coast!.placed).toEqual(old.placed);
     expect(read.coast!.reefs).toEqual(old.reefs);
     expect(read.memory).toBeNull();

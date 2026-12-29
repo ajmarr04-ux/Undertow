@@ -13,25 +13,29 @@ import { Bay } from './bays';
 const LIMIT = 256;
 /** Bytes a step that may be left after a collection, for the engine's own notes. */
 const KEPT_LIMIT = 8;
-/** Start-up: until then the engine is still compiling, and boxes far more numbers. */
-const WARM_UP = 9000;
+/**
+ * Start-up: until then the engine is still compiling, and boxes far more numbers. It was 9000 before every coast had
+ * stones. Their code runs for the few that there are and not for a whole bay, so the engine comes back to it later: up to
+ * 16000 steps after a bay begins there were stretches with 400 to 600 bytes a step, and then 170 to 230, as before.
+ */
+const WARM_UP = 16000;
 /**
  * For the first bay, which starts up all that the others use as well. In 13 stretches after 9000 steps the engine kept
  * 5 to 16 bytes a step until about step 15000, and then about 0, with the code of session 4.4 as with that of 4.5.
  */
-const WARM_UP_FIRST = 16000;
+const WARM_UP_FIRST = 20000;
 /**
- * With buildings, which run code that no bay before them has. In 22 stretches from the start the engine was done after
- * 12000 steps, and from then on a step allocated as much with buildings as without.
+ * With buildings, which run code that no bay before them has. In 25 stretches from the start the engine was done after
+ * 18000 steps, and from then on a step allocated as much with buildings as without.
  */
-const WARM_UP_BUILDINGS = 16000;
+const WARM_UP_BUILDINGS = 24000;
 /**
  * With hamlets, whose code runs for a few people and not for a whole bay, so that the engine takes longer to be done
  * with it: about 12000 steps, and up to 24000 when nothing has run before. After that their step alone allocated 0.3
  * bytes with 16 people on their way, and the whole step 134 to 213, against 127 to 167 without hamlets, but for
  * stretches in which the engine compiled something again, which came with and without them.
  */
-const WARM_UP_HAMLETS = 24000;
+const WARM_UP_HAMLETS = 32000;
 const STEPS = 2000;
 const STRETCHES = 5;
 
@@ -138,13 +142,13 @@ judgeBay('a bay with a hamlet that people leave, and the jetty of another', sett
 console.log(`${walked.people} people were still on their way as the stretches ended, and a jetty stood ${walked.jetties} times as they began`);
 if (walked.people === 0 || walked.jetties === 0) throw new Error('nobody left, or there was no jetty');
 
-// A trial of abrasives: the same with 250 stones, the iron ball and trails. The code of the bay itself has long been
+// The same with 250 stones, the iron ball and trails. The code of the bay itself has long been
 // compiled by now.
 const stony = new Bay(1, true, true, 0, true, true, false, true);
 let thrown = 0;
 judgeBay('a bay full of stones and crabs that wear trails', stony, () => {
   thrown += stony.strew();
 });
-const { struck, trail } = stony.sim.state.abrasives!;
+const { struck, trail } = stony.sim.state.abrasives;
 console.log(`${thrown} stones were thrown in, and took ${struck.toFixed(0)} health`);
 if (struck < 100 || !trail.some((deep) => deep > 0.5)) throw new Error('no stone struck, or there is no trail');

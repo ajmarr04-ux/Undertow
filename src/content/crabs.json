@@ -10,7 +10,6 @@
     "near": 10,
     "half": 2,
     "least": 3,
-    "enough": 10,
     "behind": 2,
     "apart": { "columns": 6, "rows": 6 }
   },
@@ -18,20 +17,5 @@
   "walk": { "speed": 12, "push": 9, "climb": 18, "stepUp": 1, "turn": 0.15 },
   "nudge": { "speed": 6, "reach": 9 },
   "patience": { "walk": 20, "push": 0.6 },
-  "restSeconds": 2,
-  "patch": { "columns": 2, "rows": 1 },
-  "dry": { "least": 0.5, "rows": 16, "share": 0.5 },
-  "burrow": {
-    "reach": 12,
-    "behind": 2,
-    "every": 3,
-    "farthest": 14,
-    "apart": 5,
-    "lowest": 10,
-    "mostSand": 30,
-    "loosened": 1.3,
-    "around": { "columns": 4, "front": 10, "back": 2 }
-  },
-  "digSeconds": 1.5,
-  "pourSeconds": 0.8
+  "restSeconds": 2
 }

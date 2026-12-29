@@ -19,6 +19,8 @@ const MODULE_3 = [
   'cliff.salt', 'cliff.weight', 'cliff.splash', 'sand.sieve',
   'crab.count', 'crab.carry', 'crab.grip',
 ];
+/** Session 4.11 brought it, and gold alone opens it: whoever has no boulder yet can have the ball. */
+const BALL = ['ball.iron'];
 /** Those of the Tide memory that need no more than sand and pearls. */
 const MEMORY = ['memory.unlock', 'memory.sleep'];
 
@@ -33,16 +35,16 @@ describe('the shop', () => {
     expect(open(createState(content, 0))).toEqual([]);
   });
 
-  it('offers only the rows of module 3 and the Tide memory to a player with everything but boulders', () => {
+  it('offers only the rows of module 3, the iron ball and the Tide memory to a player with everything but boulders', () => {
     const state = rich();
     buy(state, upgrades, 'res.level');
     // Crabs come before all that is for them.
-    expect(open(state)).toEqual([...MODULE_3.slice(0, -2), ...MEMORY]);
+    expect(open(state)).toEqual([...MODULE_3.slice(0, -2), ...BALL, ...MEMORY]);
     buy(state, upgrades, 'crab.count');
-    expect(open(state)).toEqual([...MODULE_3, ...MEMORY]);
+    expect(open(state)).toEqual([...MODULE_3, ...BALL, ...MEMORY]);
     // Nor what a code brought along.
     state.upgrades['res.harmonic'] = state.upgrades['crab.surf'] = 1;
-    expect(open(state)).toEqual([...MODULE_3, ...MEMORY]);
+    expect(open(state)).toEqual([...MODULE_3, ...BALL, ...MEMORY]);
   });
 
   it('opens rows one by one as sand and gold are earned', () => {

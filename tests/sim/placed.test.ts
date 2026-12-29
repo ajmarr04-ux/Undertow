@@ -5,7 +5,7 @@ import { stepCoast } from '../../src/sim/coast';
 import { CLIFF_TOP, DEEP, NX, NZ, Z0 } from '../../src/sim/constants';
 import type { Content } from '../../src/sim/content';
 import { isFloor } from '../../src/sim/crab-paths';
-import { CLIMBS, GOES, PUSHES } from '../../src/sim/crabs';
+import { GOES, PUSHES } from '../../src/sim/crabs';
 import { hashState } from '../../src/sim/hash';
 import { gripAt, ownedBoulders, pickUp, putDown, restFor, rollPlaced } from '../../src/sim/placed';
 import { createRandom, nextRandom, seedRandom } from '../../src/sim/random';
@@ -354,11 +354,13 @@ describe('crabs and a placed boulder', () => {
     for (let t = 0; t < 90 * 60; t++) {
       const commands: Command[] = [];
       if (t % 300 === 0) commands.push({ type: 'lift', x: placed.x[0]!, z: placed.z[0]! });
+      // Something to push, as crabs do not dig for it.
+      if (t % 300 === 0) for (let x = 20; x < 220; x += 25) world.sand[at(x + (t % 23), 30)]! += 2;
       if (t % 300 === 40) commands.push({ type: 'place', x: 20 + ((t * 7) % 200), z: 26 + (t % 13) });
       sim.step(HOLD, commands);
       for (let k = 0; k < 4; k++) {
         if (under(k)) on++;
-        if (crabs.doing[k] === PUSHES || crabs.doing[k] === GOES || crabs.doing[k] === CLIMBS) worked++;
+        if (crabs.doing[k] === PUSHES || crabs.doing[k] === GOES) worked++;
       }
     }
     checkBoulders(state);
@@ -366,7 +368,7 @@ describe('crabs and a placed boulder', () => {
     expect(worked / (90 * 60 * 4)).toBeGreaterThan(0.2);
     for (let k = 0; k < 4; k++) {
       const i = at(Math.floor(crabs.x[k]!), Math.floor(crabs.z[k]!));
-      expect(isFloor(world, i) || world.rock[i]! > CLIFF_TOP || crabs.doing[k] === CLIMBS).toBe(true);
+      expect(isFloor(world, i) || world.rock[i]! > CLIFF_TOP).toBe(true);
     }
   });
 });

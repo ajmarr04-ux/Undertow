@@ -36,6 +36,12 @@ export function createTuning(content: Content): Tuning {
   const reef = { ...content.reef, grow, chip };
   const buildings = { ...content.buildings };
   const memory = { ...content.memory };
+  const { abrasives } = content;
+  const hit = { ...abrasives.hit };
+  const ground = { ...abrasives.bed };
+  const ball = { ...abrasives.ball };
+  const sill = { ...abrasives.sill };
+  const stones = { ...abrasives, hit, bed: ground, ball, sill };
   const numbers: Content = {
     ...content,
     moon: { ...content.moon, pull, flick },
@@ -47,6 +53,7 @@ export function createTuning(content: Content): Tuning {
     reef,
     buildings,
     memory,
+    abrasives: stones,
   };
   /** The level of each row that `numbers` was last worked out for. None yet. */
   const levels = new Float64Array(list.length).fill(-1);
@@ -96,6 +103,17 @@ export function createTuning(content: Content): Tuning {
     buildings.gold = content.buildings.gold * stat('town.gold') * shelf;
     memory.unlocked = stat('memory.swing') > 0;
     memory.share = Math.min(1, content.memory.share + stat('memory.streak'));
+    stones.richer = abrasives.richer * stat('stone.yield');
+    const wears = stat('stone.wear');
+    hit.wear = abrasives.hit.wear * wears;
+    stones.grind = abrasives.grind * wears;
+    const edge = stat('stone.edge');
+    hit.dulls = abrasives.hit.dulls / (1 + abrasives.edge.lasts * edge);
+    hit.rate = abrasives.hit.rate * (1 + abrasives.edge.bites * edge);
+    ground.hold = abrasives.bed.hold * (1 + abrasives.edge.holds * edge);
+    ground.roll = abrasives.bed.roll * (1 + abrasives.edge.holds * edge);
+    sill.high = Math.min(sill.most, abrasives.sill.high + stat('stone.sill'));
+    ball.count = Math.min(1, abrasives.ball.count + stat('ball.count'));
     sand.goldValue = content.sand.goldValue * stat('sand.gold') * shelf;
   };
   return { numbers, follow };

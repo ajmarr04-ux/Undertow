@@ -54,7 +54,8 @@ test('systems show as they are earned, with a dot when something can be bought',
     await expect(system(page, 'crabs')).toBeHidden();
     // All that is not built yet stays out of sight, however rich the player.
     await give(page, 1e12, 1e12);
-    await expect(page.locator('#systems button:not([hidden])')).toHaveCount(5);
+    // The iron ball is there to buy before any boulder is.
+    await expect(page.locator('#systems button:not([hidden])')).toHaveCount(6);
     await system(page, 'crabs').click();
     expect(await rows(page)).toEqual(['crab.count']);
     await buy(page, 'crab.count').click();
@@ -190,7 +191,8 @@ test('the whole shop works by keyboard, and the arrows, Q and E go on', async ({
 test('an icon lights its system in the bay, and only in the picture', async ({ page }) => {
   await withGame(page, 'debug=paused', async () => {
     await give(page, 1e6, 1e4);
-    await page.evaluate(() => (window.undertow!.state.upgrades['crab.count'] = 6));
+    // Two more than when they had burrows, which lit up with them.
+    await page.evaluate(() => (window.undertow!.state.upgrades['crab.count'] = 8));
     const state = () =>
       page.evaluate(() => {
         const { state } = window.undertow!;
@@ -202,8 +204,8 @@ test('an icon lights its system in the bay, and only in the picture', async ({ p
       });
     const picture = () => page.locator('canvas').screenshot();
     await play(page, 90);
-    // A new coast has no loose sand yet, so some is laid on it. As many boulders are put down as there
-    // are crabs, and five reefs are planted.
+    // A new coast has no loose sand yet, so some is laid on it. All the boulders there can be are put
+    // down, and five reefs are planted.
     await page.evaluate(() => {
       const { placed } = window.undertow!.state;
       placed.seen = true;

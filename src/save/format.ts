@@ -1,11 +1,12 @@
 import type { Content } from '../sim/content';
 import type { GameState } from '../sim/state';
+import { decodeAbrasives, encodeAbrasives } from './abrasives';
 import { isSoundAway, readAway, type Away } from './away';
 import { isSoundBuildings, readBuildings, takeBuildings } from './buildings';
 import { crcOfText } from './bytes';
-import { decodeCoast, encodeSoundCoast, offsetOf, type Coast, type CoastData } from './coast';
+import { decodeCoast, encodeSoundCoast, offsetOf, type Coast } from './coast';
 import type { SaveContent } from './content';
-import { isSoundCrabs, readOldCrabs, takeCrabs } from './crabs';
+import { isSoundCrabs, readCrabsThatDug, readOldCrabs, takeCrabs, type SavedCrabs } from './crabs';
 import { canStandAlone, isSoundCrossing, takeCrossing } from './crossing';
 import { isSoundHamlets, takeHamlets } from './hamlets';
 import { allOf, isSoundKeepsakes } from './keepsakes';
@@ -14,17 +15,18 @@ import { isSoundPlaced, takePlaced } from './placed';
 import { isSoundReefs, takeReefs } from './reefs';
 import { knownFrom, readLearned } from './learned';
 import { isObject, newProgress, readProgress, type Progress } from './progress';
+import type { Packed } from './words';
 
 // A save is JSON, so that one that was cut off cannot be read at all:
 //   { app, version, view, progress, check, away, awayCheck, coast: { check, data }, crabs, crabsCheck,
 //     placed, placedCheck, reefs, reefsCheck, buildings: { check, data },
 //     hamlets, hamletsCheck, memory, memoryCheck, learned, learnedCheck, keepsakes, keepsakesCheck,
-//     crossing, crossingCheck }
-// Progress, keepsakes, coast, the crossing, crabs, placed boulders, reefs, buildings, hamlets, the Tide memory, what is kept for the time away and what has been learned are checked apart,
+//     crossing, crossingCheck, abrasives: { check, data } }
+// Progress, keepsakes, coast, the crossing, stones with the ball, crabs, placed boulders, reefs, buildings, hamlets, the Tide memory, what is kept for the time away and what has been learned are checked apart,
 // so that damage to one of the others leaves the progress whole. Every version to come keeps `app` and `version`, so that an
 // older game knows to leave it alone.
 
-export const VERSION = 12;
+export const VERSION = 13;
 /** The first version with a wall at the end of the sea. */
 const WALLED = 12;
 const APP = 'undertow';
@@ -71,11 +73,7 @@ const MIGRATIONS: readonly ((old: Envelope, context: SaveContext) => Envelope)[]
   // Version 4 added `learned`. Without it, `readEnvelope` works it out.
   (old) => ({ ...old, version: 4 }),
   // Version 5 changed what a crab is. Those of before begin again, with the sand they had.
-  (old, { seas }) => {
-    const sound = old.crabs !== undefined && crcOfText(JSON.stringify(old.crabs)) === old.crabsCheck;
-    const crabs = (sound && readOldCrabs(old.crabs, seas[0]!.crabs)) || undefined;
-    return { ...old, version: 5, crabs, crabsCheck: crabs && crcOfText(JSON.stringify(crabs)) };
-  },
+  (old) => ({ ...old, version: 5, ...withCrabs(old, readOldCrabs) }),
   // Version 6 added `placed`, and `boulders` in the progress. Nobody could pick one up before.
   (old) => ({ ...old, version: 6 }),
   // Version 7 added `reefs`, and the coral of the coast. Nobody could buy a seed before.
@@ -92,7 +90,17 @@ const MIGRATIONS: readonly ((old: Envelope, context: SaveContext) => Envelope)[]
   (old) => ({ ...old, version: 11, keepsakes: old.hamlets === null ? undefined : null }),
   // Version 12 added `crossing`. No coast had a wall in it before, however far it had gone. See withCrossing.
   (old) => ({ ...old, version: 12 }),
+  // Version 13 added `abrasives`, and the trails of the coast. No game had a stone, a trail or the ball before. Crabs do
+  // not dig any more.
+  (old, { seas }) => ({ ...old, version: 13, ...withCrabs(old, (crabs) => readCrabsThatDug(crabs, seas[0]!.crabs)) }),
 ];
+
+/** The crabs of a save as `read` makes them new. Damaged ones are left out. */
+function withCrabs({ crabs, crabsCheck }: Envelope, read: (crabs: unknown) => SavedCrabs | null) {
+  const sound = crabs !== undefined && crcOfText(JSON.stringify(crabs)) === crabsCheck;
+  const made = (sound && read(crabs)) || undefined;
+  return { crabs: made, crabsCheck: made && crcOfText(JSON.stringify(made)) };
+}
 
 export function migrate(old: Envelope, context: SaveContext): Envelope {
   let save = old;
@@ -173,6 +181,7 @@ function readEnvelope(envelope: Envelope, context: SaveContext): Read {
     memory !== undefined &&
     crcOfText(JSON.stringify(memory)) === memoryCheck &&
     isSoundMemory(memory, content);
+  const thrown = land && decodeAbrasives(migrated.abrasives, content);
   const kept = away !== undefined && crcOfText(JSON.stringify(away)) === awayCheck;
   const told = learned !== undefined && crcOfText(JSON.stringify(learned)) === learnedCheck;
   const before = kept ? readAway(away) : undefined;
@@ -188,6 +197,7 @@ function readEnvelope(envelope: Envelope, context: SaveContext): Read {
       coast: land && {
         ...land, ...(walked && { crabs }), ...(lying && { placed }), ...(growing && { reefs }),
         ...(built && { buildings: built }), ...(settled && { hamlets }),
+        ...(thrown && { abrasives: thrown }),
       },
       memory: swung ? memory : null,
       ...(before && { away: before }),
@@ -218,7 +228,7 @@ function readCoast(coast: unknown, content: Content): Coast | null {
     return null;
   }
   try {
-    return decodeCoast(coast as unknown as CoastData, content);
+    return decodeCoast(coast as unknown as Packed, content);
   } catch {
     return null;
   }
@@ -308,5 +318,6 @@ export function writeSave(
     learnedCheck: learned && crcOfText(JSON.stringify(learned)),
     keepsakes: found,
     keepsakesCheck: found && crcOfText(JSON.stringify(found)),
+    abrasives: encodeAbrasives(state, content),
   });
 }

@@ -5,7 +5,6 @@ import { stepCoast } from '../../src/sim/coast';
 import { CLIFF_TOP, DEEP, NX, NZ, SEA, Z0 } from '../../src/sim/constants';
 import type { ReefContent } from '../../src/sim/content';
 import { isFloor } from '../../src/sim/crab-paths';
-import { CLIMBS } from '../../src/sim/crabs';
 import { hashState } from '../../src/sim/hash';
 import { putDown } from '../../src/sim/placed';
 import { createRandom, nextRandom, seedRandom } from '../../src/sim/random';
@@ -453,7 +452,7 @@ describe('reefs, boulders, crabs and falls on one coast', () => {
       for (let k = 0; k < crabs.count; k++) {
         const i = at(Math.floor(crabs.x[k]!), Math.floor(crabs.z[k]!));
         if (world.coral[i]! > 0) on++;
-        if (isFloor(world, i) || crabs.doing[k] === CLIMBS) walked++;
+        if (isFloor(world, i)) walked++;
       }
     }
     expect([heightOf(state, 0), heightOf(state, 1)]).toEqual([expect.closeTo(4, 2), expect.closeTo(4, 2)]);

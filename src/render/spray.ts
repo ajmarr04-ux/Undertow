@@ -58,7 +58,7 @@ export class Spray {
     }
     this.breakers(state.world);
     this.landings(state.world);
-    if (state.abrasives) this.blows(state.abrasives.news);
+    this.blows(state.abrasives.news);
     this.grains(state);
     this.move(state.world);
   }

@@ -4,8 +4,9 @@ import { wake } from './placed';
 import type { GameState, World } from './state';
 import { wallRow } from './wall';
 
-// The iron ball. It is the player's: it lies on the bed or is in the hand, and is never lost or worn. It is picked up
-// and put down as a boulder is. How it rolls and what it smashes is in stone-steps.ts, with the stones.
+// The iron ball. It is the player's for good once it is bought: it lies on the bed or is in the hand, and is never lost or
+// worn. The levels say whether there is one, and `out` whether it lies on the bed. It is picked up and put down as a boulder
+// is. How it rolls and what it smashes is in stone-steps.ts, with the stones.
 
 // Copies, for speed. See water.ts.
 const WIDTH = NX;
@@ -13,7 +14,7 @@ const ROWS = NZ;
 const FIRST = DEEP;
 
 export interface Ball {
-  /** 1 while it lies on the bed, and 0 in the hand. */
+  /** 1 while it lies on the bed. 0 in the hand, or before it is bought. */
   out: number;
   /** The place of its middle, and the height of its lower side. `z` counts rows from the deep. */
   x: number;
@@ -92,7 +93,7 @@ export function ballRestFor(state: GameState, content: BallContent, atX: number,
 
 /** Whether the ball lies over column `x`, row `z`. */
 export function isBallAt({ abrasives }: GameState, { wide }: BallContent, x: number, z: number): boolean {
-  if (!abrasives || abrasives.ball.out === 0) return false;
+  if (abrasives.ball.out === 0) return false;
   const dx = x + 0.5 - abrasives.ball.x;
   const dz = z + 0.5 - abrasives.ball.z;
   return dx * dx + dz * dz <= (wide * wide) / 4;
@@ -106,7 +107,7 @@ function rest(ball: Ball): void {
 /** Takes the ball at column `x`, row `z` into the hand. Returns whether it was there. */
 export function liftBall(state: GameState, content: BallContent, x: number, z: number): boolean {
   if (!isBallAt(state, content, x, z)) return false;
-  const { ball } = state.abrasives!;
+  const { ball } = state.abrasives;
   toHand(state, ball);
   return true;
 }
@@ -120,8 +121,8 @@ export function toHand(state: GameState, ball: Ball): void {
 
 /** Puts the ball from the hand down at column `x`, row `z`, or near it. If there is no room it stays. */
 export function layBall(state: GameState, content: BallContent, x: number, z: number): boolean {
-  const ball = state.abrasives?.ball;
-  if (!ball || ball.out === 1) return false;
+  const { ball } = state.abrasives;
+  if (content.count === 0 || ball.out === 1) return false;
   const i = ballRestFor(state, content, x, z);
   if (i < 0) return false;
   ball.out = 1;
@@ -136,17 +137,23 @@ export function layBall(state: GameState, content: BallContent, x: number, z: nu
   return true;
 }
 
-/** Lays the ball on the bed of a coast that has just been built, in the middle, where the moon starts. */
-export function clearBall(ball: Ball, content: BallContent, state: GameState): void {
-  ball.out = ball.turnX = ball.turnZ = ball.hits = 0;
+/** Whether the player holds it, in the hand or over the bed. */
+export const isBallInHand = ({ abrasives: { ball } }: GameState, { count }: BallContent): boolean =>
+  count > 0 && ball.out === 0;
+
+/** Takes the ball off a coast that has just been built. */
+export function clearBall(ball: Ball): void {
+  ball.out = ball.x = ball.y = ball.z = ball.turnX = ball.turnZ = ball.hits = 0;
+  ball.wasX.fill(0);
+  ball.wasZ.fill(0);
+  ball.wasDeep.fill(0);
   rest(ball);
-  layBall(state, content, WIDTH / 2, content.start);
 }
 
 /** Takes the ball along when the land slides one row toward the deep. In the deep it goes to the hand. */
 export function slideBall(state: GameState, { abrasives: numbers }: Content): void {
-  const ball = state.abrasives?.ball;
-  if (!ball || !numbers || ball.out === 0) return;
+  const { ball } = state.abrasives;
+  if (ball.out === 0) return;
   ball.z--;
   if (ball.z - numbers.ball.wide / 2 < FIRST) toHand(state, ball);
 }

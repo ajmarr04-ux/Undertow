@@ -17,8 +17,8 @@ export function playedGame(seed: number, steps: number, metres = 0, health = 1):
   return state;
 }
 
-export function play(state: GameState, seed: number, steps: number): void {
-  const sim = new Sim(content, state);
+export function play(state: GameState, seed: number, steps: number, sea = content): void {
+  const sim = new Sim(sea, state);
   const input = randomInput(seed);
   for (let t = 0; t < steps; t++) sim.step(input(state.moon, state.tick), []);
 }

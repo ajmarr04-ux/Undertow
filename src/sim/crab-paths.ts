@@ -15,7 +15,7 @@ const FIRST_CELL = DEEP * WIDTH;
 const END_CELL = LOOSE_END * WIDTH;
 const HIGHEST = FLOOR_TOP;
 
-/** What crabs heed besides in a tester's game with stones, trails and big piles: see `Abrasives` in stones.ts. */
+/** Stones and trails, as crabs see them. Null while it is not their turn. */
 let sights: Abrasives | null = null;
 let trails: TrailsContent;
 /** To be called before and after the turn of the crabs, so that no other game sees what is in this one. */

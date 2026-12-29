@@ -106,7 +106,7 @@ function slopeAt({ base, rise, mound }: SeaBed, z: number): number {
 }
 
 /** Height of the sea bed at column `x`, row `z`, with its bumps. */
-function floorAt({ land: { floor: { bumps } }, seaBed }: Content, mixed: number, x: number, z: number): number {
+export function bedHeight({ land: { floor: { bumps } }, seaBed }: Content, mixed: number, x: number, z: number): number {
   sampleNoiseInto(sampled, mixed, bumps, x, z);
   return Math.round(slopeAt(seaBed, z) + bumps.amount * sampled[0]!);
 }
@@ -114,7 +114,7 @@ function floorAt({ land: { floor: { bumps } }, seaBed }: Content, mixed: number,
 /** Lays the sea bed into column `i`, and rock where the cliff of a new coast is. `z` is its row there. */
 export function layCoast(world: World, content: Content, mixed: number, i: number, x: number, z: number, offset: number): void {
   const { land: { cliffLine }, seaBed } = content;
-  const height = z < DEEP ? seaBed.deep : floorAt(content, mixed, x, z);
+  const height = z < DEEP ? seaBed.deep : bedHeight(content, mixed, x, z);
   world.floor[i] = height;
   world.rock[i] = height;
   // The cliff line is one wandering row, so it is sampled along x only.
@@ -131,7 +131,7 @@ export function layWall(world: World, content: Content, mixed: number, i: number
   const { next, layers: { list } } = content;
   const wall = content.wall!;
   // The deep of that sea comes when all else is there. See crossing.ts.
-  const floor = floorAt(next!, mixed, x, Math.max(DEEP, rowBehind(content, wall, behind)));
+  const floor = bedHeight(next!, mixed, x, Math.max(DEEP, rowBehind(content, wall, behind)));
   const isWall = behind < wall.rows;
   world.floor[i] = floor;
   world.rock[i] = isWall ? wall.high : floor;

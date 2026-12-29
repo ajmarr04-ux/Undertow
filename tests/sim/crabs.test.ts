@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { content } from '../../src/content';
 import { leaveBoulder } from '../../src/sim/boulders';
-import { faceRow } from '../../src/sim/coast';
 import { CLIFF_TOP, DEEP, NX, SEA } from '../../src/sim/constants';
-import type { Content, CrabsContent } from '../../src/sim/content';
+import type { Content } from '../../src/sim/content';
 import { isFloor } from '../../src/sim/crab-paths';
 import {
-  ARRIVES, CARRIES, CLIMBS, createLoosened, DIGS, GOES, LOOKS, POURS, PUSHES, stepCrabs,
+  ARRIVES, createLoosened, GOES, LOOKS, PUSHES, stepCrabs, WANDERS,
 } from '../../src/sim/crabs';
 import { hashState } from '../../src/sim/hash';
 import { stepSand } from '../../src/sim/sand';
@@ -32,15 +31,6 @@ const HARD: Content = {
     shelf: { ...content.cliff.shelf, rate: 0 },
   },
 };
-const withCrabs = (base: Content, change: Partial<CrabsContent>): Content => ({
-  ...base, crabs: { ...numbers, ...change },
-});
-const NO_BURROWS = { burrow: { ...numbers.burrow, lowest: 1e6 } };
-/** Crabs that have only the sand on the floor. */
-const ONLY_PUSH = withCrabs(HARD, NO_BURROWS);
-/** Crabs that find no pile large enough, so they always dig. */
-const NO_PILES = { pile: { ...numbers.pile, least: 1e9, enough: 1e9 } };
-const ONLY_DIG = withCrabs(content, NO_PILES);
 
 type Levels = Readonly<Record<string, number>>;
 
@@ -103,7 +93,7 @@ class StillSea {
     while (crabs.count <= k) this.step();
     [crabs.x[k], crabs.z[k]] = [x + 0.5, z + 0.5];
     crabs.y[k] = world.rock[at(x, z)]! + world.sand[at(x, z)]!;
-    [crabs.doing[k], crabs.left[k], crabs.load[k], crabs.backup[k]] = [LOOKS, rest, 0, 0];
+    [crabs.doing[k], crabs.left[k], crabs.load[k]] = [LOOKS, rest, 0];
   }
   get delivered(): number {
     return this.state.sand / value;
@@ -116,7 +106,7 @@ describe('crabs on the sea floor', () => {
   it('push floor sand into the deep that would otherwise lie there, on several coasts', () => {
     for (const seed of [0, 1, 2]) {
       const run = (crabs: number) => {
-        const sea = new StillSea(ONLY_PUSH, crabs, {}, seed);
+        const sea = new StillSea(HARD, crabs, {}, seed);
         for (const x of [40, 90, 140, 190]) layPile(sea.state, x, 35, 4, 1);
         const [sand, gold] = [allSand(sea.state), allGold(sea.state)];
         sea.play(60);
@@ -138,17 +128,19 @@ describe('crabs on the sea floor', () => {
     const earn = (crabs: number) =>
       [0, 1, 2].map((seed) => {
         const sim = start(content, crabs, seed);
-        for (let t = 0; t < 75 * 60; t++) sim.step(FREE, []);
+        // As after a few falls. What a calm sea leaves lying is theirs, and there is nothing else for them to do.
+        for (const x of [30, 75, 120, 165, 210]) layPile(sim.state, x, 32, 6, 2);
+        for (let t = 0; t < 20 * 60; t++) sim.step(FREE, []);
         return sim.state.sand;
       });
     const [none, all] = [earn(0), earn(numbers.most)];
-    console.log(`alone for 75 seconds on coasts 0 to 2: ${none.map(Math.round)} sand without crabs, ` +
+    console.log(`alone for 20 seconds on coasts 0 to 2: ${none.map(Math.round)} sand without crabs, ` +
       `${all.map(Math.round)} with ${numbers.most}`);
     none.forEach((sand, k) => expect(all[k]).toBeGreaterThan(sand * 1.3));
   });
 
   it('move real sand along the bed, a load at a time', () => {
-    const sea = new StillSea(ONLY_PUSH, 1);
+    const sea = new StillSea(HARD, 1);
     const { state } = sea;
     const { world, crabs } = state;
     layPile(state, 120, 30, 2, 1);
@@ -176,7 +168,7 @@ describe('crabs on the sea floor', () => {
 describe('a crab chooses', () => {
   /** Where a crab in the middle goes when these piles lie there, by the number of the pile. */
   const chosen = (...piles: readonly (readonly [x: number, half: number])[]): number => {
-    const sea = new StillSea(ONLY_PUSH, 1);
+    const sea = new StillSea(HARD, 1);
     for (const [x, half] of piles) layPile(sea.state, x, 30, half, 2);
     sea.place(0, 120, 30);
     sea.step();
@@ -196,9 +188,10 @@ describe('a crab chooses', () => {
   });
 
   it('a pile that no other crab is after', () => {
-    const sea = new StillSea(ONLY_PUSH, 4);
+    const sea = new StillSea(HARD, 4);
     const piles = [100, 113, 127, 140];
-    for (const x of piles) layPile(sea.state, x, 30, 2, 2);
+    // None so large that it would draw them all.
+    for (const x of piles) layPile(sea.state, x, 30, 2, 1);
     sea.place(3, 120, 30);
     for (let k = 0; k < 4; k++) sea.place(k, 118 + k, 30);
     for (let t = 0; t < 8; t++) sea.step();
@@ -296,7 +289,7 @@ describe('water and the moon', () => {
 
   it('a crab that walks past the ball is turned aside by a few columns', () => {
     const aside = (moonIsNear: boolean): number => {
-      const sea = new StillSea(ONLY_PUSH, 1);
+      const sea = new StillSea(HARD, 1);
       const { crabs, moon } = sea.state;
       layPile(sea.state, 120, 8, 1, 2);
       sea.place(0, 120, 46);
@@ -316,7 +309,7 @@ describe('water and the moon', () => {
 
   it('a crab gets on with its work under a moon that swings over it all the time', () => {
     const brings = (swings: boolean): number => {
-      const sea = new StillSea(ONLY_PUSH, 1);
+      const sea = new StillSea(HARD, 1);
       layPile(sea.state, 120, 35, 5, 2);
       sea.place(0, 120, 44);
       const { moon } = sea.state;
@@ -369,7 +362,7 @@ describe('the way around rock', () => {
   };
   /** What a crab at column 120, row 40 brings in within a minute, and whether it ever left the floor. */
   const work = (build: (state: GameState) => void) => {
-    const sea = new StillSea(ONLY_PUSH, 1);
+    const sea = new StillSea(HARD, 1);
     const { state } = sea;
     sea.step();
     build(state);
@@ -444,13 +437,15 @@ describe('the way around rock', () => {
     let longest = 0;
     for (let t = 0; t < 80 * 60; t++) {
       const doing = crabs.doing.slice();
+      // There is always some sand somewhere between the stones.
+      if (t % 60 === 0) layPile(state, 12 + ((t / 60) * 53) % (NX - 24), 24 + (t / 60) % 20, 2, 1);
       sim.step({
         held: true, moveX: 120 + 90 * Math.sin(t / 900) - moon.targetX,
         moveZ: 28 + 17 * Math.sin(t / 25) - moon.targetZ,
       }, []);
       for (let k = 0; k < 24; k++) {
         const now = crabs.doing[k]!;
-        if (now === doing[k] || (now !== PUSHES && now !== DIGS)) continue;
+        if (now === doing[k] || now !== PUSHES) continue;
         longest = Math.max(longest, t - last[k]!);
         last[k] = t;
         begins[k]!++;
@@ -464,130 +459,59 @@ describe('the way around rock', () => {
   });
 });
 
-describe('the backup', () => {
-  const PUSHING = [GOES, PUSHES];
-  const DIGGING = [CLIMBS, DIGS, CARRIES, POURS];
-
-  it('begins only when little sand is near, and ends when there is enough again', () => {
-    const sea = new StillSea(HARD, 1);
+describe('with no sand left', () => {
+  it('crabs walk about, and take nothing from the cliff', () => {
+    const sea = new StillSea(HARD, 6);
     const { state } = sea;
     const { crabs, world } = state;
-    const rock = world.rock.slice();
-    layPile(state, 120, 30, 4, 1);
-    sea.place(0, 120, 40);
-    let dug = -1;
-    for (let t = 0; t < 240 * 60 && dug < 0; t++) {
-      sea.step();
-      if (DIGGING.includes(crabs.doing[0]!)) dug = t;
-      else if (crabs.doing[0] !== LOOKS) expect(PUSHING).toContain(crabs.doing[0]);
-    }
-    // First it pushed nearly all of it away.
-    expect(dug).toBeGreaterThan(0);
-    expect(world.rock).toEqual(rock);
-    expect(sea.delivered).toBeGreaterThan(81 * 0.6);
-
-    // It loosens rock and puts it down on the floor at the foot of the cliff.
-    let downAt = -1;
-    for (let t = 0; t < 30 * 60 && downAt < 0; t++) {
-      sea.step();
-      if (crabs.doing[0] === POURS) downAt = columnOf(state, 0);
-    }
-    expect(isFloor(world, downAt)).toBe(true);
-    expect(faceRow(world, downAt % NX) - Math.floor(downAt / NX)).toBeLessThanOrEqual(3);
-    expect(total(rock) - total(world.rock)).toBeGreaterThanOrEqual(numbers.load * 0.5);
-
-    // Now there is plenty again.
-    layPile(state, 120, 40, 4, 1);
-    const before = sea.delivered;
-    sea.play(25);
-    expect(PUSHING.concat(LOOKS)).toContain(crabs.doing[0]);
-    expect(crabs.backup[0]).toBe(0);
-    expect(sea.delivered).toBeGreaterThan(before + numbers.load * 0.5);
-  });
-
-  it('does not flip to and fro: between the two limits a crab goes on with what it did', () => {
-    const { least, enough } = numbers.pile;
-    expect(enough).toBeGreaterThan(least * 2);
-    const next = (sand: number, backup: number): number => {
-      const sea = new StillSea(HARD, 1);
-      sea.place(0, 120, 40);
-      sea.state.world.sand[at(120, 36)] = sand;
-      sea.state.crabs.backup[0] = backup;
-      sea.step();
-      return sea.state.crabs.doing[0]!;
-    };
-    const between = (least + enough) / 2;
-    expect([next(between, 0), next(between, 1)]).toEqual([GOES, CLIMBS]);
-    expect([next(least - 0.5, 0), next(least - 0.5, 1)]).toEqual([CLIMBS, CLIMBS]);
-    expect([next(enough + 0.5, 0), next(enough + 0.5, 1)]).toEqual([GOES, GOES]);
-  });
-
-  it('leaves nothing on the back of a crab that goes back to pushing', () => {
-    const sea = new StillSea(HARD, 1);
-    const { crabs } = sea.state;
-    layPile(sea.state, 120, 30, 3, 2);
-    sea.place(0, 120, 34);
-    [crabs.load[0], crabs.gold[0], crabs.backup[0]] = [2, 0.5, 1];
-    const [sand, gold] = [allSand(sea.state), allGold(sea.state)];
-    for (let t = 0; t < 120 && crabs.doing[0] !== PUSHES; t++) sea.step();
-    expect([crabs.doing[0], crabs.load[0]]).toEqual([PUSHES, 0]);
-    expect(allSand(sea.state)).toBeCloseTo(sand, 3);
-    expect(allGold(sea.state)).toBeCloseTo(gold, 3);
-  });
-
-  it('gives a voxel of sand for a voxel of rock, and never more or less', () => {
-    const sim = start(HARD, 24);
-    const { state } = sim;
-    const { world } = state;
-    const all = () => total(world.rock) + allSand(state);
-    const before = all();
-    const rock = world.rock.slice();
-    for (let t = 0; t < 90 * 60; t++) sim.step(FREE, []);
-    expect(state.sand / value).toBeGreaterThan(100);
-    expect(all() / before).toBeCloseTo(1, 5);
-    let dug = 0;
-    world.rock.forEach((height, i) => {
-      if (height === rock[i]) return;
-      dug += rock[i]! - height;
-      // Whole voxels, from the top of the cliff, which stays cliff.
-      expect(rock[i]! - height).toBe(Math.round(rock[i]! - height));
-      expect(height).toBeGreaterThanOrEqual(SEA + numbers.burrow.lowest);
+    const rock = world.rock.map((height, i) => Math.max(height, world.floor[i]!));
+    const did = new Set<number>();
+    const been = Array.from({ length: 6 }, () => new Set<number>());
+    sea.play(60, () => {
+      for (let k = 0; k < 6; k++) {
+        did.add(crabs.doing[k]!);
+        been[k]!.add(columnOf(state, k));
+        expect(isFloor(world, columnOf(state, k))).toBe(true);
+      }
     });
-    expect(dug).toBeGreaterThan(100);
+    expect([...did].sort()).toEqual([LOOKS, WANDERS]);
+    for (const { size } of been) expect(size).toBeGreaterThan(15);
+    // Only the trails they wear are lower than it was.
+    expect(world.rock.map((height, i) => Math.max(height, world.floor[i]!))).toEqual(rock);
+    expect([total(world.sand), total(crabs.load), sea.delivered]).toEqual([0, 0, 0]);
+  });
+
+  it('they go back to pushing as soon as there is some', () => {
+    const sea = new StillSea(HARD, 1);
+    sea.place(0, 120, 40);
+    sea.play(20);
+    expect([LOOKS, WANDERS]).toContain(sea.state.crabs.doing[0]);
+    layPile(sea.state, 120, 40, 4, 1);
+    sea.play(25);
+    expect(sea.delivered).toBeGreaterThan(numbers.load * 0.5);
   });
 });
 
 describe('what upgrades do for crabs', () => {
   /** Sand that 3 crabs push into the deep in a minute, with plenty of it on the floor. */
   const pushed = (levels: Levels): number => {
-    const sea = new StillSea(ONLY_PUSH, 3, levels);
+    const sea = new StillSea(HARD, 3, levels);
     for (const x of [60, 120, 208]) layPile(sea.state, x, 34, 7, 2);
     sea.play(60);
     return sea.delivered;
   };
-  /** Sand that 3 crabs that only dig bring down to the floor in a minute. */
-  const dug = (levels: Levels): number => {
-    const sea = new StillSea(
-      withCrabs(HARD, { ...NO_PILES, burrow: { ...numbers.burrow, mostSand: 1e9 } }), 3, levels,
-    );
-    sea.play(60);
-    return total(sea.state.world.sand) + sea.delivered;
-  };
-
   for (const [name, id, most, one] of [
     ['bigger claws', 'crab.carry', 8, 0.4], ['quick feet', 'crab.grip', 5, 0.2],
   ] as const) {
-    for (const [what, brings] of [['pushing', pushed], ['digging', dug]] as const) {
-      it(`${name} make ${what} bring in more`, () => {
-        const [none, first, all] = [brings({}), brings({ [id]: 1 }), brings({ [id]: most })];
-        console.log(`${name}, ${what}: ${none.toFixed(0)} sand a minute, ${first.toFixed(0)} with one ` +
-          `level, ${all.toFixed(0)} with ${most}`);
-        expect(none).toBeGreaterThan(50);
-        // At least half of what the shop says, for the first level and for all of them.
-        expect(first / none).toBeGreaterThan(1 + one / 2);
-        expect(all / none).toBeGreaterThan(1 + (one * most) / 2);
-      });
-    }
+    it(`${name} make pushing bring in more`, () => {
+      const [none, first, all] = [pushed({}), pushed({ [id]: 1 }), pushed({ [id]: most })];
+      console.log(`${name}, pushing: ${none.toFixed(0)} sand a minute, ${first.toFixed(0)} with one ` +
+        `level, ${all.toFixed(0)} with ${most}`);
+      expect(none).toBeGreaterThan(50);
+      // At least half of what the shop says, for the first level and for all of them.
+      expect(first / none).toBeGreaterThan(1 + one / 2);
+      expect(all / none).toBeGreaterThan(1 + (one * most) / 2);
+    });
   }
 
   it('surfing does nothing, and as many come as were bought', () => {
@@ -607,108 +531,10 @@ describe('what upgrades do for crabs', () => {
 });
 
 describe('crabs', () => {
-  it('make sand around their burrows move 30% more easily', () => {
-    /** How much of a heap goes in a step, with water of that speed over it. */
-    const moved = (heap: number, speed: number, crabs: number): number => {
-      const state = createState(HARD, 1);
-      const { world } = state;
-      const loosened = createLoosened();
-      stepCrabs(state, withCrabs(HARD, { ...NO_PILES, count: 1 }), loosened);
-      const x = state.crabs.burrowX[0]!;
-      const i = at(x, faceRow(world, x) - 3);
-      world.sand[i] = heap;
-      world.flowZ[i] = speed;
-      stepSand(state, content.sand, undefined, crabs ? loosened.ease : undefined);
-      return heap - world.sand[i]!;
-    };
-    // Low enough to be moved by the water alone, and steep enough to slide in still water.
-    for (const [heap, speed] of [[0.5, -10], [3, 0]] as const) {
-      expect(moved(heap, speed, 0)).toBeGreaterThan(0);
-      expect(moved(heap, speed, 1) / moved(heap, speed, 0)).toBeCloseTo(1.3, 3);
-    }
-    // And only there: with no crabs, sand is as it always was.
+  it('leave sand as it always was when there are none', () => {
     const loosened = createLoosened();
     stepCrabs(createState(content, 1), content, loosened);
     expect([loosened.any, loosened.ease.every((ease) => ease === 1)]).toEqual([false, true]);
-  });
-
-  it('slide with the land, and find a new burrow when theirs has fallen', () => {
-    const sim = start(ONLY_DIG, 24, 1, { 'moon.mass': 10, 'cliff.salt': 5 });
-    const { state } = sim;
-    const { crabs, moon, world } = state;
-    state.resonance.level = 4;
-    const { farthest } = numbers.burrow;
-    /** Whether a burrow there is in whole cliff, 1 to `farthest` rows behind its edge as it is now. */
-    const stands = (x: number, z: number): boolean => {
-      const back = z - faceRow(world, x);
-      return back >= 1 && back <= farthest &&
-        world.rock[at(x, z)]! > CLIFF_TOP && world.capTop[at(x, z)] === 0;
-    };
-    const did = new Set<number>();
-    const fallen = new Int32Array(24);
-    let falls = 0;
-    let slides = 0;
-    let compared = 0;
-    let toCoast = false;
-    let turnAt = 0;
-    for (let t = 0; t < 120 * 60; t++) {
-      if (t >= turnAt) {
-        toCoast = !toCoast;
-        turnAt = t + state.resonance.slosh / 2;
-      }
-      const { offset } = state;
-      const [doing, xs, zs] = [crabs.doing.slice(), crabs.burrowX.slice(), crabs.burrowZ.slice()];
-      sim.step({ held: true, moveX: 0, moveZ: (toCoast ? 45 : 11) - moon.targetZ }, []);
-      for (let k = 0; k < crabs.count; k++) {
-        did.add(crabs.doing[k]!);
-        // A burrow whose cliff has just come down is given up in the next step. The new one may fall too.
-        const [x, z] = [crabs.burrowX[k]!, crabs.burrowZ[k]!];
-        const same = x === xs[k] && z === zs[k]! - (state.offset - offset);
-        fallen[k] = x < 0 || stands(x, z) ? 0 : same ? fallen[k]! + 1 : 1;
-        if (fallen[k] === 1) falls++;
-        expect(fallen[k]).toBeLessThanOrEqual(1);
-      }
-      if (state.offset === offset) continue;
-      slides++;
-      let same = 0;
-      for (let k = 0; k < 24; k++) {
-        if (xs[k]! < 0) continue;
-        // It has another one only if it has just looked for work, or if this one has fallen.
-        const looked = crabs.doing[k] !== doing[k] || doing[k] === LOOKS;
-        if (looked || !stands(xs[k]!, Math.max(DEEP, zs[k]! - 1))) continue;
-        expect([crabs.burrowX[k], crabs.burrowZ[k]]).toEqual([xs[k], Math.max(DEEP, zs[k]! - 1)]);
-        same++;
-      }
-      if (same > 0) compared++;
-    }
-    for (const doing of [CLIMBS, DIGS, CARRIES, POURS]) expect(did).toContain(doing);
-
-    // The sea takes the loose sand and calms down, and every crab looks for work again.
-    world.sand.fill(0);
-    const looked = new Set<number>();
-    for (let t = 0; t < 24 * 60; t++) {
-      const doing = crabs.doing.slice();
-      const left = crabs.left.slice();
-      sim.step(HOLD, []);
-      if (t < 8 * 60) continue;
-      for (let k = 0; k < 24; k++) {
-        const now = crabs.doing[k];
-        const again = now === LOOKS && crabs.left[k]! > left[k]!;
-        if ((now === CLIMBS && doing[k] !== CLIMBS) || again) looked.add(k);
-      }
-    }
-    const housed = Array.from({ length: 24 }, (_, k) => k).filter((k) => crabs.burrowX[k]! >= 0);
-    console.log(`${slides} slides, burrows compared in ${compared}, ${falls} burrows fell, ` +
-      `${housed.length} crabs have one after a calm`);
-    expect(slides).toBeGreaterThan(20);
-    expect(compared).toBeGreaterThan(20);
-    expect(falls).toBeGreaterThan(0);
-    expect(looked.size).toBe(24);
-    // Every burrow is in rock, near the edge of the cliff as it is now.
-    expect(housed.length).toBeGreaterThanOrEqual(18);
-    for (const k of housed) {
-      expect(stands(crabs.burrowX[k]!, crabs.burrowZ[k]!), `burrow ${k}`).toBe(true);
-    }
   });
 
   it('do the same each time', () => {

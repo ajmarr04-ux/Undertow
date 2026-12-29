@@ -4,7 +4,7 @@ import { CLIFF_TOP, DEEP, DT, N, NX, NZ } from './constants';
 import type { AbrasivesContent, Content } from './content';
 import { addSand, load } from './sand';
 import type { GameState, World } from './state';
-import { crumble, driftIn, TO_DEEP, WORN, type Abrasives } from './stones';
+import { clearNews, crumble, driftIn, TO_DEEP, WORN, type Abrasives } from './stones';
 
 // How water moves stones and the iron ball, and what they do to the rock. Only the water in the column of a stone
 // moves it: nothing here knows of the moon, of the beat or of where the cliff is.
@@ -56,11 +56,11 @@ const lost = new Float64Array(1);
 
 /** Stone `k` loses the share `lost` of itself, which becomes sand in column `i`. It also gets blunter. */
 function wear({ abrasives, world }: GameState, numbers: AbrasivesContent, k: number, i: number): void {
-  const { stones } = abrasives!;
+  const { stones } = abrasives;
   const { blunt, dulls } = numbers.kinds[stones.kind[k]!]!;
   const share = Math.min(0.9, lost[0]!);
   stones.size[k]! *= Math.cbrt(1 - share);
-  stones.sharp[k]! -= (stones.sharp[k]! - blunt) * Math.min(1, share * dulls);
+  stones.sharp[k]! -= (stones.sharp[k]! - blunt) * Math.min(1, share * dulls * numbers.hit.dulls);
   if (stones.sand[k] === 0) return;
   load[0] = stones.sand[k]! * share;
   stones.sand[k]! -= load[0]!;
@@ -82,9 +82,9 @@ function tellBlow({ news }: Abrasives, x: number, z: number): void {
  */
 function hit(state: GameState, content: Content, k: number, i: number, j: number): void {
   const { world } = state;
-  const abrasives = state.abrasives!;
+  const { abrasives } = state;
   const { stones } = abrasives;
-  const numbers = content.abrasives!;
+  const numbers = content.abrasives;
   const { least, breaks, rate, wear: wears, chip } = numbers.hit;
   const speed = striking[0]!;
   // Above the edge of the cliff there is nothing to strike. It only falls back.
@@ -127,12 +127,13 @@ function isOpen({ rock, sand, capTop, capBottom }: World, raised: Float32Array, 
 /** Moves every stone by one step. */
 function stepStones(state: GameState, content: Content): void {
   const { world, tick } = state;
-  const abrasives = state.abrasives!;
+  const { abrasives } = state;
   const { stones, raised, trail, goods, heavy } = abrasives;
-  const numbers = content.abrasives!;
+  const numbers = content.abrasives;
   const { kinds, gravity, undertow, lift, surge, bed: ground, pile, least, grind, hit: { bounce } } = numbers;
   const { light } = numbers.crabs;
   const { deepest } = numbers.trails;
+  const { maxSpeed } = content.water;
   const { rock, sand, bed, water, flowX, flowZ } = world;
   const { x, y, z, alongX, alongZ, up, wasX, wasZ, size, age, rests } = stones;
 
@@ -245,8 +246,9 @@ function stepStones(state: GameState, content: Content): void {
     // What it takes from the water, by how heavy both are.
     if (deep > 1) {
       const share = Math.min(0.4, (held * wide * wide * heft) / deep);
-      if (column > 0) flowX[i] = fastX - againstX * share;
-      if (row > 0) flowZ[i] = fastZ - againstZ * share;
+      // One that surges have thrown can be faster than water ever is.
+      if (column > 0) flowX[i] = Math.max(-maxSpeed, Math.min(maxSpeed, fastX - againstX * share));
+      if (row > 0) flowZ[i] = Math.max(-maxSpeed, Math.min(maxSpeed, fastZ - againstZ * share));
     }
 
     const raises = ((lift.rate * seen * speed2) / heft) * Math.exp(-over / lift.reach);
@@ -380,10 +382,10 @@ function touch(world: World, x: number, z: number, y: number, radius: number, cl
 /** Moves the ball by one step. */
 function stepBall(state: GameState, content: Content): void {
   const { world } = state;
-  const abrasives = state.abrasives!;
+  const { abrasives } = state;
   const { ball, heavy } = abrasives;
   if (ball.out === 0) return;
-  const { gravity, surge, ball: numbers } = content.abrasives!;
+  const { gravity, surge, ball: numbers } = content.abrasives;
   const { wide, density, drag, wakes, roll, climb, bounce, rate, hardness } = numbers;
   const { flowX, flowZ, water } = world;
   const radius = wide / 2;
@@ -488,9 +490,9 @@ function stepBall(state: GameState, content: Content): void {
 /** The ball strikes the columns in `touched` at speed `into`. They share its force. */
 function smash(state: GameState, content: Content, into: number, weight: number, hardness: number): void {
   const { world } = state;
-  const abrasives = state.abrasives!;
+  const { abrasives } = state;
   const { ball } = abrasives;
-  const { hit: { least, chip }, ball: { wide } } = content.abrasives!;
+  const { hit: { least, chip }, ball: { wide } } = content.abrasives;
   if (into < least) return;
   let taken = 0;
   let at = touched[0]!;
@@ -517,8 +519,8 @@ function smash(state: GameState, content: Content, into: number, weight: number,
  * move.
  */
 export function stepAbrasives(state: GameState, content: Content): void {
-  const abrasives = state.abrasives!;
-  abrasives.news.blows = abrasives.news.ended = 0;
+  const { abrasives } = state;
+  clearNews(abrasives.news);
   rising.fill(0);
   abrasives.goods.fill(0);
   abrasives.heavy.fill(0);

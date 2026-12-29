@@ -348,8 +348,8 @@ describe('with buildings the coast', () => {
     }
   });
 
-  it('is not dug away under them by crabs', () => {
-    // Two minutes with all the crabs and no waves to speak of. Without the rule they dig there.
+  it('is left alone by crabs, under them and beside them', () => {
+    // Two minutes with all the crabs and no waves to speak of.
     const state = createState(content, 1);
     state.upgrades['crab.count'] = content.crabs.most;
     placeRows(state, numbers, 260, false);
@@ -369,7 +369,7 @@ describe('with buildings the coast', () => {
       }
     }
     expect(state.tick).toBeGreaterThan(1200);
-    expect(dug).toBeGreaterThan(0);
+    expect(dug).toBe(0);
     expect(under).toBe(0);
   });
 

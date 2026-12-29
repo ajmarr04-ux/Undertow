@@ -6,7 +6,7 @@ import type { Crossed } from './crossings';
 import { inThreads } from './threads';
 
 // The runs differ in coast, in what is left of the cliff, in loose sand, in every upgrade, in what is in the purse and
-// on the shelf, in boulders and reefs, and in how the moon is played. Every tenth is as long as in the game. In the
+// on the shelf, in boulders and reefs, in stones, trails and the iron ball, and in how the moon is played. Every tenth is as long as in the game. In the
 // others the land slides ten times as fast, which is harder on the water and takes less time here. All 200 were played
 // at the pace of the game too, when this was written.
 const RUNS = 200;
@@ -30,6 +30,11 @@ it(`${RUNS} crossings from random states end on the next coast, with all that th
   expect(crossed.map(({ run }) => run)).toEqual(all);
   expect(crossed.filter(({ wrong }) => wrong !== '')).toEqual([]);
   expect(crossed.filter(({ lost }) => lost.length > 0)).toEqual([]);
+  // Many had a floor full of stones.
+  expect(crossed.filter(({ stones }) => stones > 100).length).toBeGreaterThan(RUNS * 0.25);
+  const sum = (what: 'stones' | 'kept'): number => crossed.reduce((total, one) => total + one[what], 0);
+  console.log(`up to ${sum('stones')} stones in all, of which ${sum('kept')} came along to the next coast`);
+  expect(sum('kept')).toBeLessThan(sum('stones') * 0.05);
   const wall = content.wall!;
   for (const { run, steps, highest, level, share, strangeBed, refused, asked, went } of crossed) {
     const pace = run % 10 === 0 ? 1 : FAST;

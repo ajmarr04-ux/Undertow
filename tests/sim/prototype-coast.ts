@@ -6,6 +6,7 @@ import { createRandom, nextRandom } from '../../src/sim/random';
 import type { Resonance } from '../../src/sim/resonance';
 import type { GameState } from '../../src/sim/state';
 import { runPrototype, WATER_LEVEL, type Edit } from './prototype';
+import { bare } from '../save/before-stones';
 
 /**
  * Our numbers with what spec 3.1 changed put back as it was in the prototype. Its rock gets harder
@@ -31,6 +32,8 @@ export const asPrototype: Content = {
   sand: { ...content.sand, value: 0.2, goldValue: 0.2 },
   cliff: { ...content.cliff, undercut: { ...content.cliff.undercut, behind: 99 } },
   sleep: { ...content.sleep, enabled: false },
+  // No rock there held stones, and none drifted in.
+  abrasives: bare.abrasives,
 };
 
 const NAMES = {

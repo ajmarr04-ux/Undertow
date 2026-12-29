@@ -234,3 +234,45 @@ test('a boulder too many stays where it is, and the shop has room for more', asy
     expect(await where(page)).toEqual([0, 2, 0]);
   });
 });
+
+test('the iron ball is bought once, without a boulder, and is still there after a reload', async ({ page }) => {
+  await withGame(page, OWN, async () => {
+    const ball = (): Promise<number[]> =>
+      page.evaluate(() => {
+        const { state } = window.undertow!;
+        const { out, x, z } = state.abrasives.ball;
+        return [state.upgrades['ball.iron'] ?? 0, out, x, z];
+      });
+    await expect(page.locator('#ball')).toBeHidden();
+    await page.evaluate(() => (window.undertow!.state.gold = 500));
+    await play(page, 6);
+    expect(await where(page)).toEqual([0, 0, 0]);
+    await page.locator('#systems [data-system="boulders"]').click();
+    const row = page.locator('#shop li[data-id="ball.iron"]');
+    await row.locator('.buy').click();
+    await play(page, 1);
+    await expect(row.locator('.level')).toHaveText('1 of 1');
+    await expect(row.locator('.buy')).toBeDisabled();
+    const { gold } = await page.evaluate(() => window.undertow!.state);
+    expect(gold).toBeGreaterThan(370);
+    expect(gold).toBeLessThan(500);
+    await page.getByRole('button', { name: 'Close' }).click();
+    await page.waitForTimeout(300);
+    await expect(page.locator('#ball')).toBeVisible();
+    expect(await ball()).toEqual([1, 0, 0, 0]);
+
+    // In the hand it survives a reload, and is put down out of it.
+    await page.reload();
+    await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true');
+    await expect(page.locator('#ball')).toBeVisible();
+    await page.locator('#ball').press('Enter');
+    await play(page, 1);
+    const lies = await ball();
+    expect(lies.slice(0, 2)).toEqual([1, 1]);
+    await expect(page.locator('#ball')).toBeHidden();
+    await page.reload();
+    await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true');
+    expect(await ball()).toEqual(lies);
+    await expect(page.locator('#ball')).toBeHidden();
+  });
+});

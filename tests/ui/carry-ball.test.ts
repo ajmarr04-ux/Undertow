@@ -1,16 +1,18 @@
 import { expect, it } from 'vitest';
-import { content, screen, seasWithAbrasives, view } from '../../src/content';
+import { content, screen, view } from '../../src/content';
 import { Camera } from '../../src/render/camera';
 import { NX } from '../../src/sim/constants';
 import { Sim, type Command } from '../../src/sim/sim';
 import { createState } from '../../src/sim/state';
 import { Carry } from '../../src/ui/carry';
+import { layMiddle, withBall } from '../sim/stony-coast';
 
-/** A trial of abrasives as src/game.ts puts it together, seen in one view of a phone. */
+/** A game with the iron ball as src/game.ts puts it together, seen in one view of a phone. */
 function rig(name: string) {
-  const numbers = seasWithAbrasives[0]!;
-  const state = createState(numbers, 1);
-  const sim = new Sim(numbers, state);
+  const state = createState(content, 1);
+  state.upgrades['ball.iron'] = 1;
+  const sim = new Sim(content, state);
+  layMiddle(state, withBall(content));
   const camera = new Camera(view.camera, content.moon.range);
   camera.fit(390, 760);
   camera.show(name);
@@ -26,7 +28,7 @@ function rig(name: string) {
     kept: (kind) => said.push(`${kind} kept`),
   });
   const step = (): string[] => sim.step({ held: false, moveX: 0, moveZ: 0 }, commands.splice(0)).map(({ type }) => type);
-  return { state, camera, carry, said, step, ball: state.abrasives!.ball };
+  return { state, camera, carry, said, step, ball: state.abrasives.ball };
 }
 
 it.each(['along', 'corner', 'facing'])('picks up the iron ball where it is seen, and puts it down elsewhere (%s)', (name) => {

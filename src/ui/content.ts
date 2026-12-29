@@ -24,8 +24,8 @@ export interface ScreenContent {
     readonly maxResonance: number;
     /** What a tester's game shortly before the wall begins with. */
     readonly wall: Beginning;
-    /** The same for the trial of abrasives, in flint chalk. */
-    readonly abrasives: Beginning & { readonly stones: number };
+    /** The same for a tester's game in flint chalk, with so many stones, and the ball in that row. */
+    readonly abrasives: Beginning & { readonly stones: number; readonly ball: number };
   };
   readonly controls: {
     /** Columns the moon moves for each column the finger does. */

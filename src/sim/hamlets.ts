@@ -239,7 +239,7 @@ const isIn = (state: GameState, { left, right, back }: Readonly<HamletPlan>, k: 
 /**
  * Whether column `x`, row `z` is ground of a hamlet that people live in, or fewer than `clear` rows or columns farther
  * out than where the cliff makes them leave. While they leave, which takes a few seconds, every column is, as what is
- * worn anywhere makes the land slide and brings their homes nearer to the sea. In a trial of abrasives no stone does
+ * worn anywhere makes the land slide and brings their homes nearer to the sea. No stone does
  * anything there: how soon the bell rings was measured with what water can wear, and stones wear faster. See `strike`
  * in cliff.ts.
  */

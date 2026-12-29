@@ -284,7 +284,7 @@ Stones and other hard things that the water throws at the cliff. **Only water mo
 | Millstone | 2 | Rolls along the coast on its edge, and grinds a long low notch |
 | Ship's mast | 3 | Floats, and rams the cliff end first when a crest carries it |
 
-**Upgrades** change what falls and how long it lasts. They never sell stones. They join the table in section 7 when they are built, with prices:
+**Upgrades** change what falls and how long it lasts. They never sell stones. Their prices are in the table in section 7:
 
 | Name | Effect |
 | --- | --- |
@@ -337,6 +337,11 @@ All values live in `src/content/*.json`. Costs follow base × growth^level. Thes
 | `crab.surf` | Surfing crabs | To be decided: crabs are no longer swept off | 1 | 40 pearls | |
 | `boulder.hold` | Boulder hand | +1 placed boulder | 5 | 50 gold × 2.3 | Wave focusing |
 | `boulder.smooth` | Smooth stone | Focused waves +10% | 5 | 15 pearls × 1.8 | Basalt |
+| `ball.iron` | Iron ball | One iron ball, kept for good | 1 | 120 gold | Craters in the cliff |
+| `stone.coarse` | Coarse breaks | Stones from falls +20% | 5 | 2.5k sand × 2.6 | Tools and beaches |
+| `stone.tough` | Tough stones | Stones wear 15% more slowly | 5 | 4k sand × 2.6 | |
+| `stone.sharp` | Sharp edges | Edges last 20% longer and bite 10% more, but roll less far | 5 | 60 gold × 2.2 | |
+| `stone.sill` | Sill | A ridge along the deep, 1.5 voxels higher | 3 | 150 gold × 2.4 | Stones stay in the bay |
 | `reef.seed` | Reef seed | +1 reef | 5 | 80 gold × 2.5 | Pearls |
 | `reef.lime` | Lime | Reefs grow 25% faster from passing sand | 5 | 120 gold × 2 | |
 | `reef.spill` | Living reef | Chipped pieces seed small new reefs | 1 | 90 pearls | |

@@ -7,7 +7,7 @@ import { crc32, crcOfText, packChars, unpackChars } from '../../src/save/bytes';
 import { decodeCoast, encodeCoast } from '../../src/save/coast';
 import { readOldGame, readSave, VERSION, writeSave, type Save } from '../../src/save/format';
 import { newProgress, restoreGame, takeProgress, type Progress } from '../../src/save/progress';
-import { CARRIES, createLoosened, CRAB_ARRAYS, DIGS, PUSHES, stepCrabs } from '../../src/sim/crabs';
+import { createLoosened, CRAB_ARRAYS, GOES, PUSHES, stepCrabs } from '../../src/sim/crabs';
 import { isFloor } from '../../src/sim/crab-paths';
 import { hashState } from '../../src/sim/hash';
 import { createState, type GameState } from '../../src/sim/state';
@@ -383,9 +383,9 @@ describe('the crabs in a save', () => {
     return JSON.stringify(save);
   };
 
-  it('are where they were, with what they carried', () => {
+  it('are where they were', () => {
     expect(busy.crabs.count).toBe(9);
-    expect(busy.crabs.load.some((load) => load > 0)).toBe(true);
+    expect(busy.crabs.found.some((sand) => sand > 0)).toBe(true);
     const back = restored(ok(walked));
     expect(back.crabs).toEqual(busy.crabs);
   });
@@ -403,18 +403,18 @@ describe('the crabs in a save', () => {
       expect(stopped.crabs).toEqual(straight.crabs);
       expect(hashState(stopped)).toBe(hashState(straight));
     }
-    // Pushing and digging were both among it.
+    // Pushing and walking were both among it.
     expect(seen.has(PUSHES)).toBe(true);
-    expect(seen.has(DIGS) || seen.has(CARRIES)).toBe(true);
+    expect(seen.has(GOES)).toBe(true);
   });
 
   it('begin again on the floor when they are damaged, and cost neither coast nor progress', () => {
     const texts = [
       crabby((crabs) => (crabs[0]![3]! += 1), false),
       crabby((crabs) => (crabs[0]![0] = 99)),
-      crabby((crabs) => (crabs[1]![3] = -5)),
-      crabby((crabs) => (crabs[2]![10] = 400)),
-      crabby((crabs) => (crabs[2]![14] = crabs[2]![14]! < 0 ? 3 : -1)),
+      crabby((crabs) => (crabs[1]![2] = -5)),
+      crabby((crabs) => (crabs[2]![9] = 400)),
+      crabby((crabs) => (crabs[2]![13] = -1)),
       crabby((crabs) => (crabs[3]![8] = NaN)),
       crabby((crabs) => crabs[3]!.pop()),
       crabby((crabs) => crabs.push(...crabs, ...crabs)),

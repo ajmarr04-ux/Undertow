@@ -9,7 +9,8 @@
   "abrasives": {
     "rows": 220,
     "stones": 40,
+    "ball": 44,
     "resonance": 3,
-    "upgrades": { "moon.mass": 4, "cliff.salt": 2, "crab.count": 6 }
+    "upgrades": { "moon.mass": 4, "cliff.salt": 2, "crab.count": 6, "ball.iron": 1 }
   }
 }

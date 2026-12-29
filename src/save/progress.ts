@@ -4,6 +4,7 @@ import type { Content } from '../sim/content';
 import { ownedBoulders } from '../sim/placed';
 import { boughtLevels, RESONANCE, setLevels } from '../sim/upgrades';
 import { buildWorld, type GameState } from '../sim/state';
+import { applyAbrasives } from './abrasives';
 import { applyBuildings } from './buildings';
 import { applyCoast, type Coast } from './coast';
 import type { SaveContent } from './content';
@@ -160,6 +161,7 @@ export function restoreGame(
   // Last, because the levels say how many seeds there are.
   applyReefs(state, coast?.reefs ?? [], content);
   applyMemory(state, memory, coast !== null);
+  if (coast) applyAbrasives(state, coast.abrasives, content);
   state.keepsakes.fill(0);
   for (const n of progress.keepsakes) state.keepsakes[n] = 1;
   if (before) leftBefore(state, content);

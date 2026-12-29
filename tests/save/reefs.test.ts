@@ -12,6 +12,7 @@ import {
   growTo, plant, plantedSeeds, REEF_ARRAYS, reefHeight, sandForHeight, seedsInHand,
 } from '../../src/sim/reefs';
 import { createState, type GameState } from '../../src/sim/state';
+import { crabsNow } from './before-stones';
 import { context, play, playedGame } from './games';
 
 const MOST = screen.start.maxResonance;
@@ -53,7 +54,7 @@ describe('a save of version 6', () => {
     expect(read.view).toBe('facing');
     expect(read.learned).toEqual(old.learned);
     expect(read.away).toMatchObject({ at: 1766760000000, idle: { sand: 4, gold: 0.2 } });
-    expect(read.coast!.crabs).toEqual(old.crabs);
+    expect(read.coast!.crabs).toEqual(crabsNow(old.crabs));
     expect(read.coast!.placed).toEqual(old.placed);
     const back = restored(read);
     expect(encodeCoast(back)).toEqual(old.coast);

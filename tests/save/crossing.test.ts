@@ -13,6 +13,7 @@ import { Sim } from '../../src/sim/sim';
 import { createState, type GameState } from '../../src/sim/state';
 import { FALLS, SLIDES, STANDS, wallRow } from '../../src/sim/wall';
 import { AT_WALL, atWall, levelOf, nearFall, onBeat, strangeBed, wrongNumber } from '../sim/wall-coast';
+import { bare, hashBeforeStones } from './before-stones';
 import { context, play } from './games';
 
 const MOST = screen.start.maxResonance;
@@ -32,17 +33,18 @@ const fixture = (name: string): string => readFileSync(new URL(name, import.meta
 
 describe('a save of version 11', () => {
   // Written by the code of session 4.6, before there was a wall, and never to be written again. The numbers were worked
-  // out by that code too: the hash of the state as it loads it, and again after 900 steps.
+  // out by that code too: the hash of the state as it loads it. That after 900 steps is from the code of session 4.10, with
+  // all crabs sold, as they do other things now, and played here where no rock holds a stone.
   const games = [
-    { name: 'version-11', loaded: 2774021767, played: 1561500221, wall: Z0 + 720 - content.wall!.rows },
+    { name: 'version-11', loaded: 2774021767, played: 4198300086, wall: Z0 + 720 - content.wall!.rows },
     // This one has gone past the rows where the wall now is.
-    { name: 'version-11-past', loaded: 2323352622, played: 1896819525, wall: Z0 + 720 - content.wall!.rows + 80 },
+    { name: 'version-11-past', loaded: 2323352622, played: 3476937112, wall: Z0 + 720 - content.wall!.rows + 80 },
   ];
   /** The state without what it did not have then. */
-  const without = (state: GameState): number => {
+  const without = (state: GameState, crabs?: number[][]): number => {
     const { sea, crossing, flick, ...rest } = state;
     expect([sea, crossing.stage, crossing.ready, flick.speedX, flick.speedZ]).toEqual([0, STANDS, 0, 0, 0]);
-    return hashState(rest as unknown as GameState);
+    return hashBeforeStones(rest, crabs);
   };
 
   it.each(games)('$name keeps all it had, and plays on as it did, to the last bit', ({ name, loaded, played, wall }) => {
@@ -53,11 +55,12 @@ describe('a save of version 11', () => {
     expect(read.progress).toEqual({ ...old.progress, keepsakes: old.keepsakes });
     const back = restored(read);
     expect(encodeCoast(back)).toEqual(old.coast);
-    expect(without(back)).toBe(loaded);
+    expect(without(back, old.crabs)).toBe(loaded);
     // Its wall is on land that nobody has seen yet.
     expect(back.crossing.wall).toBe(wall);
     expect(wallRow(back)).toBe(NZ);
-    play(back, 5, 900);
+    back.upgrades['crab.count'] = 0;
+    play(back, 5, 900, bare);
     expect(without(back)).toBe(played);
 
     const again = JSON.parse(save(restored(ok(file))));

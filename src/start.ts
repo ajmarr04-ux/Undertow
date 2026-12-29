@@ -10,7 +10,7 @@ export interface StartOptions {
   readonly buildings?: number;
   /** Begins shortly before the wall at the end of the sea, with what a player has by then. */
   readonly wall?: true;
-  /** The trial of stones that the water throws, an iron ball and crabs that only collect. See stones.ts. */
+  /** Begins farther on, with stones on the bed, the iron ball and a few crabs. See stones.ts. */
   readonly abrasives?: true;
   /** Puts the game at `window.undertow`. */
   readonly debug: boolean;
@@ -42,8 +42,8 @@ export function readStartOptions(search: string): StartOptions {
 
 /**
  * Whether this visit plays the player's own game. What a tester asks for starts its own game, which
- * never reads or writes the save, unless `?save` asks for that too. The trial of abrasives never does, whatever is asked:
- * a save knows nothing of stones, and what they carve would be the player's for good.
+ * never reads or writes the save, unless `?save` asks for that too. The one with `?abrasives` never does, whatever is
+ * asked: what it begins with was not earned, and would be the player's for good.
  */
 export function usesSave(search: string): boolean {
   const params = new URLSearchParams(search);

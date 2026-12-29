@@ -1,9 +1,9 @@
 import { NX, NZ, TICKS_PER_SECOND } from '../sim/constants';
-import { ARRIVES, DIGS, LOOKS, POURS, PUSHES } from '../sim/crabs';
+import { ARRIVES, LOOKS, PUSHES } from '../sim/crabs';
 import type { GameState, World } from '../sim/state';
 import { CUBE_NUMBERS } from './moon-cubes';
 
-// Crabs, what they have on their backs and their burrows, as loose cubes. The sand a crab pushes lies on
+// Crabs, as loose cubes. The sand a crab pushes lies on
 // the bed, so here it only gets a cube on top of each column of it. A crab faces where it goes, which is
 // toward the viewer when it pushes, so its claws show. It is a good deal larger than life: on a phone a
 // voxel is only 4 or 5 pixels.
@@ -17,7 +17,6 @@ const LEG: Paint = [0.66, 0.2, 0.2];
 const EYE: Paint = [0.1, 0.08, 0.18];
 const GRAIN: Paint = [0.95, 0.8, 0.55];
 const GOLDEN: Paint = [1, 0.76, 0.2];
-const HOLE: Paint = [0.19, 0.12, 0.2];
 
 /** Places are from the middle of the crab, at its feet. `out` is the way it faces. */
 const BODY: readonly Cube[] = [[-0.8, 1.05, 0, 1.5], [0.8, 1.05, 0, 1.5], [0, 1.3, 0, 1.6]];
@@ -27,10 +26,6 @@ const TIPS: readonly Cube[] = [[-1.9, 1.9, 1.6, 0.65], [1.9, 1.9, 1.6, 0.65]];
 const LEGS: readonly Cube[] = [
   [-1.7, 0.4, -0.9, 0.5], [-1.9, 0.4, 0, 0.5], [1.7, 0.4, -0.9, 0.5], [1.9, 0.4, 0, 0.5],
 ];
-/** The dark mouth of a burrow, flat on the ground, and the sand thrown out of it. */
-const MOUTH: readonly (readonly [x: number, z: number])[] = [[0, 0], [-1, 0], [1, 0], [0, 1], [0, -1]];
-const RIM: readonly (readonly [x: number, z: number])[] = [[-2, 0], [2, 0], [-1, 1], [1, 1], [-1, -1], [1, -1]];
-
 /**
  * The sand in front of one that pushes is pointed out where it lies: a cube on top of each column with
  * at least `LEAST` of it, up to `MOUND` columns away. At most `MOST` of them.
@@ -39,12 +34,10 @@ const LEAST = 0.4;
 const MOUND = 3.5;
 const MOST = 30;
 
-/** Most cubes that one crab, the sand it pushes and its burrow take. */
+/** Most cubes that one crab and the sand it pushes take. */
 export const CUBES_PER_CRAB =
-  BODY.length + EYES.length + CLAWS.length + TIPS.length + LEGS.length + 2 + MOST + MOUTH.length + RIM.length;
+  BODY.length + EYES.length + CLAWS.length + TIPS.length + LEGS.length + MOST;
 
-/** The load is drawn as one cube of so much of its volume. */
-const HEAP = 0.42;
 const STRIDE = 0.3;
 /** One that pushes holds its claws so much lower and farther out, against the sand. */
 const LOWERED = 0.5;
@@ -92,26 +85,11 @@ function mound({ rock, sand, gold, capTop }: World, x: number, z: number, headX:
 export function crabCubes({ world, crabs, tick }: GameState, scale: number, still: boolean, out: Float32Array): number {
   to = out;
   count = 0;
-  const { rock, sand, capTop } = world;
   for (let k = 0; k < crabs.count; k++) {
-    const burrowX = crabs.burrowX[k]!;
-    if (burrowX >= 0) {
-      for (const [list, size, paint, up] of [[MOUTH, 1, HOLE, 0.1], [RIM, 0.8, GRAIN, 0.4]] as const) {
-        for (const [dx, dz] of list) {
-          const x = burrowX + dx;
-          const z = crabs.burrowZ[k]! + dz;
-          if (x < 0 || x >= NX || z < 0 || z >= NZ) continue;
-          const i = z * NX + x;
-          const top = capTop[i] === 0 ? rock[i]! + sand[i]! : capTop[i]!;
-          add(x + 0.5, top + up - size / 2, z + 0.5, size, paint);
-        }
-      }
-    }
-
     const doing = crabs.doing[k]!;
     // It has not come yet.
     if (doing === ARRIVES) continue;
-    const walks = doing !== LOOKS && doing !== DIGS && doing !== POURS;
+    const walks = doing !== LOOKS;
     const beat = still ? 0 : Math.sin((tick / TICKS_PER_SECOND) * 2 * Math.PI * STRIDES_PER_SECOND + k);
     const x = crabs.x[k]!;
     const y = crabs.y[k]!;
@@ -129,24 +107,12 @@ export function crabCubes({ world, crabs, tick }: GameState, scale: number, stil
     for (const cube of BODY) part(cube, SHELL);
     for (const cube of EYES) part(cube, EYE);
     const pushes = doing === PUSHES;
-    const claw = doing === DIGS ? 0.45 * beat : 0;
     for (const list of [CLAWS, TIPS]) {
-      list.forEach((cube, side) =>
-        part(cube, CLAW, (side === 0 ? claw : -claw) - (pushes ? LOWERED : 0), pushes ? REACHED : 0),
-      );
+      for (const cube of list) part(cube, CLAW, pushes ? -LOWERED : 0, pushes ? REACHED : 0);
     }
     LEGS.forEach((cube, leg) => part(cube, LEG, walks ? STRIDE * (leg % 2 === 0 ? beat : -beat) : 0));
 
     if (pushes) mound(world, x, z, headX, headZ);
-
-    const load = crabs.load[k]!;
-    if (load < 0.3) continue;
-    const size = Math.cbrt(load * HEAP);
-    const rich = crabs.gold[k]! > GOLD_FROM;
-    // It tips forward while it is poured out.
-    const lean = doing === POURS ? 0.8 : -0.2;
-    part([0, 2 + size / 2, lean, size], GRAIN);
-    if (rich) part([0.1 * size, 2 + size, lean + 0.2 * size, size * 0.55], GOLDEN);
   }
   return count;
 }

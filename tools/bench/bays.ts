@@ -1,4 +1,5 @@
-import { content, seasWithAbrasives } from '../../src/content';
+import { content } from '../../src/content';
+import { layBall } from '../../src/sim/ball';
 import { placeRows } from '../../src/sim/building-rows';
 import { clearBuildings } from '../../src/sim/buildings';
 import { DT, NX, NZ, ROWS_PER_METRE, TILES } from '../../src/sim/constants';
@@ -26,6 +27,8 @@ const REEF_LEVELS = { 'reef.seed': content.reef.most, 'reef.lime': 5, 'reef.spil
  * the other has all come and has a new jetty. People walk slowly, so that they do for as long as it is measured.
  */
 const HAMLETS = { leaving: { k: 4, row: 62 }, building: { k: 3, row: 78 }, pace: 0.15 } as const;
+/** The iron ball, and the row before the middle where it lies at first. */
+const BALL = { levels: { 'ball.iron': 1 }, row: 44 } as const;
 /** A streak of up to 16 steps, which is a multiplier of up to ×5. */
 const RESONANCE = 4;
 
@@ -54,14 +57,14 @@ export class Bay {
    * does, as it will for a player with the upgrades of that time, so that it falls and slumps. A busy
    * bay is full of crabs, but for `crabs` as false, and has every boulder and every reef there can be in front
    * of the moon, but for `structures` as false. Hamlets come with the land, but for `settled` as false.
-   * With `stony` it is a trial of abrasives, with as many stones as `strew` is told to keep there.
+   * With `stony` the iron ball lies there too, and it is up to `strew` to keep as many stones there as there can be.
    */
   constructor(coast: number, busy: boolean, sleeping: boolean, metres = 0, crabs = busy, structures = busy, settled = true, stony = false) {
     const rows = metres * ROWS_PER_METRE;
     const { undercut } = cliff;
     const { hardness } = layers.list[layerAtDepth(layers, rows)]!;
     const numbers: Content = {
-      ...(stony ? seasWithAbrasives[0]! : content),
+      ...content,
       cliff: { ...cliff, undercut: { ...undercut, rate: undercut.rate * hardness } },
       sleep: { ...sleep, enabled: sleeping },
       hamlets: {
@@ -88,6 +91,10 @@ export class Bay {
       });
     }
     if (crabs) Object.assign(this.sim.state.upgrades, ALL_CRABS);
+    if (stony) {
+      Object.assign(this.sim.state.upgrades, BALL.levels);
+      if (!layBall(this.sim.state, { ...numbers.abrasives.ball, count: 1 }, NX / 2, BALL.row)) throw new Error('no room for the ball');
+    }
     this.busy = busy;
   }
 
@@ -121,7 +128,7 @@ export class Bay {
 
   /** Throws flints into the water before the moon until there are as many as there can be. Returns how many that takes. */
   strew(): number {
-    const { stones } = this.sim.state.abrasives!;
+    const { stones } = this.sim.state.abrasives;
     const missing = stones.kind.length - stones.count;
     for (let k = 0; k < missing; k++) {
       Object.assign(next, { x: NX / 2 - 40 + (k * 7) % 80, y: 14, z: 20 + (k * 3) % 28, alongX: 0, alongZ: 0, up: 0 });

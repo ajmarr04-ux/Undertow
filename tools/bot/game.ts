@@ -1,4 +1,5 @@
-import { averageFace } from '../../src/sim/coast';
+import { isBallInHand } from '../../src/sim/ball';
+import { averageFace, faceRow } from '../../src/sim/coast';
 import { DEEP, NX, NZ, ROWS_PER_METRE, TICKS_PER_SECOND, Z0 } from '../../src/sim/constants';
 import { clearBuildings } from '../../src/sim/buildings';
 import type { Content, Currency } from '../../src/sim/content';
@@ -10,6 +11,7 @@ import { seedsInHand } from '../../src/sim/reefs';
 import { Sim, type Command } from '../../src/sim/sim';
 import type { Offer } from '../../src/sim/shop';
 import { createState, type GameState } from '../../src/sim/state';
+import { layAllVeins } from '../../src/sim/stones';
 import { buy } from '../../src/sim/upgrades';
 import { Player, type Habits } from './players';
 
@@ -65,6 +67,8 @@ const NOTHING: readonly Command[] = [];
 const FLINT = 1;
 /** Where they plant reefs: well before the cliff, under wherever the moon then is along the coast. */
 const PLANT_ROW = 38;
+/** They put the ball so many rows before the cliff, and move it when it is so far from there, or from the moon. */
+const BALL = { before: 6, far: 14, aside: 25 } as const;
 
 /** Rows the coast has been carved. */
 const carved = ({ offset, world }: GameState): number => offset + averageFace(world) - Z0;
@@ -84,6 +88,7 @@ function deepen(state: GameState, content: Content, rows: number): void {
   }
   world.rock.set(rock);
   world.health.set(health);
+  layAllVeins(state, content);
   passHamlets(state, content);
 }
 
@@ -98,6 +103,25 @@ function passHamlets(state: GameState, content: Content): void {
   });
   clearJetties(hamlets.jetties);
   keepPosts(state, content.hamlets);
+}
+
+/**
+ * The iron ball goes to the foot of the cliff before the moon. Once it lies there a player leaves it alone until it has
+ * rolled far from the cliff or the moon plays elsewhere, and then takes it up, to put it down with the next look.
+ */
+export function moveBall(state: GameState, { abrasives: { ball: numbers } }: Content): readonly Command[] {
+  const { ball } = state.abrasives;
+  const x = Math.floor(state.moon.x);
+  if (isBallInHand(state, numbers)) {
+    const half = Math.floor(numbers.wide / 2);
+    let face = Infinity;
+    for (let c = Math.max(0, x - half); c <= Math.min(NX - 1, x + half); c++) face = Math.min(face, faceRow(state.world, c));
+    return [{ type: 'placeBall', x, z: face - BALL.before }];
+  }
+  if (ball.out === 0) return NOTHING;
+  const back = faceRow(state.world, Math.floor(ball.x)) - ball.z;
+  if (Math.abs(ball.x - x) <= BALL.aside && back <= BALL.far) return NOTHING;
+  return [{ type: 'liftBall', x: Math.floor(ball.x), z: Math.floor(ball.z) }];
 }
 
 /** Plays a new game on coast number `coast` with the real simulation, up to `seconds`. */
@@ -196,6 +220,8 @@ export function playGame(
         note(offer);
       } else if (seedsInHand(state, sim.numbers.reef) > 0) {
         commands = [{ type: 'plant', x: Math.floor(state.moon.x), z: PLANT_ROW }];
+      } else {
+        commands = moveBall(state, sim.numbers);
       }
       lookAt = now() + player.nextLook(offer !== null);
     }

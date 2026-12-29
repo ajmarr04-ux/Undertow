@@ -1,5 +1,5 @@
 import { faceRow } from './coast';
-import { CLIFF_TOP, DEEP, DT, LOOSE_END, N, NX, NZ, SEA, TICKS_PER_SECOND } from './constants';
+import { DEEP, DT, LOOSE_END, N, NX, NZ, TICKS_PER_SECOND } from './constants';
 import type { AbrasivesContent, Content, CrabsContent } from './content';
 import {
   behindOf, call, clearCalls, clearTaken, createPile, findPile, heed, isFloor, readFloor, take, wayTo, wayToDeep, wearOf,
@@ -8,20 +8,15 @@ import {
 import { addSand, load as amount, moveSand } from './sand';
 import { nextRandom } from './random';
 import type { GameState, World } from './state';
-import type { Abrasives } from './stones';
-import { wallRow } from './wall';
 
 // Crabs roam the sea floor and push loose sand into the deep. What they push stays real sand on the
 // bed: a crab shoves the sand under and in front of its claws one column on, as far as its strength
-// goes, and `stepSand` banks it as any other. Water does nothing to them, and a near moon only nudges
-// them. When little sand is left near one, it climbs the cliff, loosens some at a burrow behind the
-// edge, and puts it down on the floor at the foot. Nothing here draws a random number.
+// goes, and `stepSand` banks it as any other. The light stones among it go along. Water does nothing to
+// them, and a near moon only nudges them. They do nothing to the cliff: with no sand left they walk about.
 
 // Copies, for speed. See water.ts.
 const WIDTH = NX;
 const ROWS = NZ;
-const LEVEL = SEA;
-const CLIFF = CLIFF_TOP;
 const FIRST = DEEP;
 const LOOSE = LOOSE_END;
 const STEP = DT;
@@ -36,14 +31,8 @@ export const GOES = 2;
 export const PUSHES = 3;
 /** Shut in by rock, so it climbs over it. */
 export const ESCAPES = 4;
-/** The backup: on its way up to where it digs. */
-export const CLIMBS = 5;
-export const DIGS = 6;
-/** On its way down to the floor with its load. */
-export const CARRIES = 7;
-export const POURS = 8;
-/** Only in a tester's game with trails: with no sand left it walks about, rather where others have walked. */
-export const WANDERS = 9;
+/** With no sand left it walks about, rather where others have walked. */
+export const WANDERS = 5;
 
 /** Room for as many crabs as there can be. Those past `count` are all 0. */
 export interface Crabs {
@@ -51,8 +40,6 @@ export interface Crabs {
   readonly doing: Uint8Array;
   /** Steps left of what it does, or of its patience with it. */
   readonly left: Int32Array;
-  /** 1 from when it first has too little sand to push until there is enough again. */
-  readonly backup: Uint8Array;
   /** Where it is. `z` counts rows from the deep, and the middle of a column is at half. */
   readonly x: Float32Array;
   readonly y: Float32Array;
@@ -60,7 +47,7 @@ export interface Crabs {
   /** Which way it faces: 1 long, or 0 before it has arrived. */
   readonly headX: Float32Array;
   readonly headZ: Float32Array;
-  /** The sand it carries in the backup, and the gold share of that. */
+  /** Sand on its back, and the gold share of that. Only until it arrives, in a game from when they carried any. */
   readonly load: Float32Array;
   readonly gold: Float32Array;
   /** Where it wants to be, and the corner on the way there that it walks to first. */
@@ -68,22 +55,19 @@ export interface Crabs {
   readonly goalZ: Int32Array;
   readonly wayX: Int32Array;
   readonly wayZ: Int32Array;
-  /** The column in the middle of its burrow, or -1 for both. */
-  readonly burrowX: Int32Array;
-  readonly burrowZ: Int32Array;
+  /** The sand in the pile that it has last found. */
+  readonly found: Float32Array;
 }
 
 /** The arrays of `Crabs`. */
 export const CRAB_ARRAYS = [
-  'doing', 'left', 'backup', 'x', 'y', 'z', 'headX', 'headZ', 'load', 'gold',
-  'goalX', 'goalZ', 'wayX', 'wayZ', 'burrowX', 'burrowZ',
+  'doing', 'left', 'x', 'y', 'z', 'headX', 'headZ', 'load', 'gold', 'goalX', 'goalZ', 'wayX', 'wayZ', 'found',
 ] as const satisfies readonly (keyof Crabs)[];
 
 export const createCrabs = ({ most }: CrabsContent): Crabs => ({
   count: 0,
   doing: new Uint8Array(most),
   left: new Int32Array(most),
-  backup: new Uint8Array(most),
   x: new Float32Array(most),
   y: new Float32Array(most),
   z: new Float32Array(most),
@@ -95,8 +79,7 @@ export const createCrabs = ({ most }: CrabsContent): Crabs => ({
   goalZ: new Int32Array(most),
   wayX: new Int32Array(most),
   wayZ: new Int32Array(most),
-  burrowX: new Int32Array(most),
-  burrowZ: new Int32Array(most),
+  found: new Float32Array(most),
 });
 
 /** Takes all crabs away. The next step brings as many as were bought. */
@@ -105,10 +88,7 @@ export function clearCrabs(crabs: Crabs): void {
   for (const name of CRAB_ARRAYS) crabs[name].fill(0);
 }
 
-/**
- * How many times as easily the sand of each column moves, made anew in each step. It is 1 but for
- * the sand around burrows.
- */
+/** How many times as easily the sand of each column moves, made anew in each step. It is 1 but for trails. */
 export interface Loosened {
   readonly ease: Float64Array;
   /** Whether any of it is not 1. */
@@ -154,20 +134,24 @@ function footRow(world: World, x: number): number {
   return -1;
 }
 
+/** Puts what crab `k` has on its back down at column `i`. */
+function drop({ world, crabs }: GameState, k: number, i: number): void {
+  amount[0] = crabs.load[k]!;
+  addSand(world, i, crabs.gold, k);
+  crabs.load[k] = crabs.gold[k] = 0;
+}
+
 /** Puts crab `k` on the floor at the foot of the cliff, with what it had on its back beside it. */
 function arrive(state: GameState, content: Content, k: number): void {
   const { crabs, world } = state;
   const x = homeOf(k, content.crabs.home);
   const i = Math.max(FIRST, footRow(world, x)) * WIDTH + x;
-  if (crabs.load[k]! > 0) drop(state, k, i, 1);
-  crabs.gold[k] = 0;
+  if (crabs.load[k]! > 0) drop(state, k, i);
   crabs.x[k] = x + 0.5;
   crabs.z[k] = Math.floor(i / WIDTH) + 0.5;
   crabs.y[k] = topOf(world, i);
   crabs.headX[k] = 0;
   crabs.headZ[k] = -1;
-  crabs.burrowX[k] = crabs.burrowZ[k] = -1;
-  crabs.backup[k] = 0;
   setGoal(crabs, k, i, i);
   begin(crabs, k, LOOKS, 0);
 }
@@ -176,22 +160,17 @@ function arrive(state: GameState, content: Content, k: number): void {
 
 const pile: Pile = createPile();
 
-/**
- * Chooses what crab `k` does next: it goes for the pile that is worth the most to it, or for the cliff
- * when there is too little. Once it digs it takes a larger pile to call it back, so that it does not
- * run to and fro between the two.
- */
+/** Chooses what crab `k` does next: it goes for the pile that is worth the most to it, or wanders when there is none. */
 function look(state: GameState, content: Content, k: number): void {
   const { crabs, world } = state;
   const { pile: numbers, patience, restSeconds } = content.crabs;
-  const { abrasives } = state;
   clearTaken();
-  if (abrasives) clearCalls();
+  clearCalls();
   for (let other = 0; other < crabs.count; other++) {
     if (other === k) continue;
     const doing = crabs.doing[other];
     // Where one has found a big pile there is room for more of them, the more the bigger it is.
-    if (abrasives && (doing === GOES || doing === PUSHES) && drawTo(abrasives, content.abrasives!.crabs, other)) {
+    if ((doing === GOES || doing === PUSHES) && drawTo(crabs, content.abrasives.crabs, other)) {
       const at = doing === GOES ? crabs.goalZ[other]! : Math.floor(crabs.z[other]!);
       call(doing === GOES ? crabs.goalX[other]! : Math.floor(crabs.x[other]!), at, numbers, draw, 0);
       continue;
@@ -206,21 +185,13 @@ function look(state: GameState, content: Content, k: number): void {
     begin(crabs, k, ESCAPES, 0);
     return;
   }
-  const enough = pile.at >= 0 && (crabs.backup[k] === 0 || pile.sand >= numbers.enough);
-  if (abrasives) abrasives.found[k] = Math.max(0, pile.sand);
-  // In a game with stones it is those that wear the cliff.
-  if (!enough && !abrasives && findDig(state, content, k)) {
-    crabs.backup[k] = 1;
-    begin(crabs, k, CLIMBS, 0);
-    return;
-  }
-  // With nothing to dig either, a small pile is better than none, and so is one far away.
+  crabs.found[k] = Math.max(0, pile.sand);
+  // One far away is better than none.
   if (pile.at < 0) findPile(world, here, numbers, numbers.far, pile);
   if (pile.at >= 0) {
-    if (enough) crabs.backup[k] = 0;
     setGoal(crabs, k, pile.behind, pile.way);
     begin(crabs, k, GOES, patience.walk);
-  } else if (!abrasives || !wander(state, content, k)) {
+  } else if (!wander(state, content, k)) {
     begin(crabs, k, LOOKS, restSeconds);
   }
 }
@@ -229,7 +200,7 @@ function look(state: GameState, content: Content, k: number): void {
 const draw = new Float32Array(1);
 
 /** Whether the pile that crab `k` has found is big enough to draw others, and how much, in `draw`. */
-function drawTo({ found }: Abrasives, { big, full, pull }: AbrasivesContent['crabs'], k: number): boolean {
+function drawTo({ found }: Crabs, { big, full, pull }: AbrasivesContent['crabs'], k: number): boolean {
   draw[0] = pull * Math.min(1, found[k]! / full);
   return found[k]! >= big;
 }
@@ -240,8 +211,8 @@ const THOUGHTS = 6;
 /** Crab `k` walks to some place not far away, one of a few, and rather along a way that is worn. */
 function wander(state: GameState, content: Content, k: number): boolean {
   const { crabs, world } = state;
-  const abrasives = state.abrasives!;
-  const { least, most, chance } = content.abrasives!.crabs.wander;
+  const { abrasives } = state;
+  const { least, most, chance } = content.abrasives.crabs.wander;
   const { rng } = abrasives;
   const here = cellOf(crabs, k);
   readFloor(world, false);
@@ -266,13 +237,10 @@ function wander(state: GameState, content: Content, k: number): boolean {
   return true;
 }
 
-/** Begins to push all that lies on the way to the deep, with what little is left on its back. */
+/** Begins to push all that lies on the way to the deep. */
 function beginPush(state: GameState, { patience }: CrabsContent, k: number): void {
   const { crabs, world } = state;
-  const here = cellOf(crabs, k);
-  if (crabs.load[k]! > 0) drop(state, k, here, 1);
-  crabs.gold[k] = 0;
-  const way = wayToDeep(world, here);
+  const way = wayToDeep(world, cellOf(crabs, k));
   if (way < 0) {
     begin(crabs, k, LOOKS, 0);
     return;
@@ -299,7 +267,7 @@ function shove(state: GameState, content: CrabsContent, k: number): boolean {
   // From the front to the back, so that no sand is moved twice.
   const backX = headX < 0 ? 1 : -1;
   const backZ = headZ < 0 ? 1 : -1;
-  const goods = abrasives && abrasives.stones.count > 0 ? abrasives.goods : null;
+  const goods = abrasives.stones.count > 0 ? abrasives.goods : null;
   let lies = 0;
   let share = 0;
   // First all is added up, and then each column gives its share of what the crab can move.
@@ -354,7 +322,7 @@ function shove(state: GameState, content: CrabsContent, k: number): boolean {
 
 /** The light stones that lie before the claws of crab `k` go along with it, unless it has more sand than it can move. */
 function shoveStones({ world, crabs, abrasives }: GameState, content: CrabsContent, k: number, free: boolean): void {
-  const { stones, goods } = abrasives!;
+  const { stones, goods } = abrasives;
   const { x, z, count } = stones;
   const { half, ahead, behind } = content.claws;
   const crabX = crabs.x[k]!;
@@ -460,307 +428,6 @@ function escape(state: GameState, content: CrabsContent, k: number): void {
   if (went === THERE || (onFloor && crabs.left[k] === 1)) begin(crabs, k, LOOKS, 0);
 }
 
-// Digging, the backup.
-
-/** More columns than any way on the map. */
-const FARTHEST = 1000;
-
-/** Whether loose sand lies at column `i` above the water line, open to the sky. */
-const isDry = ({ rock, sand, capTop, water }: World, i: number, wetDepth: number): boolean =>
-  capTop[i] === 0 && water[i]! <= wetDepth && rock[i]! + sand[i]! > LEVEL;
-
-/** What `readDry` found. It is not returned for the same reason as `load` in sand.ts is no parameter. */
-const dryThere = new Float64Array(1);
-
-/** Adds up the dry sand in the patch around a column, into `dryThere`. */
-function readDry(world: World, x: number, z: number, { crabs, sand }: Content): void {
-  const { columns, rows } = crabs.patch;
-  let sum = 0;
-  for (let row = Math.max(FIRST, z - rows); row <= z + rows && row < LOOSE; row++) {
-    for (let c = Math.max(0, x - columns); c <= x + columns && c < WIDTH; c++) {
-      const i = row * WIDTH + c;
-      if (isDry(world, i, sand.wetDepth)) sum += world.sand[i]!;
-    }
-  }
-  dryThere[0] = sum;
-}
-
-/** The highest rock in the patch that a crab may loosen, or -1. None digs under a building. */
-function highestRock(
-  { world: { rock, capTop, water }, buildings: { over } }: GameState, x: number, z: number, content: Content,
-): number {
-  const { columns, rows } = content.crabs.patch;
-  const { wetDepth } = content.sand;
-  // So much must be left that it is still cliff.
-  let highest = LEVEL + content.crabs.burrow.lowest + 1;
-  let best = -1;
-  for (let row = Math.max(FIRST, z - rows); row <= z + rows && row < LOOSE; row++) {
-    for (let c = Math.max(0, x - columns); c <= x + columns && c < WIDTH; c++) {
-      const i = row * WIDTH + c;
-      if (capTop[i] !== 0 || water[i]! > wetDepth || rock[i]! < highest || over[i] !== 0) continue;
-      highest = rock[i]!;
-      best = i;
-    }
-  }
-  return best;
-}
-
-/** Whether the patch can still give a load of rock. */
-function hasRock(
-  { world: { rock, capTop, water }, buildings: { over } }: GameState, x: number, z: number, content: Content,
-): boolean {
-  const { columns, rows } = content.crabs.patch;
-  const lowest = LEVEL + content.crabs.burrow.lowest;
-  let spare = 0;
-  for (let row = Math.max(FIRST, z - rows); row <= z + rows && row < LOOSE; row++) {
-    for (let c = Math.max(0, x - columns); c <= x + columns && c < WIDTH; c++) {
-      const i = row * WIDTH + c;
-      if (capTop[i] !== 0 || water[i]! > content.sand.wetDepth || over[i] !== 0) continue;
-      spare += Math.max(0, Math.floor(rock[i]! - lowest));
-      if (spare >= content.crabs.load) return true;
-    }
-  }
-  return false;
-}
-
-/**
- * Whether the sea floor in front of the cliff at column `x` is clear of most of its sand. While it is
- * not, crabs loosen no more rock there, so they can never fill the bay.
- */
-function isClear(world: World, x: number, { mostSand }: CrabsContent['burrow']): boolean {
-  let lies = 0;
-  for (let z = faceRow(world, x) - 1; z >= FIRST; z--) lies += world.sand[z * WIDTH + x]!;
-  return lies <= mostSand;
-}
-
-/**
- * Finds the nearest place for the burrow of crab `k`: behind the edge of the cliff near where it is,
- * with rock to loosen, and little sand below. If there is none, it has no burrow.
- */
-function digBurrow(state: GameState, content: Content, k: number): void {
-  const { crabs, world } = state;
-  const { burrow } = content.crabs;
-  const middle = clampColumn(Math.floor(crabs.x[k]!));
-  crabs.burrowX[k] = crabs.burrowZ[k] = -1;
-  // Not in the wall.
-  const end = Math.min(LOOSE, wallRow(state));
-  let nearest = FARTHEST;
-  for (let d = 0; d <= burrow.reach && d < nearest; d++) {
-    for (let side = -1; side <= 1; side += 2) {
-      const x = middle + side * d;
-      if (x < 0 || x >= WIDTH || (d === 0 && side === 1)) continue;
-      if (!isClear(world, x, burrow)) continue;
-      const face = faceRow(world, x);
-      for (let back = burrow.behind; back <= burrow.farthest; back += burrow.every) {
-        const z = face + back;
-        if (d + back >= nearest || z >= end) break;
-        if (!isCliff(world, z * WIDTH + x) || isTaken(crabs, k, x, z, burrow.apart)) continue;
-        if (!hasRock(state, x, z, content)) continue;
-        nearest = d + back;
-        crabs.burrowX[k] = x;
-        crabs.burrowZ[k] = z;
-      }
-    }
-  }
-}
-
-/** Whether another crab has its burrow right there. */
-function isTaken(crabs: Crabs, k: number, x: number, z: number, apart: number): boolean {
-  for (let other = 0; other < crabs.count; other++) {
-    if (other === k || crabs.burrowX[other]! < 0) continue;
-    if (Math.abs(crabs.burrowX[other]! - x) < apart && Math.abs(crabs.burrowZ[other]! - z) < apart) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/**
- * The nearest dry sand to crab `k`, a patch with a good share of a load in it, or -1. The way there is
- * counted in whole columns: the engine makes slower code, which allocates, for a sum that is a whole
- * number at one time and not at another.
- */
-function findDrySand({ crabs, world }: GameState, content: Content, k: number): number {
-  const { burrow, dry, load } = content.crabs;
-  const { least, rows } = dry;
-  const { wetDepth } = content.sand;
-  const enough = load * dry.share;
-  const middle = clampColumn(Math.floor(crabs.x[k]!));
-  const row = Math.floor(crabs.z[k]!);
-  let nearest = FARTHEST;
-  let best = -1;
-  for (let x = Math.max(0, middle - burrow.reach); x <= middle + burrow.reach && x < WIDTH; x++) {
-    const face = faceRow(world, x);
-    const end = Math.min(LOOSE, face + rows);
-    for (let z = Math.max(FIRST + 1, face - rows); z < end; z++) {
-      const i = z * WIDTH + x;
-      const away = Math.abs(x - middle) + Math.abs(z - row);
-      if (away >= nearest || world.sand[i]! < least || !isDry(world, i, wetDepth)) continue;
-      readDry(world, x, z, content);
-      if (dryThere[0]! < enough) continue;
-      nearest = away;
-      best = i;
-    }
-  }
-  return best;
-}
-
-/** Whether column `i` is whole cliff, as a burrow needs. */
-const isCliff = ({ rock, capTop }: World, i: number): boolean => rock[i]! > CLIFF && capTop[i] === 0;
-
-/** Whether the burrow of crab `k` is still in the cliff, not far behind its edge. */
-function stands({ world, crabs }: GameState, { crabs: { burrow } }: Content, k: number): boolean {
-  const x = crabs.burrowX[k]!;
-  const z = crabs.burrowZ[k]!;
-  if (!isCliff(world, z * WIDTH + x)) return false;
-  const back = z - faceRow(world, x);
-  return back >= 1 && back <= burrow.farthest;
-}
-
-const isAtBurrow = ({ goalX, goalZ, burrowX, burrowZ }: Crabs, k: number): boolean =>
-  goalX[k] === burrowX[k] && goalZ[k] === burrowZ[k];
-
-/**
- * Gives up the burrow of crab `k` as soon as the cliff there has fallen. If the crab was on its way to
- * it, it looks for something else at once, and if it was at work there it stops.
- */
-function leaveFallen(state: GameState, content: Content, k: number): void {
-  const { crabs } = state;
-  if (crabs.burrowX[k]! < 0) return;
-  const fell = !stands(state, content, k);
-  const wasThere = fell && isAtBurrow(crabs, k);
-  const doing = crabs.doing[k]!;
-  // Written each time, fallen or not: a part of a step that hardly ever runs costs the engine its
-  // quick version of all of it when it does.
-  crabs.doing[k] = wasThere && doing === CLIMBS ? LOOKS : doing;
-  crabs.left[k] = wasThere && doing === DIGS ? 1 : crabs.left[k]!;
-  crabs.burrowX[k] = fell ? -1 : crabs.burrowX[k]!;
-  crabs.burrowZ[k] = fell ? -1 : crabs.burrowZ[k]!;
-}
-
-/**
- * Chooses where crab `k` digs: dry sand if there is any near, or else its burrow, or a new one. Returns
- * whether there is anything.
- */
-function findDig(state: GameState, content: Content, k: number): boolean {
-  const { crabs, world } = state;
-  const { burrow } = content.crabs;
-  let goal = findDrySand(state, content, k);
-  if (goal < 0) {
-    const x = crabs.burrowX[k]!;
-    const z = crabs.burrowZ[k]!;
-    if (
-      x < 0 || Math.abs(x - crabs.x[k]!) > burrow.reach || !isClear(world, x, burrow) ||
-      !hasRock(state, x, z, content)
-    ) {
-      digBurrow(state, content, k);
-    }
-    if (crabs.burrowX[k]! < 0) return false;
-    goal = crabs.burrowZ[k]! * WIDTH + crabs.burrowX[k]!;
-  }
-  setGoal(crabs, k, goal, goal);
-  return true;
-}
-
-/** Loosens a voxel of rock at the burrow of crab `k`, until there is sand for all it can still take. */
-function loosenRock(state: GameState, content: Content, k: number): void {
-  const { world, crabs } = state;
-  const { rock, ore } = world;
-  const x = crabs.goalX[k]!;
-  const z = crabs.goalZ[k]!;
-  if (!isAtBurrow(crabs, k)) return;
-  readDry(world, x, z, content);
-  if (dryThere[0]! >= content.crabs.load - crabs.load[k]!) return;
-  if (!isClear(world, x, content.crabs.burrow)) return;
-  const i = highestRock(state, x, z, content);
-  if (i < 0 || i >= wallRow(state) * WIDTH) return;
-  rock[i]! -= 1;
-  amount[0] = 1;
-  addSand(world, i, ore, i);
-}
-
-/** Crab `k` takes a step's worth from the deepest dry sand in the patch where it digs. */
-function gather({ world, crabs }: GameState, content: Content, k: number): void {
-  const { sand, gold } = world;
-  const { load, pace, digSeconds, patch } = content.crabs;
-  const x = crabs.goalX[k]!;
-  const z = crabs.goalZ[k]!;
-  let most = 0;
-  let from = -1;
-  for (let row = Math.max(FIRST, z - patch.rows); row <= z + patch.rows && row < LOOSE; row++) {
-    for (let c = Math.max(0, x - patch.columns); c <= x + patch.columns && c < WIDTH; c++) {
-      const i = row * WIDTH + c;
-      if (sand[i]! <= most || !isDry(world, i, content.sand.wetDepth)) continue;
-      most = sand[i]!;
-      from = i;
-    }
-  }
-  if (from < 0) return;
-  const had = crabs.load[k]!;
-  const n = Math.min(load - had, (load * pace) / (digSeconds * TICKS), most);
-  if (n <= 0) return;
-  crabs.gold[k] = (crabs.gold[k]! * had + gold[from]! * n) / (had + n);
-  crabs.load[k] = had + n;
-  sand[from] = most - n;
-}
-
-/** Crab `k` stops digging: it brings down what it has, unless that is next to nothing. */
-function leave(state: GameState, content: Content, k: number): void {
-  const { crabs, world } = state;
-  const { load, dry, burrow } = content.crabs;
-  if (crabs.load[k]! < load * dry.share) {
-    begin(crabs, k, LOOKS, 0);
-    return;
-  }
-  const from = clampColumn(Math.floor(crabs.x[k]!));
-  const row = Math.floor(crabs.z[k]!);
-  let nearest = FARTHEST;
-  let foot = cellOf(crabs, k);
-  for (let d = 0; d <= burrow.reach && d < nearest; d++) {
-    for (let side = -1; side <= 1; side += 2) {
-      const x = from + side * d;
-      if (x < 0 || x >= WIDTH || (d === 0 && side === 1)) continue;
-      const z = footRow(world, x);
-      const away = d + Math.abs(z - row);
-      if (z < 0 || away >= nearest) continue;
-      nearest = away;
-      foot = z * WIDTH + x;
-    }
-  }
-  setGoal(crabs, k, foot, foot);
-  begin(crabs, k, CARRIES, 0);
-}
-
-function dig(state: GameState, content: Content, k: number): void {
-  const { crabs } = state;
-  faceDeep();
-  turn(crabs, content.crabs, k);
-  loosenRock(state, content, k);
-  gather(state, content, k);
-  if (--crabs.left[k]! <= 0) leave(state, content, k);
-}
-
-/** Puts what crab `k` carries down at column `i`, the part of it for one of so many `steps`. */
-function drop({ world, crabs }: GameState, k: number, i: number, steps: number): void {
-  const n = crabs.load[k]! / steps;
-  if (n <= 0) return;
-  amount[0] = n;
-  addSand(world, i, crabs.gold, k);
-  crabs.load[k] = steps === 1 ? 0 : crabs.load[k]! - n;
-}
-
-/** Crab `k` puts its load down where it stands. */
-function pour(state: GameState, content: CrabsContent, k: number): void {
-  const { crabs } = state;
-  faceDeep();
-  turn(crabs, content, k);
-  // The last step takes all that is left.
-  drop(state, k, cellOf(crabs, k), Math.max(1, crabs.left[k]!));
-  if (--crabs.left[k]! > 0) return;
-  crabs.gold[k] = 0;
-  begin(crabs, k, LOOKS, 0);
-}
-
 // Walking.
 
 /** What came of a step: still on its way, at the end of it, or shut off from it. */
@@ -773,11 +440,6 @@ const STOPPED = 2;
  * decimal number passed to a function can cost an allocation.
  */
 const aim = new Float64Array(2);
-
-function faceDeep(): void {
-  aim[0] = 0;
-  aim[1] = -1;
-}
 
 /** Turns crab `k` a little toward `aim`. */
 function turn({ headX, headZ }: Crabs, { walk: { turn: ease } }: CrabsContent, k: number): void {
@@ -888,25 +550,6 @@ function nudge({ world, crabs, moon }: GameState, content: CrabsContent, k: numb
   if (nextZ > FIRST + 0.5 && nextZ < LOOSE && isFloor(world, cellAt(x[k]!, nextZ))) z[k] = nextZ;
 }
 
-/** Marks the sand around every burrow as loose. */
-function loosenSand({ crabs }: GameState, { burrow }: CrabsContent, loosened: Loosened): void {
-  const { ease } = loosened;
-  if (loosened.any) ease.fill(1);
-  loosened.any = false;
-  const { columns, front, back } = burrow.around;
-  for (let k = 0; k < crabs.count; k++) {
-    const x = crabs.burrowX[k]!;
-    const z = crabs.burrowZ[k]!;
-    if (x < 0) continue;
-    loosened.any = true;
-    const first = Math.max(0, x - columns);
-    const to = Math.min(WIDTH, x + columns + 1);
-    for (let row = Math.max(FIRST, z - front); row <= z + back && row < LOOSE; row++) {
-      for (let i = row * WIDTH + first; i < row * WIDTH + to; i++) ease[i] = burrow.loosened;
-    }
-  }
-}
-
 /** Moves every crab by one step, after the water and before the sand. */
 export function stepCrabs(state: GameState, content: Content, loosened: Loosened): void {
   const { crabs } = state;
@@ -916,13 +559,11 @@ export function stepCrabs(state: GameState, content: Content, loosened: Loosened
   crabs.count = wanted;
   // Only one looks around in a step, so that no step takes much longer than another.
   let looked = false;
-  heed(state.abrasives ?? null, content.abrasives?.trails);
+  heed(state.abrasives, content.abrasives.trails);
   for (let k = 0; k < crabs.count; k++) {
     if (crabs.doing[k] === ARRIVES) arrive(state, content, k);
-    leaveFallen(state, content, k);
-    const doing = crabs.doing[k];
-    if (doing !== DIGS && doing !== POURS) nudge(state, numbers, k);
-    switch (doing) {
+    nudge(state, numbers, k);
+    switch (crabs.doing[k]) {
       case GOES:
         go(state, numbers, k);
         break;
@@ -931,24 +572,6 @@ export function stepCrabs(state: GameState, content: Content, loosened: Loosened
         break;
       case ESCAPES:
         escape(state, numbers, k);
-        break;
-      case CLIMBS:
-        if (walk(state, numbers, k, false, false) === THERE) {
-          begin(crabs, k, DIGS, numbers.digSeconds / numbers.pace);
-        }
-        break;
-      case DIGS:
-        settle(state, numbers, k);
-        dig(state, content, k);
-        break;
-      case CARRIES:
-        if (walk(state, numbers, k, false, false) === THERE) {
-          begin(crabs, k, POURS, numbers.pourSeconds / numbers.pace);
-        }
-        break;
-      case POURS:
-        settle(state, numbers, k);
-        pour(state, numbers, k);
         break;
       case WANDERS:
         stroll(state, numbers, k);
@@ -963,14 +586,16 @@ export function stepCrabs(state: GameState, content: Content, loosened: Loosened
     }
   }
   heed(null, undefined);
-  loosenSand(state, numbers, loosened);
+  state.abrasives.goods.fill(0);
+  state.abrasives.heavy.fill(0);
+  if (loosened.any) loosened.ease.fill(1);
+  loosened.any = false;
 }
 
 /** Takes the crabs along when the land slides one row toward the deep, with the sand they push. */
 export function slideCrabs({ crabs }: GameState): void {
   for (let k = 0; k < crabs.count; k++) {
     crabs.z[k] = Math.max(FIRST + 0.5, crabs.z[k]! - 1);
-    if (crabs.burrowX[k]! >= 0) crabs.burrowZ[k] = Math.max(FIRST, crabs.burrowZ[k]! - 1);
     crabs.goalZ[k] = Math.max(FIRST, crabs.goalZ[k]! - 1);
     crabs.wayZ[k] = Math.max(FIRST, crabs.wayZ[k]! - 1);
   }

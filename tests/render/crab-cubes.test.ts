@@ -3,7 +3,7 @@ import { content } from '../../src/content';
 import { CUBES_PER_CRAB, crabCubes } from '../../src/render/crab-cubes';
 import { CUBE_NUMBERS } from '../../src/render/moon-cubes';
 import { NX, NZ } from '../../src/sim/constants';
-import { DIGS, GOES, LOOKS, PUSHES } from '../../src/sim/crabs';
+import { GOES, LOOKS, PUSHES } from '../../src/sim/crabs';
 import { hashState } from '../../src/sim/hash';
 import { Sim } from '../../src/sim/sim';
 import { createState, type GameState } from '../../src/sim/state';
@@ -32,6 +32,9 @@ describe('the crabs in the picture', () => {
   it('are none when there are none, and fit in their buffer when there are 24', () => {
     expect(cubes(played(0, 5))).toEqual([]);
     const state = played(most, 400);
+    // All of them push, as on a floor full of sand.
+    state.world.sand.fill(1);
+    state.crabs.doing.fill(PUSHES, 0, most);
     const before = hashState(state);
     const drawn = cubes(state);
     expect(drawn.length).toBeGreaterThan(most * 15);
@@ -43,18 +46,6 @@ describe('the crabs in the picture', () => {
       expect(-z!).toBeLessThan(NZ + 5);
     }
     expect(hashState(state)).toBe(before);
-  });
-
-  it('show what a crab carries', () => {
-    const state = played(1, 60);
-    state.crabs.doing[0] = DIGS;
-    state.crabs.load[0] = 0;
-    const empty = cubes(state).length;
-    state.crabs.load[0] = 6;
-    state.crabs.gold[0] = 0;
-    expect(cubes(state)).toHaveLength(empty + 1);
-    state.crabs.gold[0] = 0.5;
-    expect(cubes(state)).toHaveLength(empty + 2);
   });
 
   it('face where they go', () => {

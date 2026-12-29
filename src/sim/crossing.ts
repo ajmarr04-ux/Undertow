@@ -18,7 +18,7 @@ import type { GameState, World } from './state';
 import type { Basin } from './water';
 import { FALLS, resetCrossing, SLIDES, STANDS, wallFor, wallRow, type Link } from './wall';
 import { slideBall } from './ball';
-import { slideStones } from './stones';
+import { layAllVeins, slideStones } from './stones';
 import { clearTrails } from './trails';
 import { slideWood } from './wood';
 
@@ -225,6 +225,9 @@ function openSea(state: GameState, content: Content): void {
   crossing.stage = SLIDES;
   crossing.wall = crossing.ticks = crossing.ready = crossing.crests = crossing.from = 0;
   foundHamlets(state, next);
+  layAllVeins(state, next);
+  // It slides into the deep with the bed. The next coast gets its own.
+  state.abrasives.sill = 0;
 }
 
 const still: Basin = { rows: 0, level: 0, holds: false };

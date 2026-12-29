@@ -1,5 +1,5 @@
 import type { Held } from '../render/boulder-cubes';
-import { ballRestFor } from '../sim/ball';
+import { ballRestFor, isBallInHand } from '../sim/ball';
 import { NX } from '../sim/constants';
 import type { Content } from '../sim/content';
 import { gripAt, restFor } from '../sim/placed';
@@ -105,9 +105,9 @@ export class Carry implements Boulders {
         reef = list === reefs ? k : -1;
       }
     }
-    const ball = state.abrasives?.ball;
-    if (ball?.out === 1) {
-      const { wide } = this.actions.numbers().abrasives!.ball;
+    const { ball } = state.abrasives;
+    if (ball.out === 1) {
+      const { wide } = this.actions.numbers().abrasives.ball;
       const seen = sight.project(ball.x, ball.y + wide / 2, ball.z);
       if (Math.hypot(seen.x - x, seen.y - y) < nearest) {
         const home = { x: Math.floor(ball.x), z: Math.floor(ball.z) };
@@ -145,7 +145,7 @@ export class Carry implements Boulders {
 
   /** How many of that kind the player has in the hand, with the one that is carried. */
   inHand(kind: Kind): number {
-    if (kind === 'ball') return this.state.abrasives?.ball.out === 0 ? 1 : 0;
+    if (kind === 'ball') return isBallInHand(this.state, this.actions.numbers().abrasives.ball) ? 1 : 0;
     return kind === 'seed' ? seedsInHand(this.state, this.actions.numbers().reef) : this.state.placed.hand;
   }
 
@@ -216,7 +216,7 @@ export class Carry implements Boulders {
     }
     const [x, z] = [this.overX, this.overZ];
     const lies = (): number =>
-      kind === 'ball' ? ballRestFor(state, abrasives!.ball, x, z)
+      kind === 'ball' ? ballRestFor(state, abrasives.ball, x, z)
         : kind === 'seed' ? seedRestFor(state, reef, x, z) : restFor(state, boulders, x, z);
     const i = over ? lies() : -1;
     const what = kind === 'boulder' ? {} : kind === 'seed' ? ({ seed: true } as const) : ({ ball: true } as const);

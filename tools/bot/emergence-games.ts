@@ -1,4 +1,4 @@
-import { seasWithAbrasives } from '../../src/content';
+import { content as played } from '../../src/content';
 import { layBall, toHand } from '../../src/sim/ball';
 import { averageFace, faceRow } from '../../src/sim/coast';
 import { NX, ROWS_PER_METRE, TICKS_PER_SECOND, Z0 } from '../../src/sim/constants';
@@ -12,9 +12,13 @@ import { Player, PLAYERS } from './players';
 // What arises by itself in a game with stones: spec 6.9. Everything here only watches a game, or plays the same moment
 // twice, once with a thing and once without it. The game itself knows of none of this. emergence.ts prints it.
 
-export const content = seasWithAbrasives[0]!;
-const numbers = content.abrasives!;
+/** The iron ball is there from the start, whatever is bought. */
+const numbers = { ...played.abrasives, ball: { ...played.abrasives.ball, count: 1 } };
+export const content: Content = { ...played, abrasives: numbers };
 const MINUTE = 60 * TICKS_PER_SECOND;
+
+/** The row before the middle where the ball lies then. */
+const BALL = 44;
 
 /** Where a game begins and with what: as a tester's game with stones does, and in the layer after that. */
 export const ROCKS = {
@@ -33,7 +37,8 @@ export function begin(from: Content, rock: Rock, coast: number, stones = true): 
   const state = createState(from, coast, rows);
   state.resonance.level = resonance;
   Object.assign(state.upgrades, upgrades);
-  if (stones && from.abrasives) layFirst(state, from, count);
+  layBall(state, from.abrasives.ball, NX / 2, BALL);
+  if (stones) layFirst(state, from, count);
   return state;
 }
 
@@ -71,7 +76,7 @@ export const DENSE = 0.6;
 
 /** The share of the floor before the cliff that stones cover, in the stretch that begins at each column. */
 export function coverOf({ world, abrasives }: GameState): Float64Array {
-  const { stones } = abrasives!;
+  const { stones } = abrasives;
   const inColumn = new Float64Array(NX);
   for (let k = 0; k < stones.count; k++) {
     const x = Math.floor(stones.x[k]!);
@@ -140,7 +145,7 @@ class BeachWatch {
 
 /** Takes away the stones before the cliff in columns `from` to `to`, and everything about them. */
 function clear({ world, abrasives }: GameState, from: number, to: number): void {
-  const { stones } = abrasives!;
+  const { stones } = abrasives;
   for (let k = stones.count - 1; k >= 0; k--) {
     const x = Math.floor(stones.x[k]!);
     if (x < from || x > to || faceRow(world, x) - stones.z[k]! > 2 * ROWS) continue;
@@ -157,7 +162,7 @@ function twice<T>(state: GameState, from: number, to: number, play: (sim: Sim) =
   const [kept, bare] = [structuredClone(state), structuredClone(state)];
   clear(bare, from, to);
   const run = (one: GameState): T => {
-    if (one.abrasives!.ball.out === 1) toHand(one, one.abrasives!.ball);
+    if (one.abrasives.ball.out === 1) toHand(one, one.abrasives.ball);
     return play(new Sim(NO_MORE, one));
   };
   return { with: run(kept), without: run(bare) };
@@ -206,9 +211,9 @@ export function layBeach(coast: number, cover: number, far: number): LaidBeach {
   const middle = NX / 2;
   const state = begin(NO_MORE, 'clay', coast, false);
   state.upgrades['crab.count'] = 0;
-  toHand(state, state.abrasives!.ball);
+  toHand(state, state.abrasives.ball);
   const random = luck(coast);
-  for (let room = cover * 40 * ROWS; room > 0 && state.abrasives!.stones.count < numbers.most;) {
+  for (let room = cover * 40 * ROWS; room > 0 && state.abrasives.stones.count < numbers.most;) {
     const size = 1.2 + random();
     const x = Math.floor(middle - 20 + 40 * random());
     put(state, x, faceRow(state.world, x) - 0.5 - Math.floor(ROWS * random()), size);
@@ -272,7 +277,7 @@ function dig(sim: Sim, at: number): Dig {
 export function coveOf(state: GameState, least: number): Cove | null {
   const faces = facesOf(state);
   const evenedOut = evened(faces, 3);
-  const { stones } = state.abrasives!;
+  const { stones } = state.abrasives;
   const near = new Float64Array(NX);
   for (let k = 0; k < stones.count; k++) {
     const x = Math.floor(stones.x[k]!);
@@ -295,7 +300,7 @@ export function coveOf(state: GameState, least: number): Cove | null {
  */
 export function hollow(rock: Rock, coast: number, stones: number, deep = 9): Dig {
   const state = begin(NO_MORE, rock, coast, false);
-  toHand(state, state.abrasives!.ball);
+  toHand(state, state.abrasives.ball);
   state.upgrades['crab.count'] = 0;
   const { rock: ground, floor, sand, health, capTop, bed, water } = state.world;
   const at = NX / 2;
@@ -334,7 +339,7 @@ const WORN = 0.5;
 function trailsOf(state: GameState): Trails {
   const flat = having({ trails: { ...numbers.trails, wear: 0 } });
   const [worn, even] = [structuredClone(state), structuredClone(state)];
-  const { trail } = even.abrasives!;
+  const { trail } = even.abrasives;
   const columns: number[] = [];
   for (let i = 5 * NX; i < 60 * NX; i++) if (trail[i]! > WORN && i % NX > 5 && i % NX < NX - 6) columns.push(i);
   for (let i = 0; i < trail.length; i++) {
@@ -347,7 +352,7 @@ function trailsOf(state: GameState): Trails {
       const speed = Math.hypot(flowX[i]!, flowZ[i]!);
       sum[0]! += speed;
       sum[1]! += speed * water[i]!;
-      if (abrasives!.trail[i - 5]! < 0.1) sum[2]! += speed - Math.hypot(flowX[i - 5]!, flowZ[i - 5]!);
+      if (abrasives.trail[i - 5]! < 0.1) sum[2]! += speed - Math.hypot(flowX[i - 5]!, flowZ[i - 5]!);
     }
   };
   swing(new Sim(content, worn), state.moon.x, 17, 480, () => read(worn, sums[0]));
@@ -416,7 +421,6 @@ export function play(job: PlayJob): Play {
     const average = mean(faces);
     uneven += Math.sqrt(mean(faces.map((row) => (row - average) ** 2))) / seconds;
     farthest = Math.max(farthest, Math.max(...faces) - average);
-    if (!state.abrasives) continue;
     watch.look(state, now);
     if (probes.includes('beaches') && now >= sheltered + 60 && Math.max(...coverOf(state)) >= DENSE) {
       sheltered = now;
@@ -431,7 +435,7 @@ export function play(job: PlayJob): Play {
   watch.end();
   const pace = (carved(state) - start) / (seconds / 60);
   return {
-    job, minutes, pace, struck: state.abrasives ? state.abrasives.struck / ((carved(state) - start) * ROWS_PER_METRE * NX) : 0,
+    job, minutes, pace, struck: state.abrasives.struck / ((carved(state) - start) * ROWS_PER_METRE * NX),
     uneven, farthest, streak: streak / (seconds * TICKS_PER_SECOND), step: Number(nanoseconds) / 1e6 / (seconds * TICKS_PER_SECOND),
     best: watch.best, beaches: watch.beaches, shelters, coves, trails,
   };
@@ -441,7 +445,7 @@ export function play(job: PlayJob): Play {
 export function ballHits(rock: Rock, coast: number, placed: boolean, seconds: number): number {
   const state = begin(content, rock, coast);
   const sim = new Sim(content, state);
-  const { ball } = state.abrasives!;
+  const { ball } = state.abrasives;
   const places = [70, 120, 170];
   for (let t = 0; t < seconds; t += 5) {
     // The moon goes to another place every 30 s, and so does a player with the ball.

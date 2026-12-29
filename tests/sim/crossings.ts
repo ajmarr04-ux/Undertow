@@ -5,10 +5,12 @@ import { N, NX, WATER_END, Z0 } from '../../src/sim/constants';
 import type { Content } from '../../src/sim/content';
 import { ownedBoulders, putDown } from '../../src/sim/placed';
 import { growTo, plant, plantedSeeds, sandForHeight } from '../../src/sim/reefs';
+import { isBallInHand, layBall } from '../../src/sim/ball';
 import { Sim } from '../../src/sim/sim';
 import { FALLS, STANDS } from '../../src/sim/wall';
 import { atWall, dice, levelOf, nearFall, onBeat, shareOf, strangeBed, wrongNumber } from './wall-coast';
 import { randomInput } from './random-input';
+import { put, withBall } from './stony-coast';
 
 // Plays runs `from` up to `to` of crossings.test.ts: each from another state just before the wall falls, with a player
 // who does a bit of everything until the next coast has been there for a while.
@@ -33,6 +35,10 @@ export interface Crossed {
   readonly strangeBed: number;
   readonly face: number;
   readonly slowest: number;
+  /** Most stones at once on the way. */
+  readonly stones: number;
+  /** Stones of the old coast that are on the new one. */
+  readonly kept: number;
 }
 
 /** Steps that a coast is played after it has come, and over how many of the last its level is taken. */
@@ -68,6 +74,18 @@ function play(run: number, pace: number): Crossed {
     if (!plant(state, numbers.reef, whole(15, NX - 15), whole(15, 45))) continue;
     if (chance(0.5)) growTo(state, numbers.reef, state.reefs.count - 1, sandForHeight(numbers.reef, between(1, 9)));
   }
+  // Stones before the cliff, up to as many as there can be, trails that crabs have worn, and the iron ball, which is on the
+  // bed in half of the runs and in the hand in the others.
+  if (chance(0.7)) {
+    state.upgrades['ball.iron'] = 1;
+    const strewn = whole(0, sea.abrasives.most);
+    for (let k = 0; k < strewn; k++) {
+      put(state, sea, whole(2, NX - 3) + 0.5, whole(6, 48) + 0.5, { size: between(0.8, 2), kind: chance(0.8) ? 'flint' : 'pumice' });
+    }
+    if (chance(0.5)) for (let k = 0; k < 4; k++) layBall(state, withBall(sea).abrasives.ball, whole(10, NX - 10), whole(12, 48));
+    for (let z = 20; z < 30; z++) for (let x = 40; x < 200; x++) state.abrasives.trail[z * NX + x] = between(0, 0.5);
+  }
+  const ball = state.upgrades['ball.iron'];
   nearFall(state);
   state.resonance.level = whole(4, 6);
   const sim = new Sim(sea, state);
@@ -89,6 +107,7 @@ function play(run: number, pace: number): Crossed {
   let highest = 0;
   let steps = Infinity;
   let slowest = 0;
+  let stones = 0;
   let [refused, asked, went] = [0, 0, 0];
   const { moon } = state;
   const { edge, pastCliff } = content.moon.range;
@@ -112,8 +131,18 @@ function play(run: number, pace: number): Crossed {
     step(t);
     if (falls && t % 20 === 0) highest = Math.max(highest, levelOf(state, WATER_END));
     if (state.crossing.stage === STANDS) steps = t;
+    stones = Math.max(stones, state.abrasives.stones.count);
   }
   const bed = strangeBed(state);
+  // The slide takes stones to the deep, where they are banked. Pumice that floats and a flint that surges throw on may ride
+  // out the crossing. None is left in the rock or in the floor, and no trail is left.
+  const { stones: { count, age, x, y, z }, trail } = state.abrasives;
+  let kept = 0;
+  let stuck = trail.some((deep) => deep > 0) ? 1 : 0;
+  for (let k = 0; k < count; k++) {
+    if (age[k]! > steps) kept++;
+    if (y[k]! < world.rock[Math.floor(z[k]!) * NX + Math.floor(x[k]!)]! - 0.5) stuck++;
+  }
   let sum = 0;
   for (let t = 1; t <= AFTER; t++) {
     step(t);
@@ -128,15 +157,17 @@ function play(run: number, pace: number): Crossed {
   // Falls of the old cliff may have left another one.
   if (ownedBoulders(state) < had.boulders) lost.push('boulders');
   if (state.placed.count > 0 || plantedSeeds(state) > 0) lost.push('something on the bed');
+  if (ball === 1 && !isBallInHand(state, sim.numbers.abrasives.ball)) lost.push('the iron ball');
+  if (stuck > 0) lost.push('stones in the ground, or trails of the old coast');
   if (state.keepsakes.subarray(0, content.keepsakes.size).some((n) => n !== 1)) lost.push('keepsakes');
   return {
     run, steps, wrong: wrong || wrongNumber(state), lost, highest, level: sum / LAST, share: shareOf(state, WATER_END),
-    refused, asked, went, strangeBed: bed, face: averageFace(world), slowest,
+    refused, asked, went, strangeBed: bed, face: averageFace(world), slowest, stones, kept,
   };
 }
 
 const NOTHING: Omit<Crossed, 'run'> = {
-  steps: Infinity, wrong: 'the wall did not fall', lost: [], highest: 0, level: 0, share: 0, refused: 0, asked: 0, went: 0, strangeBed: N, face: 0, slowest: 0,
+  steps: Infinity, wrong: 'the wall did not fall', lost: [], highest: 0, level: 0, share: 0, refused: 0, asked: 0, went: 0, strangeBed: N, face: 0, slowest: 0, stones: 0, kept: 0,
 };
 
 const { runs, pace } = workerData as { runs: readonly number[]; pace: number };

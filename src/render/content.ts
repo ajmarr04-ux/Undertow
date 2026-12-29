@@ -285,7 +285,7 @@ export interface WallLook {
   };
 }
 
-/** Stones, the iron ball and trails. Only in a tester's game. Sizes are in voxels. */
+/** Stones, the iron ball and trails. Sizes are in voxels. */
 export interface AbrasivesLook {
   readonly most: number;
   readonly kinds: readonly { readonly colour: Colour; readonly rind: Colour }[];
@@ -306,8 +306,7 @@ export interface AbrasivesLook {
 }
 
 export interface ViewContent {
-  /** Left out where there are none. */
-  readonly abrasives?: AbrasivesLook;
+  readonly abrasives: AbrasivesLook;
   readonly wall: WallContent & WallLook;
   readonly keepsakes: KeepsakesLook;
   readonly camera: CameraContent;

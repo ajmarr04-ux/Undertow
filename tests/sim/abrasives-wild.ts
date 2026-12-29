@@ -1,5 +1,5 @@
 import { parentPort, workerData } from 'node:worker_threads';
-import { seasWithAbrasives } from '../../src/content';
+import { content } from '../../src/content';
 import { DEEP, NX, NZ } from '../../src/sim/constants';
 import { hashState } from '../../src/sim/hash';
 import { createRandom, nextRandom, seedRandom } from '../../src/sim/random';
@@ -30,15 +30,14 @@ export interface WildJob {
 }
 
 const { seed, rows, early, steps } = workerData as WildJob;
-const content = seasWithAbrasives[0]!;
 const state = createState(content, seed, rows);
 state.resonance.level = 4;
-Object.assign(state.upgrades, { 'moon.mass': 7, 'cliff.salt': 4, 'crab.count': 14 });
+Object.assign(state.upgrades, { 'moon.mass': 7, 'cliff.salt': 4, 'crab.count': 14, 'ball.iron': 1, 'stone.sill': 2, 'stone.coarse': 3, 'stone.sharp': 2 });
 const sim = new Sim(content, state);
 const input = randomInput(seed);
 const rng = createRandom();
 seedRandom(rng, seed);
-const { stones, ball, trail, raised } = state.abrasives!;
+const { stones, ball, trail, raised } = state.abrasives;
 const { world } = state;
 
 function fault(): string {
@@ -69,12 +68,12 @@ for (let t = 1; t <= steps && !wrong; t++) {
     if (type === 'ballReturned') returned++;
     if (type === 'ballPlaced') placed++;
   }
-  if (stones.count > content.abrasives!.most) wrong = `${stones.count} stones`;
-  if (count > stones.count + state.abrasives!.news.ended) wrong ||= 'a stone went without a word';
+  if (stones.count > content.abrasives.most) wrong = `${stones.count} stones`;
+  if (count > stones.count + state.abrasives.news.ended) wrong ||= 'a stone went without a word';
   most = Math.max(most, stones.count);
   if (t % 200 === 0) wrong ||= fault();
   if (t === early) first = hashState(state);
 }
-const { made, struck } = state.abrasives!;
+const { made, struck } = state.abrasives;
 const result: Wild = { early: first, end: hashState(state), wrong, most, made, struck, returned, placed };
 parentPort!.postMessage(result);

@@ -735,16 +735,15 @@ export interface CrabsContent {
   /** There is room for so many. */
   readonly most: number;
   readonly count: number;
-  /** Sand that one moves ahead of it at full speed, and that it brings down from the cliff at a time. */
+  /** Sand that one moves ahead of it at full speed. */
   readonly load: number;
-  /** How many times as fast they walk, push, climb, dig and pour. */
+  /** How many times as fast they walk, push and climb. */
   readonly pace: number;
   /** Where along the coast they arrive: the first at that share of it, each next one so much farther. */
   readonly home: { readonly first: number; readonly next: number };
   readonly pile: {
     /**
-     * They look for sand up to so many columns and rows of walking away, and up to `far` when there is
-     * nothing to dig either.
+     * They look for sand up to so many columns and rows of walking away, and up to `far` when there is none.
      */
     readonly reach: number;
     readonly far: number;
@@ -752,9 +751,8 @@ export interface CrabsContent {
     readonly near: number;
     /** It reaches so many columns and rows to each side. */
     readonly half: number;
-    /** A pile of less than `least` is left alone. One that digs comes back for `enough`. */
+    /** A pile of less than this is left alone. */
     readonly least: number;
-    readonly enough: number;
     /** They walk so many rows around it before they push. */
     readonly behind: number;
     /** So far around another crab the sand is left to that one. */
@@ -793,32 +791,6 @@ export interface CrabsContent {
   readonly patience: { readonly walk: number; readonly push: number };
   /** One with nothing to do looks again after this. */
   readonly restSeconds: number;
-  /** In the backup they dig in a patch that reaches so many columns and rows to each side. */
-  readonly patch: { readonly columns: number; readonly rows: number };
-  /**
-   * They look for columns with at least so much dry sand, up to `rows` from the edge of the cliff, and
-   * climb down with no less than that share of a load.
-   */
-  readonly dry: { readonly least: number; readonly rows: number; readonly share: number };
-  readonly burrow: {
-    /** They look for a place, and for a way down, up to so many columns away. */
-    readonly reach: number;
-    /** Rows behind the edge of the cliff, from the nearest to the farthest, and how far to try next. */
-    readonly behind: number;
-    readonly every: number;
-    readonly farthest: number;
-    /** No two are nearer to each other than this. */
-    readonly apart: number;
-    /** They loosen no rock below so much above `SEA`, so that it stays cliff. */
-    readonly lowest: number;
-    /** Nor any while more sand than this lies in front of the cliff, in one line to the deep. */
-    readonly mostSand: number;
-    /** Sand around a burrow moves so many times as easily: so far to each side, in front and behind. */
-    readonly loosened: number;
-    readonly around: { readonly columns: number; readonly front: number; readonly back: number };
-  };
-  readonly digSeconds: number;
-  readonly pourSeconds: number;
 }
 
 /** What an upgrade is paid in. Each is a number in the state. */
@@ -940,6 +912,8 @@ export interface StonyRock {
 
 /** The iron ball. See ball.ts. */
 export interface BallContent {
+  /** How many the player has: none, or one that was bought. */
+  readonly count: number;
   readonly wide: number;
   readonly density: number;
   readonly drag: number;
@@ -957,8 +931,20 @@ export interface BallContent {
   readonly hardness: number;
   /** Put down where there is no room, it goes to a place up to so many columns away. */
   readonly near: number;
-  /** The row where it lies in a new game. */
-  readonly start: number;
+}
+
+/** The ridge that the player can have along the deep. See sill.ts. */
+export interface SillContent {
+  /** How high it is. 0 without the upgrade. */
+  readonly high: number;
+  /** No level makes it higher, not even one that no player can have. */
+  readonly most: number;
+  /** Its rows, from the first one on, each as a share of that. */
+  readonly from: number;
+  readonly shape: readonly number[];
+  /** It rises by `rise` once in `everyTicks`, so that the sea above it hardly notices. */
+  readonly rise: number;
+  readonly everyTicks: number;
 }
 
 /** What walking crabs wear into the sea floor. See trails.ts. */
@@ -987,7 +973,7 @@ export interface TrailsContent {
   readonly margin: number;
 }
 
-/** Stones that water throws, an iron ball and what crabs do with them. Only in a tester's game. */
+/** Stones that water throws, an iron ball, a sill, and what crabs do with stones and trails. */
 export interface AbrasivesContent {
   readonly most: number;
   /** A stone less wide than this is sand. */
@@ -1036,6 +1022,8 @@ export interface AbrasivesContent {
     readonly bounce: number;
     /** The share of a stone that a hit takes, for the square of its speed. */
     readonly wear: number;
+    /** How many times as fast as its kind says a stone gets blunt. */
+    readonly dulls: number;
     /** A hit that takes at least so much health is seen. */
     readonly chip: number;
     /** No hit takes anything so many rows before a cliff that would make the people of a hamlet leave. */
@@ -1065,6 +1053,8 @@ export interface AbrasivesContent {
   readonly veins: NoiseField & { readonly from: number; readonly full: number; readonly least: number };
   /** By the ID of the layer. */
   readonly rocks: Readonly<Record<string, StonyRock | undefined>>;
+  /** So many times as many columns leave a stone as the rock says. */
+  readonly richer: number;
   /** At most this share of what a column leaves becomes a stone. The rest is sand. */
   readonly share: number;
   /** What drifts in from the deep: a few at a time, in one row, not far from each other. */
@@ -1077,6 +1067,9 @@ export interface AbrasivesContent {
     readonly spread: number;
   };
   readonly ball: BallContent;
+  readonly sill: SillContent;
+  /** What sharper edges do, for each 1 of `stone.edge`: they last longer, bite more, and hold a stone to the bed. */
+  readonly edge: { readonly lasts: number; readonly bites: number; readonly holds: number };
   readonly trails: TrailsContent;
   readonly crabs: {
     /** Crabs push stones that weigh no more than this, and go around the others. */
@@ -1155,6 +1148,6 @@ export interface Content {
   readonly keepsakes: KeepsakesContent;
   /** The same in every sea. */
   readonly upgrades: UpgradesContent;
-  /** Only in a tester's game. Without it nothing of it is in the state. */
-  readonly abrasives?: AbrasivesContent;
+  /** The same in every sea. */
+  readonly abrasives: AbrasivesContent;
 }

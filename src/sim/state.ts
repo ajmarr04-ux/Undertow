@@ -106,8 +106,8 @@ export interface GameState {
   readonly keepsakes: Uint8Array;
   /** The wall at the end of the sea, and the way through it. See crossing.ts. */
   readonly crossing: Crossing;
-  /** Stones, the iron ball and trails. Only in a tester's game: in any other there is not even the name. */
-  readonly abrasives?: Abrasives;
+  /** Stones, the iron ball, the trails of crabs and the sill. See stones.ts. */
+  readonly abrasives: Abrasives;
   readonly world: World;
 }
 
@@ -141,7 +141,7 @@ export function createState(content: Content, seed: number, offset = 0): GameSta
     memory: createMemory(content.memory, content.resonance),
     keepsakes: createKeepsakes(content),
     crossing: createCrossing(),
-    ...(content.abrasives && { abrasives: createAbrasives(content.abrasives, content.crabs.most) }),
+    abrasives: createAbrasives(content.abrasives),
     world: {
       floor: column(),
       rock: column(),

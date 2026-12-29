@@ -130,7 +130,7 @@ function breakThrough(state: GameState, content: Content, mixed: number, i: numb
   rock[i] = Math.max(floor[i]!, Math.min(notch, Math.floor(blow[LOW]!)));
   load[0] = left;
   // Rock that slumps does not fall, so this is when its stones come free.
-  if (slumps && state.abrasives) leaveStone(state, content, i, 1);
+  if (slumps) leaveStone(state, content, i, 1);
   addSand(world, i, ore, i);
 }
 
@@ -142,7 +142,7 @@ function strike(state: GameState, content: Content, i: number): void {
   blow[FORCE] = 0;
   const z = Math.floor(i / WIDTH);
   if (state.crossing.stage === FALLS || z <= DEEP || z >= wornTo) return;
-  if (isLivedOn(state, content, content.abrasives!.hit.clear, i % WIDTH, z)) return;
+  if (isLivedOn(state, content, content.abrasives.hit.clear, i % WIDTH, z)) return;
   const top = rock[i]!;
   if (capTop[i] === 0 && top > CLIFF) {
     const mixed = mixSeed(seed);
@@ -156,18 +156,18 @@ function strike(state: GameState, content: Content, i: number): void {
     if (had - taken < 0.0001) {
       health[i] = 0;
       breakThrough(state, content, mixed, i, slump !== undefined);
-      state.abrasives!.smashed++;
+      state.abrasives.smashed++;
     }
     blow[FORCE] = taken;
-    state.abrasives!.struck += taken;
+    state.abrasives.struck += taken;
   } else if (
     top > floor[i]! + ruin[i]! && top <= CLIFF && boulder[i] === 0 && coral[i] === 0 && post[i] === 0
   ) {
-    const cut = Math.min(top - floor[i]! - ruin[i]!, force * content.abrasives!.hit.plane);
+    const cut = Math.min(top - floor[i]! - ruin[i]!, force * content.abrasives.hit.plane);
     rock[i] = top - cut;
     load[0] = cut * shelf.yield;
     addSand(world, i, ore, i);
-    state.abrasives!.planed += cut;
+    state.abrasives.planed += cut;
   }
 }
 
@@ -430,7 +430,7 @@ function fallCaps(state: GameState, content: Content): void {
     capSpeed[i] = 0;
     health[i] = 0;
     load[0] = height * slab.yield;
-    if (state.abrasives) leaveStone(state, content, i, state.abrasives.crowd);
+    leaveStone(state, content, i, state.abrasives.crowd);
     addSand(world, i, ore, i);
     if (i >= 2 * WIDTH) throwWater(world, slab.splash, layer.slab?.splashRows ?? 2, maxSpeed, i);
     foam[i] = 1;
@@ -439,7 +439,7 @@ function fallCaps(state: GameState, content: Content): void {
       leaveBoulder(state, content, i % WIDTH, Math.floor(i / WIDTH));
     }
   }
-  if (state.abrasives) state.abrasives.crowd = falling;
+  state.abrasives.crowd = falling;
 }
 
 /**

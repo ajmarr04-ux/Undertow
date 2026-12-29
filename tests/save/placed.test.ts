@@ -9,6 +9,7 @@ import { leaveBoulder } from '../../src/sim/boulders';
 import { hashState } from '../../src/sim/hash';
 import { ownedBoulders, pickUp, putDown } from '../../src/sim/placed';
 import { createState, type GameState } from '../../src/sim/state';
+import { crabsNow } from './before-stones';
 import { context, play, playedGame } from './games';
 
 const MOST = screen.start.maxResonance;
@@ -48,7 +49,7 @@ describe('a save of version 5', () => {
     expect(read.view).toBe('facing');
     expect(read.learned).toEqual(old.learned);
     expect(read.away).toMatchObject({ at: 1766750000000, idle: { sand: 3, gold: 0.1 } });
-    expect(read.coast!.crabs).toEqual(old.crabs);
+    expect(read.coast!.crabs).toEqual(crabsNow(old.crabs));
     const back = restored(read);
     expect(encodeCoast(back)).toEqual(old.coast);
     expect([back.boulders.count, back.placed.count, back.placed.hand]).toEqual([12, 0, 0]);

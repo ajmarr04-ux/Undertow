@@ -10,7 +10,7 @@ const RUNS = 500;
 const EACH = 20;
 /** The longest that a run waits for a building to fall. */
 const SECONDS = 60;
-/** Runs in each thread of the trial of abrasives. */
+/** Runs in each thread with a beach before the hamlet. */
 const STONY = 12;
 
 it(`has every lantern inland before the first building falls, in ${RUNS} random runs`, async () => {
@@ -41,7 +41,7 @@ it(`has every lantern inland before the first building falls, in ${RUNS} random 
   for (const hamlet of [0, 1, 2, 3, 4]) expect(fell.filter((run) => run.hamlet === hamlet).length).toBeGreaterThan(80);
 });
 
-it('has every lantern inland in a trial of abrasives too, with a beach full of flints and the iron ball', async () => {
+it('has every lantern inland with stones too, before a beach full of flints and the iron ball', async () => {
   const jobs = Array.from({ length: 4 }, (_, k) => ({ from: k * STONY, to: (k + 1) * STONY, seconds: SECONDS, stony: true }));
   const runs = (await inThreads<Leaving[]>('./leaving.ts', jobs)).flat();
   const fell = runs.filter(({ fall }) => fall < Infinity);

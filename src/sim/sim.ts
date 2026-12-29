@@ -17,6 +17,7 @@ import { multiplierOf, stepResonance, type Beat } from './resonance';
 import { aimBeams, createBeams, pickUp, putDown, rollPlaced, type Beams } from './placed';
 import { createReefNews, plant, plantedSeeds, stepReefs, uproot, type ReefNews } from './reefs';
 import { layBall, liftBall } from './ball';
+import { stepSill } from './sill';
 import { stepAbrasives } from './stone-steps';
 import { stepTrails } from './trails';
 import { stepSand } from './sand';
@@ -62,7 +63,7 @@ export interface UprootCommand {
   readonly z: number;
 }
 
-/** The same with the iron ball, which is only there in a tester's game. See ball.ts. */
+/** The same with the iron ball, once it is bought. See ball.ts. */
 export interface BallCommand {
   readonly type: 'liftBall' | 'placeBall';
   readonly x: number;
@@ -270,7 +271,7 @@ export class Sim {
     const hand = state.placed.hand;
     const planted = plantedSeeds(state);
     const { abrasives } = state;
-    const ballOut = abrasives?.ball.out === 1;
+    const ballOut = abrasives.ball.out === 1;
     // Nothing sleeps while the wall falls and the next coast comes in.
     const stands = state.crossing.stage === STANDS;
     if (!stands) state.calm.fill(0);
@@ -310,9 +311,9 @@ export class Sim {
     }
     // What falls with the wall is not worn any more.
     if (state.crossing.stage !== FALLS) stepErosion(state, content, awake);
-    if (abrasives) stepAbrasives(state, content);
+    stepAbrasives(state, content);
     stepCrabs(state, content, this.loosened);
-    if (abrasives) stepTrails(state, content, this.loosened);
+    stepTrails(state, content, this.loosened);
     stepSand(state, content.sand, awake, this.loosened.ease);
     const columns = stepSlabs(state, content, this.slabScratch);
     if (columns > 0) {
@@ -340,7 +341,8 @@ export class Sim {
     breakPosts(state, content);
     stepBuildings(state, content);
     stepWood(state, content);
-    stepBed(state.world, content.bed, abrasives?.raised);
+    stepSill(state, content);
+    stepBed(state.world, content.bed, abrasives.raised);
     if (stands && stepCoast(state, content)) {
       layerEvent.layer = state.layer;
       events.push(layerEvent);
@@ -348,7 +350,7 @@ export class Sim {
     this.cross(content, beat);
     if (state.placed.hand > hand) events.push(RETURNED);
     if (plantedSeeds(state) < planted) events.push(WASHED);
-    if (ballOut && abrasives!.ball.out === 0) events.push(BALL_RETURNED);
+    if (ballOut && abrasives.ball.out === 0) events.push(BALL_RETURNED);
     countCalm(state, content, this.waterScratch, awake, basin);
     return events;
   }
@@ -391,9 +393,9 @@ export class Sim {
     } else if (command.type === 'uproot') {
       if (uproot(state, reef, command.x, command.z)) events.push(UPROOTED);
     } else if (command.type === 'liftBall') {
-      if (abrasives && liftBall(state, abrasives.ball, command.x, command.z)) events.push(BALL_LIFTED);
+      if (liftBall(state, abrasives.ball, command.x, command.z)) events.push(BALL_LIFTED);
     } else if (command.type === 'placeBall') {
-      if (abrasives) events.push(layBall(state, abrasives.ball, command.x, command.z) ? BALL_PLACED : BALL_REFUSED);
+      events.push(layBall(state, abrasives.ball, command.x, command.z) ? BALL_PLACED : BALL_REFUSED);
     }
   }
 

@@ -165,7 +165,7 @@ export class Renderer {
   private readonly buildingNumbers: Float32Array;
   /** What stones, the ball and trails look like, where there are any. */
   private readonly abrasives: ViewContent['abrasives'];
-  private readonly stones: StoneCubes | null;
+  private readonly stones: StoneCubes;
   private readonly stoneNumbers: Float32Array;
   /** For each layer of each sea, how far veins decide where its stones are. */
   private readonly veined: readonly (readonly number[])[];
@@ -223,10 +223,10 @@ export class Renderer {
     this.buildingNumbers = new Float32Array(boxes * BOX_NUMBERS);
     const { abrasives } = view;
     this.abrasives = abrasives;
-    this.stones = abrasives ? new StoneCubes(abrasives) : null;
-    this.stoneNumbers = new Float32Array(abrasives ? stoneCubeCount(abrasives) * CUBE_NUMBERS : 0);
-    this.veined = view.seas.map(({ layers }) => layers.map(({ id }) => abrasives?.rocks[id]?.vein ?? 0));
-    this.nodule = abrasives?.kinds[0]!.colour ?? view.boulder;
+    this.stones = new StoneCubes(abrasives);
+    this.stoneNumbers = new Float32Array(stoneCubeCount(abrasives) * CUBE_NUMBERS);
+    this.veined = view.seas.map(({ layers }) => layers.map(({ id }) => abrasives.rocks[id]?.vein ?? 0));
+    this.nodule = abrasives.kinds[0]!.colour;
     this.start();
   }
 
@@ -362,7 +362,7 @@ export class Renderer {
     const [a, b, c] = this.texels as [Float32Array, Float32Array, Float32Array];
     const { own } = this;
     const veined = this.veined[sea]!;
-    const deepest = this.abrasives?.trails.deepest ?? 1;
+    const deepest = this.abrasives.trails.deepest;
     own.fill(0);
     for (let k = 0; k < placed.count; k++) {
       for (let row = placed.z[k]! - 1; row <= placed.z[k]! + 1; row++) {
@@ -401,7 +401,7 @@ export class Renderer {
           changedB = true;
         }
         const layer = rockType[i]! + (boulder[i]! > 0 ? (own[i] === 1 ? PLACED : BOULDER) : coral[i]! > 0 ? REEF : post[i]! > 0 ? POST : ruin[i]! > 0 ? RUIN : 0)
-          + (abrasives ? FRACTION * this.hidden(abrasives, world, veined, deepest, i) : 0);
+          + FRACTION * this.hidden(abrasives, world, veined, deepest, i);
         if (
           c[k] !== floor[i] || c[k + 1] !== ore[i] || c[k + 2] !== health[i] || c[k + 3] !== layer
         ) {
@@ -420,7 +420,7 @@ export class Renderer {
 
   /** How rich in stones the rock of a column is, or how deep the trail on the floor there is, from 0 to 1. */
   private hidden(
-    { veins, trail }: NonNullable<GameState['abrasives']>, { health, capTop, rockType }: GameState['world'],
+    { veins, trail }: GameState['abrasives'], { health, capTop, rockType }: GameState['world'],
     veined: readonly number[], deepest: number, i: number,
   ): number {
     // In steps, so that a trail does not send its rows again each time.
@@ -531,9 +531,9 @@ export class Renderer {
     gl.uniform1i(column.A, 0);
     gl.uniform1i(column.B, 1);
     gl.uniform1i(column.C, 2);
-    gl.uniform1f(column.nodules, this.abrasives?.look.nodules ?? 0);
+    gl.uniform1f(column.nodules, this.abrasives.look.nodules);
     gl.uniform3fv(column.nodule, this.nodule);
-    gl.uniform1f(column.worn, this.abrasives?.look.worn ?? 0);
+    gl.uniform1f(column.worn, this.abrasives.look.worn);
     this.drawColumns(column.pass, 0);
     this.drawColumns(column.pass, 1);
     this.drawBuildings(resources, state, camera, effects, still, finds);
@@ -590,7 +590,7 @@ export class Renderer {
     }
     let stoneCount = 0;
     const { stoneBoxes, stoneBuffer } = resources;
-    if (this.stones && stoneBoxes && stoneBuffer && state.abrasives) {
+    if (stoneBoxes && stoneBuffer) {
       const cubes = this.stones.write(state, held, this.stoneNumbers);
       stoneCount = cubes.onBed;
       this.drawLying(resources, stoneBoxes, stoneBuffer, this.stoneNumbers, cubes, 0, STONES);
@@ -629,7 +629,7 @@ export class Renderer {
       this.drawAgain(resources, resources.reefBoxes, reefCount, litReefs, REEFS, this.reefLook.throughWater);
     }
     if (stoneCount > 0) {
-      this.drawAgain(resources, stoneBoxes!, stoneCount, 0, STONES, this.abrasives!.look.throughWater);
+      this.drawAgain(resources, stoneBoxes!, stoneCount, 0, STONES, this.abrasives.look.throughWater);
     }
   }
 

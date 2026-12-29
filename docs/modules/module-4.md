@@ -120,11 +120,11 @@ Comes after 4.10 and before 4.8. Stones, the iron ball and the new crabs in ever
 
 **Done when**
 
-- [ ] An older save loads, and stones, ball and trails survive a save and a load
-- [ ] The ball is bought once and never lost, not in a crossing either
-- [ ] Each of the four upgrades has a test that its effect shows in the sim
-- [ ] The first chalk plays as before until the first stones fall, and a new game is never stuck
-- [ ] Nobody is late in the hamlet check, and all 200 crossings pass
+- [x] An older save loads, and stones, ball and trails survive a save and a load
+- [x] The ball is bought once and never lost, not in a crossing either
+- [x] Each of the four upgrades has a test that its effect shows in the sim
+- [x] The first chalk plays as before until the first stones fall, and a new game is never stuck
+- [x] Nobody is late in the hamlet check, and all 200 crossings pass
 
 ## 4.8 Tune the first sea
 

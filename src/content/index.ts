@@ -67,7 +67,7 @@ const seaOf = (sea: Sea, k: number, next: Content | null): Content => ({
   layers: { ...layers, ore: sea.ore, list: sea.layers },
   // Those of the other seas are towns, which are not in the game yet.
   hamlets: k === 0 ? hamlets : { ...hamlets, rows: [], layouts: [] },
-  land, bed, boulders, buildings, reef, cloud, moon, water, cliff, sand, resonance, sleep, crabs, upgrades,
+  land, bed, boulders, buildings, reef, cloud, moon, water, cliff, sand, resonance, sleep, crabs, abrasives, upgrades,
   memory: { ...memory, unlocked: false },
   keepsakes: {
     first: k * SET, size: SET, total: seaList.length * SET, bonus: keepsakeList.bonus, ...keepsakeList.leaves,
@@ -88,16 +88,8 @@ export const idle: IdleContent = idleList;
 /** Numbers that only change what is drawn. */
 export const view: ViewContent = {
   camera, effects, spray, boulder: boulders.colour, placedBoulder: boulders.placedColour, reef, buildings,
-  hamlets: { look: hamletLook, seas }, wall: { ...wall, look: wallLook }, keepsakes, seas: list,
+  hamlets: { look: hamletLook, seas }, wall: { ...wall, look: wallLook }, keepsakes, abrasives, seas: list,
 };
 
 /** Numbers and words of the page around the game. */
 export const screen: ScreenContent = { loop, start, controls, hud, saving, text };
-
-/** The same with what stones, the iron ball and trails look like. */
-export const viewWithAbrasives: ViewContent = { ...view, abrasives };
-
-/** The same seas with the numbers of abrasives in them, for a tester's game. See stones.ts. */
-export const seasWithAbrasives: readonly Content[] = seas.reduceRight<Content[]>(
-  (behind, sea) => [{ ...sea, abrasives, next: behind[0] ?? null }, ...behind], [],
-);

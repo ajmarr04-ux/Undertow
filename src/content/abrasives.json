@@ -6,7 +6,7 @@
   "lift": { "rate": 0.12, "reach": 3 },
   "surge": { "from": 8, "least": 1, "share": 2.4, "up": 0.6, "highest": 36 },
   "bed": { "slack": 0.1, "hold": 0.8, "roll": 0.5, "climb": 1, "bounce": 0.35, "smooth": 0.4 },
-  "hit": { "least": 4, "breaks": 10, "rate": 0.005, "plane": 0.6, "bounce": 0.4, "wear": 0.02, "chip": 0.04, "clear": 4 },
+  "hit": { "least": 4, "breaks": 10, "rate": 0.005, "plane": 0.6, "bounce": 0.4, "wear": 0.02, "dulls": 1, "chip": 0.04, "clear": 4 },
   "grind": 0.0004,
   "pile": { "pack": 0.75, "slows": 60, "sides": 1, "shelter": 0.75, "wedge": 4, "catches": 0.08, "still": 3 },
   "kinds": [
@@ -29,13 +29,16 @@
     "flint-chalk": { "kind": "flint", "chance": 0.2, "size": { "min": 1.3, "span": 1.1 }, "crowd": 50, "vein": 1 },
     "packed-clay": { "kind": "flint", "chance": 0.2, "size": { "min": 1.3, "span": 1.1 }, "crowd": 1, "vein": 0.6 }
   },
+  "richer": 1,
   "share": 0.9,
   "drift": { "kind": "pumice", "seconds": { "min": 6, "span": 10 }, "count": { "min": 1, "span": 3 }, "size": { "min": 1.2, "span": 0.8 }, "row": 8, "spread": 5 },
   "ball": {
-    "wide": 7, "density": 6, "drag": 0.4, "wakes": 18, "surge": 12, "roll": 0.25, "climb": 1.5, "bounce": 0.3, "rate": 0.0035, "hardness": 40,
-    "near": 3, "start": 44,
+    "count": 0, "wide": 7, "density": 6, "drag": 0.4, "wakes": 18, "surge": 12, "roll": 0.25, "climb": 1.5, "bounce": 0.3, "rate": 0.0035, "hardness": 40,
+    "near": 3,
     "colour": [0.27, 0.3, 0.36], "rust": [0.56, 0.29, 0.17]
   },
+  "sill": { "high": 0, "most": 4.5, "from": 4, "shape": [0.33, 0.67, 1, 1], "rise": 0.0625, "everyTicks": 6 },
+  "edge": { "lasts": 1, "bites": 0.5, "holds": 1.5 },
   "trails": {
     "deepest": 1.4, "wear": 0.5, "half": 1, "seconds": 90, "everyTicks": 30, "least": 0.02, "smooth": 0.35, "loosens": 0.4,
     "cost": 10, "saved": 6, "ahead": 10, "aside": 24, "every": 3, "margin": 16

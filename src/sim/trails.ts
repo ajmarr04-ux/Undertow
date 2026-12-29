@@ -19,21 +19,18 @@ const END_CELL = END * WIDTH;
 function lay({ world, abrasives }: GameState, i: number): void {
   const { rock, floor, boulder, coral, ruin, post } = world;
   if (rock[i]! > floor[i]! || boulder[i] !== 0 || coral[i] !== 0 || ruin[i] !== 0 || post[i] !== 0) return;
-  rock[i] = floor[i]! - abrasives!.trail[i]!;
+  rock[i] = floor[i]! - abrasives.trail[i]!;
 }
 
 /** Fills all trails up, before the land slides. */
 export function liftTrails({ world: { rock, floor }, abrasives }: GameState): void {
-  if (!abrasives) return;
   const { trail } = abrasives;
   for (let i = FIRST_CELL; i < END_CELL; i++) if (trail[i]! > 0 && rock[i]! < floor[i]!) rock[i] = floor[i]!;
 }
 
 /** Takes the trails along when the land has slid one row toward the deep, and lays them again. */
 export function slideTrails(state: GameState): void {
-  const { abrasives } = state;
-  if (!abrasives) return;
-  const { trail } = abrasives;
+  const { trail } = state.abrasives;
   trail.copyWithin(FIRST_CELL, FIRST_CELL + WIDTH, END_CELL);
   trail.fill(0, END_CELL - WIDTH, END_CELL);
   for (let i = FIRST_CELL; i < END_CELL; i++) if (trail[i]! > 0) lay(state, i);
@@ -42,14 +39,14 @@ export function slideTrails(state: GameState): void {
 /** Leaves no trail, as when a new coast comes in. */
 export function clearTrails(state: GameState): void {
   liftTrails(state);
-  state.abrasives?.trail.fill(0);
+  state.abrasives.trail.fill(0);
 }
 
 /** Wears the floor under crabs that walk, heals the rest, and lets water and sand feel it. */
 export function stepTrails(state: GameState, content: Content, loosened: Loosened): void {
   const { world, crabs, tick } = state;
-  const { trail } = state.abrasives!;
-  const { deepest, wear, half, seconds, everyTicks, least, smooth, loosens } = content.abrasives!.trails;
+  const { trail } = state.abrasives;
+  const { deepest, wear, half, seconds, everyTicks, least, smooth, loosens } = content.abrasives.trails;
   const { flowX, flowZ } = world;
   const { ease } = loosened;
   const worn = wear * DT;
@@ -76,15 +73,15 @@ export function stepTrails(state: GameState, content: Content, loosened: Loosene
     }
   }
   // Less friction than elsewhere: it gives back a part of what the bed takes from the water.
-  const { base } = content.water.friction;
+  const { maxSpeed, friction: { base } } = content.water;
   const gives = (smooth * base * DT) / deepest;
   const looser = loosens / deepest;
   for (let i = FIRST_CELL; i < END_CELL; i++) {
     const t = trail[i]!;
     if (t === 0) continue;
     const quicker = 1 + gives * t;
-    flowX[i]! *= quicker;
-    flowZ[i]! *= quicker;
+    flowX[i] = Math.max(-maxSpeed, Math.min(maxSpeed, flowX[i]! * quicker));
+    flowZ[i] = Math.max(-maxSpeed, Math.min(maxSpeed, flowZ[i]! * quicker));
     ease[i]! *= 1 + looser * t;
     loosened.any = true;
   }
