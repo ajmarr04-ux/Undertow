@@ -89,7 +89,7 @@ Three fixed views. All look down at the bay.
 
 ### 3.3 The three seas
 
-Upgrades and structures come with the player from sea to sea. Boulders, reefs and kelp return to the hand, ready to place again.
+Upgrades and structures come with the player from sea to sea. Boulders, reefs, kelp and heavy items (6.9) return to the hand, ready to place again. Loose stones stay behind.
 
 | | First sea: the Chalk Sea | Second: the Harbour Sea | Third: the Moored Sea |
 | --- | --- | --- | --- |
@@ -100,7 +100,7 @@ Upgrades and structures come with the player from sea to sea. Boulders, reefs an
 | Slosh time `T` | About 2.3 s | About 2.6 s, a slower swing | About 1.7 s, a quick one |
 | New trouble | None | A steady swell from the left | Tide gates in the city |
 | Towns | Hamlets | Harbour towns | One tidal city |
-| New tools | Crabs, boulders, Tide memory, reefs | Kelp, second moon, Flick | Tuned glass, Dip |
+| New tools | Crabs, stones, the iron ball, boulders, Tide memory, reefs | Kelp, second moon, Flick | Tuned glass, Dip |
 
 The slosh times are calculated from the sea bed shapes. Tune the bed, never the rhythm window, to change them. Each sea therefore asks the player to find a new rhythm.
 
@@ -109,7 +109,7 @@ The slosh times are calculated from the sea bed shapes. Tune the bed, never the 
 | Sea | Layer | Metres | Hardness | Behaviour |
 | --- | --- | --- | --- | --- |
 | 1 | Chalk | 0 to 80 | 1 | Clean slabs |
-| 1 | Flint chalk | 80 to 180 | 1.9 | Falls leave boulders |
+| 1 | Flint chalk | 80 to 180 | 1.9 | Falls leave boulders and flints |
 | 1 | Packed clay | 180 to 280 | 3.6 | Slumps without undercutting. Clouds the water, so waves lose 15% more energy until it settles |
 | 1 | Ironstone, then the first wall | 280 to 360 | 7 | Big slabs, big splash waves |
 | 2 | Sandstone | 0 to 100 | 13 | Yields twice the sand and builds bars that slow waves. Clouds the water, as clay does |
@@ -167,7 +167,7 @@ The final game must keep this shape: the best tempo earns at least 3 times the t
 
 ## 5. Cliff and sand
 
-- **Undercut:** water damages rock at the tide line by speed squared, more on a high run-up. At zero health the column becomes a notch with a hanging cap.
+- **Undercut:** water damages rock at the tide line by speed squared, more on a high run-up. So do the stones it throws (6.9). At zero health the column becomes a notch with a hanging cap.
 - **Collapse:** a cap more than 2 to 4.4 columns from whole rock falls, with its connected neighbours within 11 columns.
 - **Yield:** 22% of a fallen cap's height becomes loose sand. More than this buries the bay and kills the waves, so do not raise it. Change `SAND_VALUE` (0.2 per unit) to tune income.
 - **Transport:** water faster than 2.5 carries sand. The pull toward the deep is 2.5 times stronger than the push toward the coast.
@@ -179,10 +179,12 @@ The final game must keep this shape: the best tempo earns at least 3 times the t
 | System | What water does to it | How it changes the water | Also feeds |
 | --- | --- | --- | --- |
 | Moon | Nothing | Pulls the swell | Everything |
-| Cliff | Undercut and dropped | A cove focuses waves, a headland splits them. Slabs make splash waves | Sand, gold, boulders |
+| Cliff | Undercut and dropped | A cove focuses waves, a headland splits them. Slabs make splash waves | Sand, gold, boulders, stones |
 | Sand | Carried and piled | Shallows steepen and slow waves | Income, crabs, reef |
 | Resonance | Raised by crests in time | Stronger pull and bite | Pearls, glass, kelp |
-| Crabs | Almost nothing. A moon close by nudges them aside | They push sand along the bed, which changes its shape and so the waves. Burrows loosen sand, so it moves 30% more easily | Sand that lies on the floor |
+| Stones | Dragged, lifted, thrown and ground to sand | They break rock and so shape the coast. A beach of them slows waves and shelters the cliff | Cliff, sand, crabs |
+| Heavy items | Rolled by strong surges | Waves bend around them, and they smash the foot of the cliff | Cliff, stones |
+| Crabs | Almost nothing. A moon close by nudges them aside | They push sand and light stones along the bed, and wear trails into it, which changes its shape and so the waves | Sand that lies on the floor |
 | Boulders | Rolled slowly by the strongest surges | Waves bend around them and meet behind | Focused hits on basalt |
 | Reef | Fed by sand settling in calm water, chipped by hard surges | Raises the bed, so waves break earlier and steeper | Pearls |
 | Kelp | Sways, and torn loose above speed 30, then regrows | Calms side slosh and clears clouded water | Holds glow and releases it on a ×3 crest |
@@ -192,13 +194,15 @@ The final game must keep this shape: the best tempo earns at least 3 times the t
 
 ### 6.1 Crabs
 
-Crabs roam the sea floor and push loose sand into the deep. The sand stays real sand on the bed all the way, so where they work the floor changes, and the waves with it.
+Crabs roam the sea floor and push loose sand into the deep. They collect, and do not damage the cliff: that is for the water and what it throws. The sand stays real sand on the bed all the way, so where they work the floor changes, and the waves with it.
 
 - **Choosing:** each crab looks for sand by itself. It prefers large piles and near ones, leaves alone what another crab is after, and finds a way around rock.
+- **Crowds:** a crab at a big pile draws others to it. The crowd breaks up as the pile shrinks. No crab leads, and nothing assigns them.
+- **Trails:** crabs wear the floor down a little where they walk, and it fills in again over about 90 s. Later crabs prefer worn floor, and so does running water.
+- **Stones:** a crab shoves light stones along with the sand, and walks around heavy ones.
 - **Water:** waves and currents do not move them, not even strong ones.
 - **The moon:** when it comes close, within about one more radius of the ball the player sees, it nudges them slowly aside. The reach of its pull does not matter here, and Wider moon does not change it. They keep to the floor, are never thrown, and go back to work when it has passed. A player can herd them, but does not have to avoid them.
-- **Backup:** when little sand is left near a crab, it climbs the cliff, digs some loose at a burrow behind the edge and brings it down to the floor. It goes back to pushing once there is enough again.
-- **Upgrades:** each one helps both pushing and digging, so none is wasted on a crab that does the other.
+- **Nothing to do:** with no sand near, a crab wanders, rather along trails than beside them.
 
 ### 6.2 Boulders
 
@@ -252,6 +256,58 @@ Each chain link that falls gives the moon back some freedom.
 - **Flick** (after the first sea): let go while moving fast, and the moon glides on and slows down by itself. Two quick flicks can hold a rhythm across the bay.
 - **Dip** (after the second sea): at resonance ×4 or more, hold still for half a second and the moon sinks low over the water. The next push is twice as strong, and the streak drops by half. This is the first time the player ever sees the moon change height.
 
+### 6.9 Abrasives
+
+Stones and other hard things that the water throws at the cliff. **Only water moves them, never the moon itself.** The moon moves the sea, and the sea does the damage. The human approved a first version in a trial on 2026-12-29 (`?abrasives`).
+
+**Where stones come from.** They break out of the cliff. A stone is a part of the rock that fell, so its weight in sand is taken off what that fall leaves, and comes back as it wears. Each layer therefore arms the player for the next one. Some rock is rich in stones, which shows in the cliff before it falls, so aiming at it is a choice.
+
+| Kind | From | Character |
+| --- | --- | --- |
+| Chalk rubble | Chalk | Soft and light. Crumbles after a few hits |
+| Flint | Flint chalk, packed clay | Hard and sharp. The first sea's main tool |
+| Pumice | Drifts in from the deep | Floats and rides the crests, until it soaks and sinks |
+| Later seas | Slate, basalt, coral stone, granite, glass | One kind each at most, and only if it moves or breaks rock in a way that no earlier kind does |
+
+**What decides what a stone does.** Each kind has a density, a drag, a hardness and a bluntness, as data. Damage follows from its weight, its speed, its sharpness, and how much harder it is than the rock. Nothing is scripted by kind, place or beat.
+
+- **Water still wears rock by itself.** The first chalk plays as it did without stones, and no coast is ever a dead end. In harder rock, stones do more and more of the work: about half in packed clay when the player swings on the beat.
+- **They wear out.** Hits and rolling make a stone smaller and blunter, until it is sand. There is no timer. At most 250 exist, and when there are more the most worn one crumbles first. One that rolls into the deep is banked as sand.
+- **Few are tools, many are cover.** Loose stones break rock. Stones packed together hide each other from the water, slow the waves above them and shelter the cliff behind.
+- **They never hurt anyone.** A hit does nothing to a hamlet's ground, or to the 12 rows in front of it, while people live there, and nothing anywhere while they are leaving. Stones never land on the cliff top. They do not hurt the wall at the end of a sea, buildings, boulders or reefs.
+
+**Heavy items** are bought once, with gold, and kept for good. The player places them as boulders are placed. They never wear out, and one that rolls into the deep returns to the hand. Each is a single big thing with a character of its own, not a stronger version of the last.
+
+| Item | Sea | What it does |
+| --- | --- | --- |
+| Iron ball | 1 | Lies still in calm water. A strong surge rolls it into the foot of the cliff, and it leaves a crater |
+| Millstone | 2 | Rolls along the coast on its edge, and grinds a long low notch |
+| Ship's mast | 3 | Floats, and rams the cliff end first when a crest carries it |
+
+**Upgrades** change what falls and how long it lasts. They never sell stones. They join the table in section 7 when they are built, with prices:
+
+| Name | Effect |
+| --- | --- |
+| Coarse breaks | Falls leave more of their rock as stones, and less as sand |
+| Tough stones | Stones wear more slowly |
+| Sharp edges | Stones keep their edge longer. They bite more, but roll less far |
+| Sill | A low ridge along the deep that turns some stones back |
+
+**What should arise by itself.** These are the reason for the system. Each must come from the rules above, with no code that knows its name, and each is measured in ordinary play over at least four coasts. The trial column is what was measured on 2026-12-29.
+
+| Behaviour | Target | Trial |
+| --- | --- | --- |
+| Stones are tools when loose and cover when packed | A dense beach cuts the loss of the cliff behind it by at least 20% | Yes, with a beach laid by hand |
+| Beaches form and are stripped again | In 10 minutes of play at least one dense beach forms, and a run of strong crests clears it | No. Natural beaches stay thin |
+| Coves collect stones and dig themselves deeper, until stones or sand choke them | A cove with stones advances faster than the coast beside it, then slows, and the coast stays inside the limits of 3.1 | No. Coves hold about a third of the stones, but advance half as fast as the rest |
+| Crabs crowd and disperse | The largest crowd is at least twice what it is without the rule | Yes |
+| Trails last, and steer water | A trail outlives the crab that made it by a minute, and water runs at least 10% faster along it than beside it | They last. Water runs 7% to 15% slower |
+| Placing a heavy item matters | Placed well, the ball hits at least 5 times as often as when left alone | Not measured. Alone it hits 2 to 3 times in 10 minutes |
+
+If one of these can only be had by scripting it, drop the target instead, and say so.
+
+**Playing still beats waiting.** The rule in section 1 holds with stones: on the beat earns the most, casual play less, and idling the least, in every layer. The trial breaks this in packed clay, where idling carved faster than casual play. It also roughly doubled the pace, so the prices and times in section 7 need tuning again.
+
 ## 7. Economy
 
 Sand buys strength. Gold buys structures. Pearls buy changes to the rules. Phases last through New Moon.
@@ -275,9 +331,9 @@ All values live in `src/content/*.json`. Costs follow base × growth^level. Thes
 | `cliff.weight` | Long overhangs | Slabs hang 0.5 further before falling | 5 | 3k sand × 3 | Bigger splash waves |
 | `cliff.splash` | Falling thunder | Slab splash wave +25% | 5 | 25 gold × 2.4 | Splash can hold a streak |
 | `sand.sieve` | Fine sieve | Gold +15% | 8 | 800 sand × 2.1 | |
-| `crab.count` | Crabs | +1 crab | 24 | 15 gold × 1.28 | Sand on the sea floor |
-| `crab.carry` | Bigger claws | Pushes and digs 40% more at a time | 8 | 30 gold × 1.9 | |
-| `crab.grip` | Quick feet | Walks, pushes and digs 20% faster | 5 | 40 gold × 2.2 | |
+| `crab.count` | Crabs | +1 crab | 24 | 15 gold × 1.28 | Sand on the sea floor, trails |
+| `crab.carry` | Bigger claws | Pushes 40% more at a time | 8 | 30 gold × 1.9 | |
+| `crab.grip` | Quick feet | Walks and pushes 20% faster | 5 | 40 gold × 2.2 | |
 | `crab.surf` | Surfing crabs | To be decided: crabs are no longer swept off | 1 | 40 pearls | |
 | `boulder.hold` | Boulder hand | +1 placed boulder | 5 | 50 gold × 2.3 | Wave focusing |
 | `boulder.smooth` | Smooth stone | Focused waves +10% | 5 | 15 pearls × 1.8 | Basalt |
@@ -415,7 +471,7 @@ All generated in Web Audio, with no sound files.
 - Whole game playable by keyboard: arrows move the moon, `Q` and `E` turn the view, `Tab` reaches the shop, `Space` holds a boulder or dips the moon, and Page Up lifts her at the end.
 - **Tide assist:** holding still over the bay swings the moon for you at a good tempo. Earns 70% of the on-beat rate.
 - Text 16 px or larger, contrast 4.5:1, touch targets 44 px.
-- Ore, reef and kelp differ by shape as well as colour.
+- Ore, reef, kelp and each kind of stone differ by shape as well as colour.
 - Currency gains and new unlocks are announced to screen readers, at most one every 5 s.
 
 ## 11. Technical design
@@ -485,6 +541,7 @@ On return: idle rate × time away × 50%, for at most 4 hours before upgrades. I
 - **Crossing:** 200 crossings from random states finish with no NaN, no lost upgrades and the right water level.
 - **Towns:** no test may ever leave a lantern in the water.
 - **Idle:** a new game left alone for two minutes earns sand.
+- **Stones:** ten minutes of random play loses no sand, never passes the cap, and leaves no stone on the land. The targets in 6.9 are measured, and a miss is reported and not hidden.
 - **Balance bot:** three players (idle, casual, skilled) run through all three seas. Results go to `tools/bot/report.csv`.
 - **Pictures:** Playwright takes each view of each sea at 390 × 760 and 1280 × 800 from a fixed state.
 - Automated checks cannot judge fun. Sessions tagged `needs-me` exist for that.
