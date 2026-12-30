@@ -146,6 +146,8 @@ Play the first sea from a new save. Use the test menu to skip ahead if you need 
 
 **Look for**
 
-- [ ] Did you stop to look at a hamlet before taking it?
-- [ ] Does the crossing give you chills, or does it drag?
-- [ ] Which tool feels weakest?
+- [x] Did you stop to look at a hamlet before taking it? Yes
+- [x] Does the crossing give you chills, or does it drag? "Real chills"
+- [ ] Which tool feels weakest? The question was not clear. The human wants the crabs rethought or removed
+
+The human also said: the iron ball feels heavy, which is good. They never ran out of things to aim for. The pulsing on the wave hits made clear what the wall wants. Boulders and shop buttons are fine on a phone.
