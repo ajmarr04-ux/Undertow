@@ -307,3 +307,10 @@ One line each: date, session, what was unclear, what was chosen.
 - 2026-12-29, 4.11: what stones give to the water and what trails let it keep stop at the fastest that water may be, as for falls and buildings. Before, a stone thrown faster than that could push water past it.
 - 2026-12-29, 4.11: `sill.most` holds the sill at three levels, whatever level a save claims.
 - 2026-12-29, 4.11: pumice that floats, and now and then a flint that surges throw on, can come along to the next coast. The deep takes the rest as the land slides.
+- 2026-12-30, 4.8: `crest.searchFrom` is 30 instead of 14. Where a headland stood 14 rows before the resting line or farther out, the rock was taken for water, no swing ever counted and the rhythm stayed at ×1 for minutes. The prototype has the same fault, so the test that compares us with it step by step gives our side the 14 back.
+- 2026-12-30, 4.8: prices are set for the casual player of the balance bot, who now earns about twice as much since the rhythm works everywhere. First levels are often dearer and later ones grow more slowly, so that something new comes within reach all through the first sea. The spec's table still holds the first prices.
+- 2026-12-30, 4.8: Resonance 2 and 3 cost 2,500 and 15,000 instead of 1,500 and 40,000. Two is what pearls and the wall need. Levels 4 to 6, and all that is bought after the first sea, wait for session 5.7.
+- 2026-12-30, 4.8: Tide memory costs 5,000 and shows at 23,000 sand earned, so that it is the show and not the price that sets its time, about 40 minutes.
+- 2026-12-30, 4.8: gold from hamlets and jetties stays as it was. Wood pays about a quarter of all gold in the first sea, and the first hamlet is felt.
+- 2026-12-30, 4.8: crabs are worth next to nothing in sand, and no number in the content can change that: all loose sand gets to the deep without them, only a little later. What to do about it is left to the human.
+- 2026-12-30, 4.8: `npm run bot -- --sea` plays the whole first sea without shortcuts, on 4 coasts, and one skilled game. It takes about 25 minutes. The milestones after 30 minutes are measured there and are not part of `npm run check`.

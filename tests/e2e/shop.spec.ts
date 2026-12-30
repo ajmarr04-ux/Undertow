@@ -111,7 +111,7 @@ test('what cannot be paid for does not look as if it could, and a purchase is ke
     expect(meter.calls[0]![0]).toBeCloseTo(meter.gained + 60, 9);
     expect(meter.calls[0]![0]).toBeGreaterThanOrEqual(0);
     await expect(level(page, 'moon.mass')).toHaveText('1 of 20');
-    await expect(button).toHaveText('102 sand');
+    await expect(button).toHaveText('156 sand');
     const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), KEY);
     expect(saved.progress.upgrades).toEqual({ 'moon.mass': 1 });
     await give(page, 200);

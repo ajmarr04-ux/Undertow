@@ -6,7 +6,7 @@
     "fade": 0.97,
     "everyColumns": 3,
     "rows": 6,
-    "searchFrom": 14,
+    "searchFrom": 30,
     "shoreBelow": 1
   },
   "beat": { "ignoreUnder": 0.5, "from": 0.72, "to": 1.32, "halfTime": false },

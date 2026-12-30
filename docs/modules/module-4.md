@@ -135,8 +135,8 @@ Tune content only. No code changes in `src/sim`.
 
 **Done when**
 
-- [ ] First-sea milestones land within 25%
-- [ ] Every upgrade in play is bought by at least one bot player
+- [x] First-sea milestones land within 25%
+- [x] Every upgrade in play is bought by at least one bot player
 
 ## 4.9 Play it
 

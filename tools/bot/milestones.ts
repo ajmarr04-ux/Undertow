@@ -22,7 +22,12 @@ export const MILESTONES: readonly Milestone[] = [
   { name: 'Flint chalk', target: minutes(25), moment: 'flint' },
   { name: 'First boulder', target: minutes(25), moment: 'boulder' },
   { name: 'Tide memory', target: minutes(40), moment: 'memory' },
+  { name: 'Packed clay', target: minutes(70), moment: 'clay' },
+  { name: 'First reef', target: minutes(70), moment: 'reef' },
   { name: 'First pearl', target: minutes(70), moment: 'pearl' },
+  { name: 'Ironstone', target: minutes(105), moment: 'ironstone' },
+  // When it begins to fall. The next coast is there about 25 s later.
+  { name: 'First wall falls', target: minutes(150), moment: 'wall' },
 ];
 
 /** The times must be kept to within this share. */

@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { content } from '../../src/content';
 import { createState, type GameState } from '../../src/sim/state';
 import { buy } from '../../src/sim/upgrades';
-import { playGame } from '../../tools/bot/game';
+import { playGame, type Saved } from '../../tools/bot/game';
 import { gapsOf, isInTime, isJudged, middleOf, MILESTONES } from '../../tools/bot/milestones';
 import { Player, PLAYERS, type Habits } from '../../tools/bot/players';
+import { atWall, nearFall } from '../sim/wall-coast';
 
 const named = (name: string): Habits => PLAYERS.find((each) => each.name === name)!;
 const milestone = (name: string) => MILESTONES.find((each) => each.name === name)!;
@@ -61,6 +62,42 @@ describe('the balance bot', () => {
     const times = game.purchases.map(({ at }) => at);
     expect(times.length).toBeGreaterThan(0);
     expect(times).toEqual([...times].sort((a, b) => a - b));
+  });
+
+  it('can play on from a moment that it was shown, without a change to that moment', () => {
+    let saved: Saved | undefined;
+    const whole = playGame(content, hasty, 3, 50, undefined, {
+      watch: (game) => {
+        if (game.at === 30) saved = structuredClone(game);
+      },
+    });
+    const before = structuredClone(saved!);
+    const rest = playGame(content, hasty, 3, 50, undefined, { from: saved! });
+    expect(saved).toEqual(before);
+    expect(rest.steps).toBe(20 * 60);
+    expect(rest.seconds).toBeCloseTo(50, 9);
+    // What came before is all still there, and time goes on from it.
+    expect(rest.purchases.slice(0, before.purchases.length)).toEqual(before.purchases);
+    expect(rest.moments).toMatchObject(before.moments);
+    expect(rest.moments.slab).toBe(whole.moments.slab);
+    expect(rest.purchases.slice(before.purchases.length).every(({ at }) => at > 30)).toBe(true);
+  });
+
+  it('brings the wall down by its own play, and ends when the next coast is there', () => {
+    // One more strong crest is all it needs.
+    const state = atWall(2);
+    nearFall(state);
+    const game = playGame(content, named('skilled'), 2, 200, undefined, {
+      from: { at: 0, state, moments: {}, purchases: [], marks: [] },
+    });
+    const { wall, crossed } = game.moments;
+    expect(wall).toBeGreaterThan(0);
+    expect(crossed! - wall!).toBeGreaterThan(15);
+    expect(crossed! - wall!).toBeLessThan(60);
+    expect(game.seconds).toBe(crossed);
+    // The new coast begins at row 0, but what was carved stays counted.
+    const rows = game.marks.map((mark) => mark.rows);
+    expect(rows).toEqual([...rows].sort((a, b) => a - b));
   });
 
   it('knows when a milestone is in time, and does not judge what is not in the game', () => {

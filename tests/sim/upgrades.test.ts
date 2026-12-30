@@ -18,7 +18,7 @@ describe('buying', () => {
     expect(buy(state, upgrades, 'moon.mass')).toBeGreaterThanOrEqual(0);
     expect(state.sand).toBe(940);
     buy(state, upgrades, 'moon.mass');
-    expect(state.sand).toBe(940 - 60 * 1.7);
+    expect(state.sand).toBe(940 - 60 * 2.6);
     expect(levelOf(state, 'moon.mass')).toBe(2);
   });
 

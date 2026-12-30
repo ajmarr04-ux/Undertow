@@ -22,8 +22,11 @@ const WARM_UP = 16000;
 /**
  * For the first bay, which starts up all that the others use as well. In 13 stretches after 9000 steps the engine kept
  * 5 to 16 bytes a step until about step 15000, and then about 0, with the code of session 4.4 as with that of 4.5.
+ * Since session 4.8 the rhythm counts on every coast and the bay plays differently: slabs, fallen caps and thrown stones
+ * come along late, and the engine throws away what it compiled and compiles it again up to about step 38000. In 30
+ * stretches from the start a step allocated 190 to 270 bytes from then on, but for one with 349.
  */
-const WARM_UP_FIRST = 20000;
+const WARM_UP_FIRST = 44000;
 /**
  * With buildings, which run code that no bay before them has. In 25 stretches from the start the engine was done after
  * 18000 steps, and from then on a step allocated as much with buildings as without.

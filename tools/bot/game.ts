@@ -16,7 +16,9 @@ import { buy } from '../../src/sim/upgrades';
 import { Player, type Habits } from './players';
 
 /** A moment that a game can reach by itself. The times to reach them at are in milestones.ts. */
-export type Moment = 'slab' | 'purchase' | 'resonance' | 'crab' | 'flint' | 'boulder' | 'hamlet' | 'memory' | 'pearl';
+export type Moment =
+  | 'slab' | 'purchase' | 'resonance' | 'crab' | 'flint' | 'boulder' | 'hamlet' | 'memory' | 'clay' | 'reef' | 'pearl'
+  | 'ironstone' | 'cracks' | 'wall' | 'crossed';
 
 export interface Purchase {
   /** Seconds from the start of the game. */
@@ -49,9 +51,27 @@ export interface Shortcut {
   readonly most: number;
 }
 
+/** A game as it stood at some moment, to be played on from there. The player begins a visit of their own with it. */
+export interface Saved {
+  readonly at: number;
+  readonly state: GameState;
+  readonly moments: Partial<Record<Moment, number>>;
+  readonly purchases: readonly Purchase[];
+  readonly marks: readonly Mark[];
+}
+
+/** What else can be asked of a game. */
+export interface Extras {
+  /** Where it begins. A game that is left out is a new one. */
+  readonly from?: Saved;
+  /** Called once a second with all there is to know. Nothing in it is a copy. */
+  readonly watch?: (game: Saved, sim: Sim) => void;
+}
+
 export interface GameResult {
   readonly player: string;
   readonly coast: number;
+  /** How long it lasted. A game that gets through the wall ends as the next coast has come. */
   readonly seconds: number;
   /** Seconds from which on the times are estimates, or Infinity. */
   readonly exact: number;
@@ -64,11 +84,16 @@ export interface GameResult {
 }
 
 const NOTHING: readonly Command[] = [];
-const FLINT = 1;
+/** The rock whose layer number has a moment of its own. */
+const LAYERS: readonly (Moment | null)[] = [null, 'flint', 'clay', 'ironstone'];
 /** Where they plant reefs: well before the cliff, under wherever the moon then is along the coast. */
 const PLANT_ROW = 38;
 /** They put the ball so many rows before the cliff, and move it when it is so far from there, or from the moon. */
 const BALL = { before: 6, far: 14, aside: 25 } as const;
+
+/** Rows of the first sea, from where its coast begins to the back of its wall. */
+const rowsOf = ({ layers }: Content): number =>
+  layers.list.reduce((sum, { metres }) => sum + metres, 0) * ROWS_PER_METRE;
 
 /** Rows the coast has been carved. */
 const carved = ({ offset, world }: GameState): number => offset + averageFace(world) - Z0;
@@ -131,26 +156,30 @@ export function playGame(
   coast: number,
   seconds: number,
   shortcut: Shortcut = { exact: Infinity, share: 0, most: 0 },
+  { from, watch }: Extras = {},
 ): GameResult {
-  // Visits that are skipped move the coast on many rows at once, which could be past the wall. So it has none here.
-  const content: Content = { ...sea, wall: null };
-  const state = createState(content, coast);
+  // Visits that are skipped move the coast on many rows at once, which could be past the wall. So it has none there.
+  const content: Content = shortcut.exact < Infinity ? { ...sea, wall: null } : sea;
+  const state = from ? structuredClone(from.state) : createState(content, coast);
   const sim = new Sim(content, state);
   const player = new Player(content, habits, coast);
-  const moments: Partial<Record<Moment, number>> = {};
-  const purchases: Purchase[] = [];
-  const marks: Mark[] = [];
+  const moments: Partial<Record<Moment, number>> = { ...from?.moments };
+  const purchases: Purchase[] = [...(from?.purchases ?? [])];
+  const marks: Mark[] = [...(from?.marks ?? [])];
   const spent: Record<Currency, number> = { sand: 0, gold: 0, pearls: 0, phases: 0 };
+  for (const { currency, price } of purchases) spent[currency] += price;
   /** Seconds of visits that were not played. */
-  let passed = 0;
+  let passed = from ? from.at - state.tick / TICKS_PER_SECOND : 0;
   /** Rows carved in them that are not whole yet. */
   let rowsLeft = 0;
-  let lookAt = player.nextLook(false);
-  const flintAt = content.layers.list[0]!.metres * ROWS_PER_METRE;
+  /** Where each layer begins, counted in rows that are carved. */
+  const layerAt = content.layers.list.map((_, k, list) =>
+    list.slice(0, k).reduce((sum, { metres }) => sum + metres * ROWS_PER_METRE, 0));
   // In visits that are skipped the first hamlet is taken to begin to fall as the average face gets to its first building.
   const hamletAt = state.hamlets.row[0]! - Z0 + Math.min(...layoutOf(state, content, 0).z.subarray(0, layoutOf(state, content, 0).count));
 
   const now = (): number => state.tick / TICKS_PER_SECOND + passed;
+  let lookAt = now() + player.nextLook(false);
   const reach = (moment: Moment, at = now()): void => {
     moments[moment] ??= at;
   };
@@ -159,7 +188,7 @@ export function playGame(
     sand: state.sand + spent.sand,
     gold: state.gold + spent.gold,
     pearls: state.pearls + spent.pearls,
-    rows: carved(state) + rowsLeft,
+    rows: carved(state) + rowsLeft + (state.sea > content.sea ? rowsOf(content) : 0),
   });
   const note = ({ id, level, price, currency }: Offer): void => {
     spent[currency] += price!;
@@ -168,6 +197,7 @@ export function playGame(
     if (id === 'res.level') reach('resonance');
     if (id === 'crab.count') reach('crab');
     if (id === 'memory.unlock') reach('memory');
+    if (id === 'reef.seed') reach('reef');
   };
 
   /** Lets some visits like the one between `from` and `to` pass. */
@@ -188,7 +218,9 @@ export function playGame(
       state.pearls += pearls * time;
       rowsLeft += rows * time;
       passed += time;
-      if (deep < flintAt && deep + rows * time >= flintAt) reach('flint', at + (flintAt - deep) / rows);
+      for (const [k, row] of layerAt.entries()) {
+        if (LAYERS[k] && deep < row && deep + rows * time >= row) reach(LAYERS[k], at + (row - deep) / rows);
+      }
       if (deep < hamletAt && deep + rows * time >= hamletAt) reach('hamlet', at + (hamletAt - deep) / rows);
       if (now() >= (marks.length + 1) * 60) marks.push(mark(now()));
       if (now() < lookAt) continue;
@@ -228,15 +260,23 @@ export function playGame(
     const events = sim.step(input, commands);
     for (const event of events) {
       if (event.type === 'slab') reach('slab');
-      if (event.type === 'layer' && event.layer >= FLINT) reach('flint');
+      if (event.type === 'layer' && state.sea === content.sea && LAYERS[event.layer]) reach(LAYERS[event.layer]!);
+      if (event.type === 'cracks') reach('cracks');
+      if (event.type === 'falls') reach('wall');
+      if (event.type === 'arrives') reach('crossed');
       if (event.type === 'pearl') reach('pearl');
     }
     if (state.boulders.count > 0) reach('boulder');
     // Every building there is belongs to a hamlet, and the first one ends the wait.
     if (moments.hamlet === undefined && state.buildings.falling.some((steps) => steps > 0)) reach('hamlet');
-    if (now() >= (marks.length + 1) * 60) marks.push(mark(now()));
+    if (now() >= (marks.length + 1) * 60) {
+      marks.push(mark(now()));
+    }
+    if (watch && state.tick % TICKS_PER_SECOND === 0) watch({ at: now(), state, moments, purchases, marks }, sim);
+    if (moments.crossed !== undefined) break;
   }
   return {
-    player: habits.name, coast, seconds, exact: shortcut.exact, moments, purchases, marks, steps: state.tick,
+    player: habits.name, coast, seconds: Math.min(seconds, now()), exact: shortcut.exact, moments, purchases, marks,
+    steps: state.tick - (from?.state.tick ?? 0),
   };
 }

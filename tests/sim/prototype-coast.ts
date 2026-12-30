@@ -28,6 +28,8 @@ export const asPrototype: Content = {
       hardness: 1 + (Z0 + k) / 900,
     })),
   },
+  // It looked for the shore from here on. On our wide coast a headland can stand farther out than that.
+  resonance: { ...content.resonance, crest: { ...content.resonance.crest, searchFrom: 14 } },
   // What sand and gold were worth there.
   sand: { ...content.sand, value: 0.2, goldValue: 0.2 },
   cliff: { ...content.cliff, undercut: { ...content.cliff.undercut, behind: 99 } },

@@ -31,8 +31,9 @@ function flood({ bed, water }: World, height: number): void {
 }
 
 /** A coast where crests end at the ticks in `ends`. Returns what the streak did, and when. */
-function hear(resonance: Resonance, ends: readonly number[], ticks: number, height = 5) {
-  const { world } = createState(content, 1);
+function hear(
+  resonance: Resonance, ends: readonly number[], ticks: number, height = 5, { world } = createState(content, 1),
+) {
   const seen: { tick: number; beat: Beat; steps: number }[] = [];
   for (let tick = 1; tick <= ticks; tick++) {
     flood(world, ends.some((end) => tick < end && tick >= end - 10) ? height : 0);
@@ -96,6 +97,17 @@ describe('the streak', () => {
   it('takes no notice of crests that are not higher than 3.2', () => {
     expect(hear(newResonance(2), crests(200, [1, 1, 1]), 800, 3.1)).toEqual([]);
     expect(hear(newResonance(2), crests(200, [1, 1, 1]), 800, 3.3).length).toBeGreaterThan(3);
+  });
+
+  it('hears them also where a headland stands far out in the sea', () => {
+    const state = createState(content, 1);
+    const { rock, bed } = state.world;
+    // As high as the cliff, and farther out than the 14 rows that the prototype looks at.
+    for (let z = Z0 - 24; z < Z0; z++) {
+      for (let x = 0; x < 12; x++) rock[z * NX + x] = bed[z * NX + x] = SEA + 4;
+    }
+    const seen = hear(newResonance(2), crests(200, [1, 1, 1]), 700, 5, state);
+    expect(seen.map(({ beat }) => beat)).toEqual(['miss', 'hit', 'hit', 'hit']);
   });
 
   it('needs the upgrade', () => {

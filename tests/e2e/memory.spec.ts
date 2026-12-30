@@ -62,7 +62,7 @@ for (const [name, handOf] of [['mouse', mouse], ['finger', finger]] as const) {
         window.undertow!['hud'].reset(['drag', 'back', 'shop', 'rhythm', 'push', 'boulder', 'reef', 'travel']);
         state.resonance.level = 2;
         // Enough earned for Deep memory too, which still waits for the first.
-        state.sand = 31_000;
+        state.sand = 41_000;
       });
       await play(page, 6);
       // It is a row of the moon, so there is no new button.

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { inThreads } from '../../tests/sim/threads';
 import type { GameResult, Shortcut } from './game';
+import { content } from '../../src/content';
 import {
   gapsOf, isInTime, isJudged, JUDGED_UNTIL, middleOf, MILESTONES, timeOf, type Milestone,
 } from './milestones';
@@ -19,10 +20,17 @@ import type { Job } from './worker';
 //   npm run bot -- --exact         no shortcut in the hour. It then takes 10 to 15 minutes
 //   npm run bot -- --coasts=8,9    judge on these coasts
 //   npm run bot -- --errors        play each coast with the shortcut too, to see how far off it is
+//   npm run bot -- --sea           only the whole first sea with its wall, every step of it: the casual player on
+//                                  4 coasts and the skilled one on 1. It takes about 25 minutes on 4 cores
+//   npm run bot -- --sea --minutes=60   the same, but no longer than that
 
 /** A new game always has this coast. */
 const COAST = 0;
 const JUDGED = 'casual';
+/** The games of the whole first sea. */
+const SEA: readonly (readonly [player: string, coast: number])[] = [
+  [JUDGED, 0], [JUDGED, 1], [JUDGED, 2], [JUDGED, 3], ['skilled', COAST],
+];
 const HOUR = 60 * 60;
 /** Late enough for any milestone that is judged to be too late. */
 const JUDGED_SECONDS = JUDGED_UNTIL + 2 * 60;
@@ -37,6 +45,8 @@ const { values: options } = parseArgs({
     judge: { type: 'boolean', default: false },
     exact: { type: 'boolean', default: false },
     errors: { type: 'boolean', default: false },
+    sea: { type: 'boolean', default: false },
+    minutes: { type: 'string', default: '190' },
     coasts: { type: 'string', default: '0,1,2,3,4,5,6,7' },
   },
 });
@@ -44,6 +54,7 @@ const coasts = options.coasts.split(',').map(Number);
 if (!coasts.every((coast) => Number.isSafeInteger(coast) && coast >= 0)) {
   throw new Error(`--coasts=${options.coasts} is not a list of coasts, such as 0,1,2`);
 }
+if (!(Number(options.minutes) > 0)) throw new Error(`--minutes=${options.minutes} is not a time`);
 
 const isEstimate = ({ exact }: GameResult, at: number): boolean => at > exact;
 const written = (seconds: number): string =>
@@ -53,7 +64,7 @@ const targetOf = ({ target: [from, to] }: Milestone): string =>
 const timeIn = (game: GameResult, milestone: Milestone): string => {
   if (milestone.moment === null) return 'not in the game yet';
   const at = timeOf(game, milestone);
-  if (at === Infinity) return `not in ${game.seconds / 60} min`;
+  if (at === Infinity) return `not in ${Math.round(game.seconds / 60)} min`;
   return `${isEstimate(game, at) ? '~' : ''}${written(at)}`;
 };
 
@@ -90,7 +101,9 @@ function showProgress(games: readonly GameResult[], at: readonly number[]): void
     ...games.map(({ player, coast, marks }) => [
       `${player}, coast ${coast}`,
       ...at.map((minute) => {
-        const { sand, gold, rows } = marks[minute - 1]!;
+        const mark = marks[minute - 1];
+        if (!mark) return '-';
+        const { sand, gold, rows } = mark;
         return `${sand.toFixed(0)} sand, ${gold.toFixed(0)} gold, ${(rows / 2).toFixed(0)} m`;
       }),
     ]),
@@ -167,6 +180,51 @@ async function judge(): Promise<{ games: GameResult[]; passed: boolean }> {
   return { games, passed };
 }
 
+/** Who bought each upgrade that is in the shop, and when for the first time. */
+function showUpgrades(games: readonly GameResult[]): void {
+  const inShop = content.upgrades.list.filter(({ shop }) => shop);
+  table([
+    ['levels bought, and the first', ...games.map(({ player, coast }) => `${player}, coast ${coast}`)],
+    ...inShop.map(({ id }) => [
+      id,
+      ...games.map(({ purchases }) => {
+        const mine = purchases.filter((purchase) => purchase.id === id);
+        return mine.length > 0 ? `${mine.length}, ${written(mine[0]!.at)}` : '-';
+      }),
+    ]),
+  ]);
+  const never = inShop.filter(({ id }) => games.every(({ purchases }) => purchases.every((each) => each.id !== id)));
+  console.log(`\n  bought by nobody: ${never.map(({ id }) => id).join(', ') || 'none'}`);
+}
+
+/** Plays the whole first sea, and says whether the casual player's times fit. */
+async function playSea(): Promise<{ games: GameResult[]; passed: boolean }> {
+  const seconds = Number(options.minutes) * 60;
+  console.log(`The first sea of a new game, up to its wall or ${options.minutes} min, every step played`);
+  const games = await play(SEA.map(([player, coast]): Job => ({ player, coast, seconds })));
+  const judged = games.filter(({ player }) => player === JUDGED);
+  let passed = true;
+  table([
+    ['', 'spec 7.1', ...games.map(({ player, coast }) => `${player}, coast ${coast}`), 'casual, middle', 'within 25%'],
+    ...MILESTONES.map((milestone) => {
+      const middle = middleOf(judged.map((game) => timeOf(game, milestone)));
+      const fits = isInTime(milestone, middle);
+      passed &&= fits;
+      return [
+        milestone.name, targetOf(milestone), ...games.map((game) => timeIn(game, milestone)),
+        middle === Infinity ? 'never' : written(middle), fits ? 'yes' : 'NO',
+      ];
+    }),
+  ]);
+  console.log(`\n  waits of over ${GAP.most / 60} minutes for the next purchase are listed`);
+  games.forEach(showPurchases);
+  console.log();
+  showUpgrades(games);
+  console.log();
+  showProgress(games, [10, 25, 40, 70, 105, 140]);
+  return { games, passed };
+}
+
 /** Says how far estimated times are from those of the same games played in full. */
 function showErrors(estimates: readonly GameResult[], games: readonly GameResult[]): void {
   console.log('\nHow far off the shortcut is, against the same game played in full');
@@ -193,7 +251,7 @@ function writeReport(games: readonly GameResult[]): void {
       const at = timeOf(game, milestone);
       const verdict =
         milestone.moment === null ? 'not in the game yet'
-        : at === Infinity ? `not in ${game.seconds} s`
+        : at === Infinity ? `not in ${Math.round(game.seconds)} s`
         : game.player !== JUDGED || !isJudged(milestone) ? 'not judged'
         : isInTime(milestone, at) ? 'within 25%' : 'off';
       const method = at === Infinity ? '' : isEstimate(game, at) ? 'estimated' : 'played';
@@ -206,12 +264,13 @@ function writeReport(games: readonly GameResult[]): void {
   console.log(`\nwrote ${report}`);
 }
 
-const hour = options.judge ? [] : await playHour();
-const { games: judged, passed } = options.hour ? { games: [], passed: true } : await judge();
+const hour = options.judge || options.sea ? [] : await playHour();
+const { games: judged, passed } =
+  options.sea ? await playSea() : options.hour ? { games: [], passed: true } : await judge();
 const again = options.exact ? [] : hour.filter(
   ({ player, coast }) => player === JUDGED && judged.some((game) => game.coast === coast),
 );
-if (options.errors && !options.hour) {
+if (options.errors && !options.hour && !options.sea) {
   console.log('\nThe same games with the shortcut');
   const jobs = coasts.map(
     (coast): Job => ({ player: JUDGED, coast, seconds: JUDGED_SECONDS, shortcut: SHORTCUT }),
