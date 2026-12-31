@@ -84,9 +84,9 @@ describe('the wall', () => {
 });
 
 describe('before most of the coast has reached it', () => {
-  it('nothing hurts it: neither strong crests, nor crabs, nor time', () => {
+  it('nothing hurts it: neither strong crests, nor time', () => {
     // More than a tenth of the coast still has cliff in front of it, of a rock that nothing here can wear.
-    const state = atWall(3, 0, 30, { ...STRONG, 'crab.count': 6 });
+    const state = atWall(3, 0, 30, STRONG);
     const { world } = state;
     const hard: Content = { ...content, cliff: { ...content.cliff, undercut: { ...content.cliff.undercut, rate: 0 } } };
     const sim = new Sim(hard, state);

@@ -7,7 +7,7 @@ import { wallRow } from './wall';
 
 // Reefs. A seed is planted on the sea bed, and grows there out of the sand that settles around it in calm
 // water. Its coral is a part of the rock, as a boulder is, and `world.coral` says how much of it. So water,
-// sand, crabs and boulders meet a raised bed and need not know of it. All a reef is made of is the seed
+// sand and boulders meet a raised bed and need not know of it. All a reef is made of is the seed
 // and the sand it has bound: when it loses height, that sand lies on the bed again.
 //
 // The player has one seed for each level bought. Those that are not on the bed are in the hand, so the

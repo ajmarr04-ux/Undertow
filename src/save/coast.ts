@@ -3,7 +3,6 @@ import type { Content } from '../sim/content';
 import type { GameState, World } from '../sim/state';
 import type { SavedAbrasives } from './abrasives';
 import type { ReadBuildings } from './buildings';
-import { applyCrabs, type SavedCrabs } from './crabs';
 import type { SavedCrossing } from './crossing';
 import type { SavedHamlets } from './hamlets';
 import type { SavedPlaced } from './placed';
@@ -13,10 +12,10 @@ import { pack, unpack, type Packed } from './words';
 // The coast as it is at one moment: every field of the state that progress does not hold, to the last
 // bit, so that a game carries on as if it had never stopped. All of it is laid out as one long run of
 // 32-bit words. Equal words that follow each other are written once, which shrinks it a lot.
-// Crabs are not in it, nor which of the boulders are placed ones, nor what reefs are made of. See crabs.ts,
-// placed.ts and reefs.ts. Nor are buildings, but what has sunk of them is. See buildings.ts. Of hamlets only the posts of
-// jetties are. See hamlets.ts. Nor is how far the wall at the end of the sea is, but its rock is. See crossing.ts.
-// Of stones and the ball there is nothing in it, but of trails and the sill there is all. See abrasives.ts.
+// It does not say which of the boulders are placed ones, nor what reefs are made of. See placed.ts and reefs.ts.
+// Buildings are not in it, but what has sunk of them is. See buildings.ts. Of hamlets only the posts of jetties are. See
+// hamlets.ts. Nor is how far the wall at the end of the sea is, but its rock is. See crossing.ts.
+// Of stones and the ball there is nothing in it, but of the sill there is all. See abrasives.ts.
 
 /** The columns of the world, in the order of the save. A change needs a new version and a migration. */
 const FLOATS = [
@@ -24,13 +23,10 @@ const FLOATS = [
   'bed', 'water', 'flowX', 'flowZ', 'energy', 'foam', 'cloud',
 ] as const satisfies readonly (keyof World)[];
 /**
- * Four more, each written only when there is any of it, or of one after it. They came with versions 7, 9, 10 and 13, and
+ * Three more, each written only when there is any of it, or of one after it. They came with versions 7, 9 and 10, and
  * no coast from before has them.
  */
-const MORE = ['coral', 'ruin', 'post', 'trail'] as const;
-
-const moreOf = ({ world, abrasives }: GameState, name: (typeof MORE)[number]): Float32Array =>
-  name === 'trail' ? abrasives.trail : world[name];
+const MORE = ['coral', 'ruin', 'post'] as const satisfies readonly (keyof World)[];
 
 /** The single numbers, as they are listed in `takeNumbers`. */
 const NUMBERS = 17;
@@ -62,7 +58,7 @@ let raw = new Uint32Array(0);
 function writeWords(state: GameState): Uint32Array {
   const most = state.boulders.x.length;
   let more: number = MORE.length;
-  while (more > 0 && !moreOf(state, MORE[more - 1]!).some((high) => high !== 0)) more--;
+  while (more > 0 && !state.world[MORE[more - 1]!].some((high) => high !== 0)) more--;
   const at = layout(most, more);
   if (raw.length !== at.length) raw = new Uint32Array(at.length);
   const { buffer } = raw;
@@ -76,7 +72,7 @@ function writeWords(state: GameState): Uint32Array {
     new Float32Array(buffer, (at.floats + k * N) * 4, N).set(state.world[name]);
   });
   MORE.forEach((name, k) => {
-    if (at.length > at.last + k * N) new Float32Array(buffer, (at.last + k * N) * 4, N).set(moreOf(state, name));
+    if (at.length > at.last + k * N) new Float32Array(buffer, (at.last + k * N) * 4, N).set(state.world[name]);
   });
   return raw;
 }
@@ -95,9 +91,7 @@ export function encodeSoundCoast(state: GameState, content: Content): Packed | n
 /** A coast that has been read and checked, ready to be written into a state. */
 export interface Coast {
   readonly words: Uint32Array;
-  /** Left out when the save has none, or damaged ones. */
-  readonly crabs?: SavedCrabs;
-  /** Where the player's boulders lie. Left out in the same way, and then they are in the hand. */
+  /** Where the player's boulders lie. Left out when the save has none, or damaged ones, and then they are in the hand. */
   readonly placed?: SavedPlaced;
   /** The same for the reefs. */
   readonly reefs?: SavedReefs;
@@ -125,6 +119,27 @@ export function decodeCoast(coast: Packed, content: Content): Coast | null {
   const { most } = content.boulders;
   const words = unpack(coast, Array.from({ length: MORE.length + 1 }, (_, more) => layout(most, more).length));
   return words && isSound(words, content) ? { words } : null;
+}
+
+/**
+ * A coast as version 13 wrote it, with room for `boulders` boulders, without the trails that were worn into its floor. How
+ * deep they were came after the rest. A coast that has none, or that is damaged, stays as it is.
+ */
+export function liftTrails(coast: unknown, boulders: number): unknown {
+  try {
+    const words = unpack(coast as Packed, [layout(boulders, MORE.length + 1).length]);
+    if (!words) return coast;
+    const at = layout(boulders, MORE.length);
+    const layer = (from: number): Float32Array => new Float32Array(words.buffer, from * 4, N);
+    const floor = layer(at.floats + FLOATS.indexOf('floor') * N);
+    const rock = layer(at.floats + FLOATS.indexOf('rock') * N);
+    layer(at.length).forEach((deep, i) => {
+      if (deep > 0 && rock[i]! < floor[i]!) rock[i] = floor[i]!;
+    });
+    return pack(words.subarray(0, at.length));
+  } catch {
+    return coast;
+  }
 }
 
 /** Whether every number in the words makes sense for that sea. */
@@ -158,8 +173,7 @@ function isSound({ buffer }: Uint32Array, content: Content): boolean {
 }
 
 /** Writes a coast into the arrays `state` already has. */
-export function applyCoast(state: GameState, { words, crabs }: Coast): void {
-  applyCrabs(state.crabs, crabs);
+export function applyCoast(state: GameState, { words }: Coast): void {
   const { buffer } = words;
   const most = state.boulders.x.length;
   const at = layout(most);
@@ -185,7 +199,7 @@ export function applyCoast(state: GameState, { words, crabs }: Coast): void {
     state.world[name].set(new Float32Array(buffer, (at.floats + k * N) * 4, N));
   });
   MORE.forEach((name, k) => {
-    const array = moreOf(state, name);
+    const array = state.world[name];
     if (words.length > at.last + k * N) array.set(new Float32Array(buffer, (at.last + k * N) * 4, N));
     else array.fill(0);
   });

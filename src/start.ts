@@ -10,7 +10,7 @@ export interface StartOptions {
   readonly buildings?: number;
   /** Begins shortly before the wall at the end of the sea, with what a player has by then. */
   readonly wall?: true;
-  /** Begins farther on, with stones on the bed, the iron ball and a few crabs. See stones.ts. */
+  /** Begins farther on, with stones on the bed and the iron ball. See stones.ts. */
   readonly abrasives?: true;
   /** Puts the game at `window.undertow`. */
   readonly debug: boolean;

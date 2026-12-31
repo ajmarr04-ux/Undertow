@@ -11,6 +11,7 @@ import { BUILDING_ARRAYS } from '../../src/sim/buildings';
 import { hashState } from '../../src/sim/hash';
 import { createState, type GameState } from '../../src/sim/state';
 import { WOOD_ARRAYS } from '../../src/sim/wood';
+import { paidBack } from './before-stones';
 import { context, play, playedGame } from './games';
 
 const MOST = screen.start.maxResonance;
@@ -46,12 +47,12 @@ describe('a save of version 8', () => {
     const old = JSON.parse(file);
     expect([old.version, old.buildings]).toEqual([8, undefined]);
     const read = ok(file);
-    expect(read.progress).toEqual(old.progress);
+    expect(read.progress).toEqual(paidBack(old.progress));
     expect(read.view).toBe('facing');
     const back = restored(read);
     // What the code of then said of the same state, which had no buildings.
     expect(encodeCoast(back)).toEqual(old.coast);
-    expect([back.placed.count, back.reefs.count, back.crabs.count, back.memory.count]).toEqual([2, 2, 6, 4]);
+    expect([back.placed.count, back.reefs.count, back.memory.count]).toEqual([2, 2, 4]);
     expect(back.boulders.count).toBeGreaterThan(5);
     expect([back.buildings.count, back.wood.count, total(back.buildings.over), total(back.world.ruin)]).toEqual([0, 0, 0, 0]);
 
@@ -64,7 +65,7 @@ describe('a save of version 8', () => {
 
   it('has a code that still works', () => {
     const read = readCode(fixture('version-8.code.txt'), context);
-    expect(read).toEqual({ kind: 'ok', progress: JSON.parse(file).progress });
+    expect(read).toEqual({ kind: 'ok', progress: paidBack(JSON.parse(file).progress) });
   });
 });
 
@@ -155,7 +156,6 @@ describe('the buildings in a save', () => {
       const back = restored(read);
       expect([back.buildings.count, back.wood.count, total(back.buildings.over)]).toEqual([0, 0, 0]);
       expect(back.world).toEqual(state.world);
-      expect(back.crabs).toEqual(state.crabs);
       play(back, 1, 20);
     }
     expect(restored(ok(changed(piece('gold'), 5, true))).wood.gold[0]).toBe(5);

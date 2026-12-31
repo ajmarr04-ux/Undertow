@@ -17,7 +17,6 @@ const open = (state: GameState): string[] => offersOf(state, upgrades).map(({ id
 const MODULE_3 = [
   'moon.mass', 'moon.reach', 'moon.grip', 'res.level', 'res.ear', 'res.echo',
   'cliff.salt', 'cliff.weight', 'cliff.splash', 'sand.sieve',
-  'crab.count', 'crab.carry', 'crab.grip',
 ];
 /** Session 4.11 brought it, and gold alone opens it: whoever has no boulder yet can have the ball. */
 const BALL = ['ball.iron'];
@@ -38,12 +37,9 @@ describe('the shop', () => {
   it('offers only the rows of module 3, the iron ball and the Tide memory to a player with everything but boulders', () => {
     const state = rich();
     buy(state, upgrades, 'res.level');
-    // Crabs come before all that is for them.
-    expect(open(state)).toEqual([...MODULE_3.slice(0, -2), ...BALL, ...MEMORY]);
-    buy(state, upgrades, 'crab.count');
     expect(open(state)).toEqual([...MODULE_3, ...BALL, ...MEMORY]);
     // Nor what a code brought along.
-    state.upgrades['res.harmonic'] = state.upgrades['crab.surf'] = 1;
+    state.upgrades['res.harmonic'] = state.upgrades['kelp.glow'] = 1;
     expect(open(state)).toEqual([...MODULE_3, ...BALL, ...MEMORY]);
   });
 
@@ -64,13 +60,25 @@ describe('the shop', () => {
     buy(state, upgrades, 'res.level');
     state.sand = 750;
     expect(open(state)).toContain('res.ear');
+    // The first gold has something to be saved for at once.
+    expect(open(state)).not.toContain('ball.iron');
     state.gold = 1;
-    expect(open(state)).toContain('sand.sieve');
+    expect(open(state)).toEqual(expect.arrayContaining(['sand.sieve', 'ball.iron']));
     expect(open(state)).not.toContain('cliff.splash');
-    state.gold = 7.9;
-    expect(open(state)).not.toContain('crab.count');
-    state.gold = 8;
-    expect(open(state)).toContain('crab.count');
+    state.gold = 10;
+    expect(open(state)).toContain('cliff.splash');
+  });
+
+  it('has something to buy with gold from the first gold on, before there is any boulder', () => {
+    const state = createState(content, 0);
+    // More than the casual player of the balance bot has earned when the first boulder falls.
+    for (state.gold = 1; earnedOf(state, upgrades, 'gold') < 150; state.gold++) {
+      const wanted = offersOf(state, upgrades).filter(({ currency, price }) => currency === 'gold' && price !== null);
+      expect(wanted.length, `${earnedOf(state, upgrades, 'gold')} gold earned`).toBeGreaterThan(0);
+      for (const { id, affordable } of wanted) if (affordable) buy(state, upgrades, id);
+    }
+    expect(state.placed.seen).toBe(false);
+    expect(state.upgrades['ball.iron']).toBe(1);
   });
 
   it('keeps every row open when all is spent, and after a save is read again', () => {

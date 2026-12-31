@@ -10,7 +10,6 @@ import { stepFlick } from './flick';
 import type { Finds } from './keepsakes';
 import { createHamletNews, stepHamlets, type HamletNews } from './hamlets';
 import { breakPosts, slowWater } from './jetties';
-import { createLoosened, stepCrabs, type Loosened } from './crabs';
 import { holdStreak, recordSwing, repeatSwing } from './memory';
 import { stepMoon, strengthOf, type MoonInput } from './moon';
 import { multiplierOf, stepResonance, type Beat } from './resonance';
@@ -19,7 +18,6 @@ import { createReefNews, plant, plantedSeeds, stepReefs, uproot, type ReefNews }
 import { layBall, liftBall } from './ball';
 import { stepSill } from './sill';
 import { stepAbrasives } from './stone-steps';
-import { stepTrails } from './trails';
 import { stepSand } from './sand';
 import { countCalm, createAwake, wakeTiles, type Awake } from './sleep';
 import type { GameState } from './state';
@@ -197,7 +195,6 @@ export class Sim {
   private readonly waterScratch: WaterScratch = createWaterScratch();
   private readonly cloudScratch: CloudScratch = createCloudScratch();
   private readonly slabScratch: SlabScratch = createSlabScratch();
-  private readonly loosened: Loosened = createLoosened();
   private readonly awake: Awake = createAwake();
   private readonly beams: Beams = createBeams();
   private readonly basin: Basin = createBasin();
@@ -312,9 +309,7 @@ export class Sim {
     // What falls with the wall is not worn any more.
     if (state.crossing.stage !== FALLS) stepErosion(state, content, awake);
     stepAbrasives(state, content);
-    stepCrabs(state, content, this.loosened);
-    stepTrails(state, content, this.loosened);
-    stepSand(state, content.sand, awake, this.loosened.ease);
+    stepSand(state, content.sand, awake);
     const columns = stepSlabs(state, content, this.slabScratch);
     if (columns > 0) {
       const first = this.slabScratch.group[0]!;

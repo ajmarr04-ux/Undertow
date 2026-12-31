@@ -2,7 +2,6 @@ import { expect, it } from 'vitest';
 import { content } from '../../src/content';
 import { hasRoom } from '../../src/sim/boulders';
 import { CLIFF_TOP, N, NX, SEA } from '../../src/sim/constants';
-import { isFloor } from '../../src/sim/crab-paths';
 import { breakPosts, slowWater } from '../../src/sim/jetties';
 import { putDown } from '../../src/sim/placed';
 import { seedRestFor } from '../../src/sim/reefs';
@@ -50,7 +49,6 @@ it('is built post by post before a hamlet, and each post is a part of the rock',
       expect(state.world.rock[i]).toBe(SEA + jetty.above);
       expect(state.world.rock[i]).toBeLessThanOrEqual(CLIFF_TOP);
       // Nothing gets through it or on it.
-      expect(isFloor(state.world, i)).toBe(false);
       expect(hasRoom(state.world, i % NX, Math.floor(i / NX), content.boulders)).toBe(false);
       expect(seedRestFor(state, { ...content.reef, near: 0 }, i % NX, Math.floor(i / NX))).toBe(-1);
     }

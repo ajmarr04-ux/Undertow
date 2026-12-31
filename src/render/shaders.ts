@@ -24,7 +24,7 @@ uniform int wide,rows,pass;
 // A: rock, sand, water surface, foam. B: cap bottom, cap top, gold, mud in the water.
 // C: floor, ore, health, layer, and ${BOULDER} more where a boulder lies, or ${PLACED} more for one of the player's,
 // or ${REEF} more for a reef, or ${RUIN} more for a ruin, or ${POST} more for a post.
-// Only with abrasives, up to .4 more: how rich in stones rock is, or how deep the trail on the floor is.
+// Up to .4 more says how rich in stones rock is.
 uniform sampler2D A,B,C;
 float h3(vec3 p){p=fract(p*vec3(.1031,.1130,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 `;
@@ -54,8 +54,8 @@ uniform float pointRock,pointSand,pointBoulder,pointReef;
 uniform vec3 wall,wallLight,wallStone,wallSeam;
 // How much light the moon gives.
 uniform float bright;
-// The richest rock shows stones in this share of it, in this colour, and the deepest trail is so much darker.
-uniform float nodules,worn;uniform vec3 nodule;
+// The richest rock shows stones in this share of it, in this colour.
+uniform float nodules;uniform vec3 nodule;
 in vec3 pos;flat in vec3 nor;flat in ivec2 cel;flat in vec4 a,bb,cc;flat in vec4 near4;flat in float hi;out vec4 o;
 float h2(vec2 p){return h3(vec3(p,4.7));}
 // How far a voxel is from the nearest crack, 0 in the middle of one. The cracks part the wall into pieces of uneven size.
@@ -76,7 +76,7 @@ void main(){
   float before=wall.x-float(cel.y),behind=float(cel.y)-wall.x-wall.y+1.;
   if(before>0.||behind>0.)light+=wallLight*wall.z*wall.z*.75*exp(-max(before,behind)/5.);
   float r=h3(vec3(float(cel.x),y,zw));
-  float hidden=fract(cc.w)*2.5,trail=cc.z>0.||bb.y>0.?0.:hidden*worn;
+  float hidden=fract(cc.w)*2.5;
   if(pass==2){
     float dep=a.z-a.x-a.y,up=a.z-18.;
     vec3 col=mix(vec3(.33,.68,.70),vec3(.10,.25,.46),clamp(dep/17.-up*.03,0.,1.));
@@ -94,21 +94,20 @@ void main(){
     float cover=clamp(.62+dep*.025+fo*.3+bb.w*.25,0.,.94);
     // Sand under the water shows through it.
     if(a.y>.05)lit=mix(lit,vec3(1.,.84,.36),pointSand*.75);
-    lit*=1.-trail;
     // A boulder or a reef shows through the water over it.
     if(cc.w>${BOULDER - 1}.5){cover*=cc.w>${RUIN - 1}.5?.5:.78;if(cc.w<${RUIN - 1}.5)lit=mix(lit,vec3(.62,1.,.90),(cc.w>${REEF - 1}.5?pointReef:pointBoulder)*.75);}
     o=vec4(lit,cover);return;
   }
   vec3 col;float solidTop=pass==1?bb.y:a.x;
   bool loose=pass==0&&pos.y>a.x+.01&&a.y>.05;
-  if(loose){col=vec3(.91,.76,.53)*(.92+.14*r);if(h3(vec3(float(cel.x)*3.1,y*1.7,zw*2.3))<bb.z*1.6)col=vec3(1.,.77,.22);col*=1.-trail;}
-  else if(pass==0&&y<cc.x){col=mix(vec3(.17,.17,.32),vec3(.22,.21,.38),r);if(mod(y+floor(2.*sin(float(cel.x)*.13)),4.)<1.)col*=.82;col*=1.-trail;}
+  if(loose){col=vec3(.91,.76,.53)*(.92+.14*r);if(h3(vec3(float(cel.x)*3.1,y*1.7,zw*2.3))<bb.z*1.6)col=vec3(1.,.77,.22);}
+  else if(pass==0&&y<cc.x){col=mix(vec3(.17,.17,.32),vec3(.22,.21,.38),r);if(mod(y+floor(2.*sin(float(cel.x)*.13)),4.)<1.)col*=.82;}
   else{
     bool boulder=cc.w>${BOULDER - 1}.5,post=cc.w>${POST - 1}.5,ruin=cc.w>${RUIN - 1}.5,reef=cc.w>${REEF - 1}.5&&!ruin,own=cc.w>${PLACED - 1}.5;int layer=int(cc.w+.5)-(post?${POST}:ruin?${RUIN}:reef?${REEF}:own?${PLACED}:boulder?${BOULDER}:0);
     float v=y+3.*sin(float(cel.x)/11.)+2.*sin(zw/9.);
     col=rockColour[layer]*(.93+.12*r);if(mod(v,7.)<1.7)col=bandColour[layer]*(.92+.16*r);
     vec3 q=floor(vec3(float(cel.x),y,zw)*.5);if(h3(q+vec3(9.,3.,5.))<cc.y)col=vec3(1.,.74,.24)*(.9+.2*r);
-    if(hidden>0.&&trail==0.&&h3(q+vec3(2.,7.,1.))<hidden*hidden*nodules)col=nodule*(.8+.6*r);
+    if(hidden>0.&&h3(q+vec3(2.,7.,1.))<hidden*hidden*nodules)col=nodule*(.8+.6*r);
     bool walled=before<=0.&&behind<=0.;
     if(walled){
       // Laid in courses, half a stone apart.

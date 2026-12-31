@@ -108,12 +108,11 @@ function judgeBay(name: string, bay: Bay, prepare: () => void = () => undefined,
   judge(`${name}, kept`, kept, KEPT_LIMIT);
 }
 
-// Crabs first, alone. With boulders and reefs from the start they take rare paths of the code so late that the engine
-// is still compiling those while this measures. After the first bay it is done with them, so the second
-// has all of it, as the coast of a player does.
-judgeBay('a bay full of crabs', new Bay(1, true, true, 0, true, false, false), undefined, WARM_UP_FIRST);
-const full = new Bay(1, true, true, 0, true, true, false);
-judgeBay('a bay full of crabs with every boulder and reef placed', full);
+// A bare bay first. With all else from the start the engine is still compiling rare paths of the code while this
+// measures. After the first bay it is done with them, so the second has all of it, as the coast of a player does.
+judgeBay('a busy bay', new Bay(1, true, true, 0, false, false), undefined, WARM_UP_FIRST);
+const full = new Bay(1, true, true, 0, true, false);
+judgeBay('a busy bay with every boulder and reef placed', full);
 
 // Now with all the buildings there can be. Every fourth falls as a stretch begins and more fall in it, so that there
 // are some that stand, some that fall and pieces that float.
@@ -129,7 +128,9 @@ judgeBay('the same bay with every building, many falling and floating', full, ra
 console.log(`${fell.floating} pieces floated as the stretches began, and ${fell.paid.toFixed(0)} gold was paid`);
 if (fell.floating === 0 || fell.paid === 0) throw new Error('nothing floated');
 full.letGo();
-judgeBay('the same bay while the moon repeats the last swings', full);
+// With its buildings built up and razed as before. The last ones would fall one by one, too seldom for the engine to keep
+// that code compiled, and until it has it boxes the numbers there.
+judgeBay('the same while the moon repeats the last swings', full, raze);
 if (!full.sim.state.memory.playing) throw new Error('the moon does not repeat them');
 
 // And a bay where people leave a hamlet all the time, with the jetty of another. No bay before it has hamlets, or the
@@ -145,13 +146,13 @@ judgeBay('a bay with a hamlet that people leave, and the jetty of another', sett
 console.log(`${walked.people} people were still on their way as the stretches ended, and a jetty stood ${walked.jetties} times as they began`);
 if (walked.people === 0 || walked.jetties === 0) throw new Error('nobody left, or there was no jetty');
 
-// The same with 250 stones, the iron ball and trails. The code of the bay itself has long been
+// The same with 250 stones and the iron ball. The code of the bay itself has long been
 // compiled by now.
-const stony = new Bay(1, true, true, 0, true, true, false, true);
+const stony = new Bay(1, true, true, 0, true, false, true);
 let thrown = 0;
-judgeBay('a bay full of stones and crabs that wear trails', stony, () => {
+judgeBay('a bay full of stones', stony, () => {
   thrown += stony.strew();
 });
-const { struck, trail } = stony.sim.state.abrasives;
+const { struck } = stony.sim.state.abrasives;
 console.log(`${thrown} stones were thrown in, and took ${struck.toFixed(0)} health`);
-if (struck < 100 || !trail.some((deep) => deep > 0.5)) throw new Error('no stone struck, or there is no trail');
+if (struck < 100) throw new Error('no stone struck');

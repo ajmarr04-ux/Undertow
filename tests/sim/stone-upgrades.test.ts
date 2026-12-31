@@ -185,7 +185,7 @@ describe('the Sill', () => {
         expect(world.floor[i]! - before[i]!).toBeCloseTo(3 * share, 3);
         expect(world.floor[i]!).toBeLessThan(FLOOR_TOP);
         // Whatever lay there lies on it, and there is still water over it.
-        expect(world.rock[i]! + abrasives.trail[i]!).toBeGreaterThan(world.floor[i]! - 1e-3);
+        expect(world.rock[i]!).toBeGreaterThan(world.floor[i]! - 1e-3);
       }
     }
     expect(world.bed[(from + 1) * NX + 9]).toBeCloseTo(world.rock[(from + 1) * NX + 9]! + world.sand[(from + 1) * NX + 9]!, 1);

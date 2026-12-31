@@ -16,7 +16,7 @@ export const MILESTONES: readonly Milestone[] = [
   { name: 'First slab falls', target: [5, 12], moment: 'slab' },
   { name: 'First purchase', target: [45, 45], moment: 'purchase' },
   { name: 'Resonance 1', target: minutes(2), moment: 'resonance' },
-  { name: 'First crab', target: minutes(8), moment: 'crab' },
+  { name: 'Iron ball', target: minutes(8), moment: 'ball' },
   // When the first of its buildings begins to fall.
   { name: 'First hamlet falls', target: minutes(15), moment: 'hamlet' },
   { name: 'Flint chalk', target: minutes(25), moment: 'flint' },

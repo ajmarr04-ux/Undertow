@@ -178,10 +178,10 @@ Crabs, their upgrades and their trails leave the game. The iron ball takes their
 
 **Done when**
 
-- [ ] No crab, crab upgrade or trail is left in the game, its text or its tests
-- [ ] An older save loads, and gets back the gold that its crab upgrades cost
-- [ ] The iron ball is within reach at about 8 minutes, for casual play, and works in the first chalk
-- [ ] A new game always has something to buy with gold, and is never stuck
+- [x] No crab, crab upgrade or trail is left in the game, its text or its tests
+- [x] An older save loads, and gets back the gold that its crab upgrades cost
+- [x] The iron ball is within reach at about 8 minutes, for casual play, and works in the first chalk
+- [x] A new game always has something to buy with gold, and is never stuck
 
 ## 4.14 Stones that matter
 

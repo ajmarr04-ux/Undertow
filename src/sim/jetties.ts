@@ -5,7 +5,7 @@ import type { GameState, World } from './state';
 import { leavePiece } from './wood';
 
 // Jetties. Each post is a column of the rock for as long as it stands, so the water has to go around it, sand settles
-// against it, and crabs and boulders do not get past it. The columns of the world are as wide as a post, too coarse for
+// against it, and boulders do not get past it. The columns of the world are as wide as a post, too coarse for
 // the solver to find by itself what piles do to a swell: measured, bare posts leave the crest behind them as it was. In
 // the sea, water that streams through piles loses speed to them, by the square of it. So that loss is taken from the
 // speed of the water under the deck, in the numbers that the solver goes on with. That the crest behind is lower, by a

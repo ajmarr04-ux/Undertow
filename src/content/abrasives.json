@@ -5,10 +5,10 @@
   "undertow": 0.03,
   "lift": { "rate": 0.12, "reach": 3 },
   "surge": { "from": 8, "least": 1, "share": 2.4, "up": 0.6, "highest": 36 },
-  "bed": { "slack": 0.1, "hold": 0.8, "roll": 0.5, "climb": 1, "bounce": 0.35, "smooth": 0.4 },
+  "bed": { "slack": 0.1, "hold": 0.8, "roll": 0.5, "climb": 1, "bounce": 0.35 },
   "hit": { "least": 4, "breaks": 10, "rate": 0.005, "plane": 0.6, "bounce": 0.4, "wear": 0.02, "dulls": 1, "chip": 0.04, "clear": 4 },
   "grind": 0.0004,
-  "pile": { "pack": 0.75, "slows": 60, "sides": 1, "shelter": 0.75, "wedge": 4, "catches": 0.08, "still": 3 },
+  "pile": { "pack": 0.75, "slows": 60, "sides": 1, "shelter": 0.75, "wedge": 4, "catches": 0.08 },
   "kinds": [
     {
       "id": "flint", "density": 2.6, "soaks": 0, "soaked": 2.6, "drag": 1, "hardness": 14, "blunt": 0.35, "dulls": 2, "sand": 0.25,
@@ -39,10 +39,5 @@
   },
   "sill": { "high": 0, "most": 4.5, "from": 4, "shape": [0.33, 0.67, 1, 1], "rise": 0.0625, "everyTicks": 6 },
   "edge": { "lasts": 1, "bites": 0.5, "holds": 1.5 },
-  "trails": {
-    "deepest": 1.4, "wear": 0.5, "half": 1, "seconds": 90, "everyTicks": 30, "least": 0.02, "smooth": 0.35, "loosens": 0.4,
-    "cost": 10, "saved": 6, "ahead": 10, "aside": 24, "every": 3, "margin": 16
-  },
-  "crabs": { "light": 5, "big": 30, "full": 90, "pull": 2, "wander": { "least": 10, "most": 30, "chance": 0.4 } },
-  "look": { "grows": 1.25, "above": 2, "throughWater": 0.8, "nodules": 0.55, "worn": 0.45 }
+  "look": { "grows": 1.25, "above": 2, "throughWater": 0.8, "nodules": 0.55 }
 }

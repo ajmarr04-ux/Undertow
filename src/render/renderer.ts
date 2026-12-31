@@ -6,7 +6,6 @@ import { BOX_NUMBERS } from './box-writer';
 import { BuildingBoxes, buildingBoxCount } from './building-boxes';
 import type { Camera } from './camera';
 import type { CameraContent, Colour, ViewContent } from './content';
-import { CUBES_PER_CRAB, crabCubes } from './crab-cubes';
 import type { Effects } from './effects';
 import { findBoxCount, type Finds } from './finds';
 import { CUBE_NUMBERS, moonCubes } from './moon-cubes';
@@ -42,11 +41,10 @@ const NO_WATER = -9;
 /** Less water than this is not drawn. */
 const LEAST_WATER = 0.25;
 
-/** What the stencil holds where a crab is seen, and where a placed boulder or a reef is or will be. */
-const CRABS = 1;
-const BOULDERS = 2;
-const REEFS = 3;
-const STONES = 4;
+/** What the stencil holds where a placed boulder, a reef, or a stone or the ball is or will be. */
+const BOULDERS = 1;
+const REEFS = 2;
+const STONES = 3;
 
 const SPRAY_COLOURS: Readonly<Record<number, readonly [number, number, number]>> = {
   [WATER]: [0.9, 0.97, 0.95],
@@ -58,7 +56,7 @@ const SPRAY_COLOURS: Readonly<Record<number, readonly [number, number, number]>>
 const COLUMN_UNIFORMS = [
   'view', 'moon', 'time', 'glow', 'flash', 'offset', 'wide', 'rows', 'pass', 'A', 'B', 'C',
   'rockColour', 'bandColour', 'boulderColour', 'placedColour', 'reefColour', 'ruinColour', 'postColour', 'mud', 'sky', 'pointRock', 'pointSand',
-  'pointBoulder', 'pointReef', 'wall', 'wallLight', 'wallStone', 'wallSeam', 'bright', 'nodules', 'nodule', 'worn',
+  'pointBoulder', 'pointReef', 'wall', 'wallLight', 'wallStone', 'wallSeam', 'bright', 'nodules', 'nodule',
 ] as const;
 const CUBE_UNIFORMS = ['view', 'at', 'swell', 'tint', 'pale'] as const;
 const BOX_UNIFORMS = ['view', 'moon', 'sky', 'bright'] as const;
@@ -75,8 +73,6 @@ interface Resources {
   readonly moonBoxes: WebGLVertexArrayObject;
   readonly sprayBoxes: WebGLVertexArrayObject;
   readonly sprayBuffer: WebGLBuffer;
-  readonly crabBoxes: WebGLVertexArrayObject;
-  readonly crabBuffer: WebGLBuffer;
   readonly boulderBoxes: WebGLVertexArrayObject;
   readonly boulderBuffer: WebGLBuffer;
   readonly reefBoxes: WebGLVertexArrayObject;
@@ -132,9 +128,6 @@ export class Renderer {
   private readonly canvas: HTMLCanvasElement;
   private readonly content: CameraContent;
   private readonly moonSwell: number;
-  private readonly crabSwell: number;
-  /** How clearly crabs show through the water, from 0 to 1. */
-  private readonly crabsThroughWater: number;
   /** For each sea the colours of the layers one after another, and of its mud. */
   private readonly rockColours: readonly Float32Array[];
   private readonly bandColours: readonly Float32Array[];
@@ -159,11 +152,10 @@ export class Renderer {
   /** Nothing has been sent since the textures were made. */
   private fresh = true;
   private readonly sprayNumbers: Float32Array;
-  private readonly crabNumbers: Float32Array;
   private readonly boulderNumbers: Float32Array;
   private readonly reefNumbers: Float32Array;
   private readonly buildingNumbers: Float32Array;
-  /** What stones, the ball and trails look like, where there are any. */
+  /** What stones and the ball look like. */
   private readonly abrasives: ViewContent['abrasives'];
   private readonly stones: StoneCubes;
   private readonly stoneNumbers: Float32Array;
@@ -175,32 +167,24 @@ export class Renderer {
   private readonly own = new Uint8Array(N);
   private readonly moonNumbers = moonCubes();
 
-  /**
-   * `crabs` is the most there can be, and `placed` the most boulders a player can place. Returns null where there is no
-   * WebGL 2.
-   */
-  static create(
-    canvas: HTMLCanvasElement, view: ViewContent, crabs: number, placed: number,
-  ): Renderer | null {
+  /** `placed` is the most boulders a player can place. Returns null where there is no WebGL 2. */
+  static create(canvas: HTMLCanvasElement, view: ViewContent, placed: number): Renderer | null {
     const gl = canvas.getContext('webgl2', {
       antialias: true, alpha: true, premultipliedAlpha: true, stencil: true,
     });
-    return gl && new Renderer(gl, canvas, view, crabs, placed);
+    return gl && new Renderer(gl, canvas, view, placed);
   }
 
   private constructor(
     gl: WebGL2RenderingContext,
     canvas: HTMLCanvasElement,
     view: ViewContent,
-    crabs: number,
     placed: number,
   ) {
     this.gl = gl;
     this.canvas = canvas;
     this.content = view.camera;
     this.moonSwell = view.effects.pulse.moonSwell;
-    this.crabSwell = view.effects.pulse.crabSwell;
-    this.crabsThroughWater = view.effects.crabs.throughWater;
     this.rockColours = view.seas.map(({ layers }) => new Float32Array(layers.flatMap(({ colour }) => [...colour])));
     this.bandColours = view.seas.map(({ layers }) => new Float32Array(layers.flatMap(({ band }) => [...band])));
     this.mud = view.seas.map(({ cloud }) => new Float32Array(cloud));
@@ -216,7 +200,6 @@ export class Renderer {
     this.buildings = new BuildingBoxes(view.buildings, view.buildings, view.hamlets, view.wall);
     this.texels = Array.from({ length: TEXTURES }, () => new Float32Array(N * 4));
     this.sprayNumbers = new Float32Array(view.spray.max * CUBE_NUMBERS);
-    this.crabNumbers = new Float32Array(crabs * CUBES_PER_CRAB * CUBE_NUMBERS);
     this.boulderNumbers = new Float32Array(boulderCubeCount(placed) * CUBE_NUMBERS);
     this.reefNumbers = new Float32Array(reefCubeCount(view.reef) * CUBE_NUMBERS);
     const boxes = buildingBoxCount(view.buildings, view.buildings.look, MOST_BOXES) + findBoxCount(view.keepsakes);
@@ -257,9 +240,6 @@ export class Renderer {
     const sprayBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, sprayBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, this.sprayNumbers.byteLength, gl.DYNAMIC_DRAW);
-    const crabBuffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, crabBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, this.crabNumbers.byteLength, gl.DYNAMIC_DRAW);
     const boulderBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, boulderBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, this.boulderNumbers.byteLength, gl.DYNAMIC_DRAW);
@@ -284,8 +264,6 @@ export class Renderer {
       moonBoxes: this.createBox(box, moonBuffer),
       sprayBoxes: this.createBox(box, sprayBuffer),
       sprayBuffer,
-      crabBoxes: this.createBox(box, crabBuffer),
-      crabBuffer,
       boulderBoxes: this.createBox(box, boulderBuffer),
       boulderBuffer,
       reefBoxes: this.createBox(box, reefBuffer),
@@ -362,7 +340,6 @@ export class Renderer {
     const [a, b, c] = this.texels as [Float32Array, Float32Array, Float32Array];
     const { own } = this;
     const veined = this.veined[sea]!;
-    const deepest = this.abrasives.trails.deepest;
     own.fill(0);
     for (let k = 0; k < placed.count; k++) {
       for (let row = placed.z[k]! - 1; row <= placed.z[k]! + 1; row++) {
@@ -401,7 +378,7 @@ export class Renderer {
           changedB = true;
         }
         const layer = rockType[i]! + (boulder[i]! > 0 ? (own[i] === 1 ? PLACED : BOULDER) : coral[i]! > 0 ? REEF : post[i]! > 0 ? POST : ruin[i]! > 0 ? RUIN : 0)
-          + FRACTION * this.hidden(abrasives, world, veined, deepest, i);
+          + FRACTION * this.hidden(abrasives, world, veined, i);
         if (
           c[k] !== floor[i] || c[k + 1] !== ore[i] || c[k + 2] !== health[i] || c[k + 3] !== layer
         ) {
@@ -418,13 +395,12 @@ export class Renderer {
     }
   }
 
-  /** How rich in stones the rock of a column is, or how deep the trail on the floor there is, from 0 to 1. */
+  /** How rich in stones the rock of a column is, from 0 to 1. What is broken through shows none. */
   private hidden(
-    { veins, trail }: GameState['abrasives'], { health, capTop, rockType }: GameState['world'],
-    veined: readonly number[], deepest: number, i: number,
+    { veins }: GameState['abrasives'], { health, capTop, rockType }: GameState['world'],
+    veined: readonly number[], i: number,
   ): number {
-    // In steps, so that a trail does not send its rows again each time.
-    if (health[i] === 0 && capTop[i] === 0) return Math.round((8 * trail[i]!) / deepest) / 8;
+    if (health[i] === 0 && capTop[i] === 0) return 0;
     const vein = veined[rockType[i]!]!;
     return vein === 0 ? 0 : vein + veins[i]! - 1;
   }
@@ -533,7 +509,6 @@ export class Renderer {
     gl.uniform1i(column.C, 2);
     gl.uniform1f(column.nodules, this.abrasives.look.nodules);
     gl.uniform3fv(column.nodule, this.nodule);
-    gl.uniform1f(column.worn, this.abrasives.look.worn);
     this.drawColumns(column.pass, 0);
     this.drawColumns(column.pass, 1);
     this.drawBuildings(resources, state, camera, effects, still, finds);
@@ -552,22 +527,6 @@ export class Renderer {
     gl.uniform3f(cube.at, 0, 0, 0);
     gl.uniform1f(cube.swell, 0);
     gl.uniform1f(cube.pale, 0);
-    let crabCount = 0;
-    const lit = pulse.of('crabs', still);
-    if (state.crabs.count > 0) {
-      const count = crabCubes(state, 1 + (still ? 0 : lit * this.crabSwell), still, this.crabNumbers);
-      gl.bindVertexArray(resources.crabBoxes);
-      gl.uniform1f(cube.tint, lit);
-      gl.bindBuffer(gl.ARRAY_BUFFER, resources.crabBuffer);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.crabNumbers, 0, count * CUBE_NUMBERS);
-      // The stencil keeps where one can be seen, with nothing but water before it.
-      gl.enable(gl.STENCIL_TEST);
-      gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
-      gl.stencilFunc(gl.ALWAYS, CRABS, 255);
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, BOX_VERTICES, count);
-      gl.stencilFunc(gl.ALWAYS, 0, 255);
-      crabCount = count;
-    }
     const boulderHeld = held && !held.seed && !held.ball ? held : null;
     let onBed = 0;
     const litBoulders = pulse.of('boulders', still);
@@ -593,7 +552,7 @@ export class Renderer {
     if (stoneBoxes && stoneBuffer) {
       const cubes = this.stones.write(state, held, this.stoneNumbers);
       stoneCount = cubes.onBed;
-      this.drawLying(resources, stoneBoxes, stoneBuffer, this.stoneNumbers, cubes, 0, STONES);
+      this.drawLying(resources, stoneBoxes, stoneBuffer, this.stoneNumbers, cubes, litBoulders, STONES);
     }
     if (spray.count > 0) {
       this.readSpray(spray, effects.glow);
@@ -617,9 +576,6 @@ export class Renderer {
     gl.enable(gl.BLEND);
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     this.drawColumns(column.pass, 2);
-    if (crabCount > 0) {
-      this.drawAgain(resources, resources.crabBoxes, crabCount, lit, CRABS, this.crabsThroughWater);
-    }
     if (onBed > 0) {
       this.drawAgain(
         resources, resources.boulderBoxes, onBed, litBoulders, BOULDERS, this.boulderLook.throughWater,
@@ -629,7 +585,7 @@ export class Renderer {
       this.drawAgain(resources, resources.reefBoxes, reefCount, litReefs, REEFS, this.reefLook.throughWater);
     }
     if (stoneCount > 0) {
-      this.drawAgain(resources, stoneBoxes!, stoneCount, 0, STONES, this.abrasives.look.throughWater);
+      this.drawAgain(resources, stoneBoxes!, stoneCount, litBoulders, STONES, this.abrasives.look.throughWater);
     }
   }
 
@@ -687,7 +643,7 @@ export class Renderer {
   }
 
   /**
-   * What is on the bed would hardly be seen. So crabs, reefs and the player's boulders are drawn over the water
+   * What is on the bed would hardly be seen. So stones, reefs and the player's boulders are drawn over the water
    * too, as clearly as `through`, where the stencil holds `mark`.
    */
   private drawAgain(

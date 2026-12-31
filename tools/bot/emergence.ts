@@ -28,15 +28,14 @@ const ROCKS: readonly Rock[] = ['flint', 'clay'];
 
 const jobs: Job[] = coasts.flatMap((coast): Job[] => [
   ...ROCKS.flatMap((rock): Job[] => [
-    { kind: 'play', rock, player: 'skilled', coast, seconds, probes: ['beaches', 'coves', 'trails'] },
-    { kind: 'play', rock, player: 'casual', coast, seconds, probes: ['beaches', 'coves', 'trails'] },
+    { kind: 'play', rock, player: 'skilled', coast, seconds, probes: ['beaches', 'coves'] },
+    { kind: 'play', rock, player: 'casual', coast, seconds, probes: ['beaches', 'coves'] },
     { kind: 'play', rock, player: 'idle', coast, seconds },
     { kind: 'play', rock, player: 'idle', coast, seconds, waits: true },
     ...[0, 50].map((stones): Job => ({ kind: 'hollow', rock, coast, stones })),
     ...[true, false].map((placed): Job => ({ kind: 'ball', rock, coast, placed, seconds: BALL_SECONDS })),
   ]),
   ...[0, 0.25, 0.75].flatMap((cover) => [10, 17].map((far): Job => ({ kind: 'beach', coast, cover, far }))),
-  ...[true, false].map((drawn): Job => ({ kind: 'crowd', coast, drawn })),
 ]);
 
 const began = Date.now();
@@ -96,16 +95,7 @@ for (const rock of ROCKS) {
 const farthest = Math.max(...plays.map((game) => game.farthest));
 tell('The coast stays inside the limit', '24 rows behind, 26 after a fall', `${farthest.toFixed(1)}, uneven by ${mean(ordinary.map((game) => game.uneven)).toFixed(1)}`, farthest <= 26);
 
-// Trails.
-const trails = ordinary.flatMap((game) => game.trails).filter(({ columns }) => columns >= 10);
-if (trails.length > 0) {
-  const speed = mean(trails.map((one) => one.speed));
-  tell('Water along a trail, against the same floor without it', '10% faster', `×${speed.toFixed(3)}, and ×${mean(trails.map((one) => one.flow)).toFixed(3)} as much of it`, speed >= 1.1);
-}
-
-// Crabs and the ball.
-const crowds = (drawn: boolean): number => mean(of<number>((job) => job.kind === 'crowd' && job.drawn === drawn));
-tell('Crabs crowd at a big pile', '×2', `${crowds(true).toFixed(1)} and ${crowds(false).toFixed(1)}`, crowds(true) >= 2 * crowds(false));
+// The ball.
 for (const rock of ROCKS) {
   const hits = (placed: boolean): number => mean(of<number>((job) => job.kind === 'ball' && job.rock === rock && job.placed === placed));
   tell(`The ball placed well and left alone, ${rock}`, '×5', `${hits(true).toFixed(1)} and ${hits(false).toFixed(1)} hits in ${BALL_SECONDS / 60} min`, hits(true) >= 5 * hits(false));

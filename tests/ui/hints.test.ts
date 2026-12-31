@@ -108,7 +108,6 @@ function needing(lesson: Lesson): Rig {
   if (lesson === 'back') rig.hints.step(STILL, 0, 0, [{ type: 'slab', columns: 20, x: 0, z: 0 }], true);
   if (lesson === 'shop') state.sand = 100;
   if (lesson === 'rhythm') state.resonance.level = 1;
-  if (lesson === 'push') state.upgrades['crab.count'] = 1;
   if (lesson === 'boulder') leaveBoulder(state, content, 120, 34);
   if (lesson === 'reef') state.upgrades['reef.seed'] = 1;
   if (lesson === 'memory') state.upgrades['memory.unlock'] = 1;
@@ -126,7 +125,6 @@ const DO: Record<Lesson, (rig: Rig) => void> = {
   },
   shop: (rig) => rig.hints.learn('shop'), // as `Hud.openedShop` does
   rhythm: (rig) => rig.swing(30),
-  push: (rig) => rig.wait(NUMBERS.seconds + 1),
   boulder: (rig) => {
     const [lifted] = rig.sim.step(STILL, [{ type: 'lift', x: 120, z: 34 }]);
     rig.hints.step(STILL, 0, 0, [lifted!], true);
@@ -155,7 +153,7 @@ const DO: Record<Lesson, (rig: Rig) => void> = {
 describe('the words of the hints', () => {
   it('are one line of at most 12 words, one for every lesson', () => {
     expect(Object.keys(screen.text.hints).sort()).toEqual([...ORDER].sort());
-    expect(ORDER.length).toBe(10);
+    expect(ORDER.length).toBe(9);
     for (const line of Object.values(screen.text.hints)) {
       expect(line.trim().length).toBeGreaterThan(0);
       expect(line).not.toContain('\n');
@@ -178,7 +176,6 @@ describe.each(ALL)('the hint to %s', (lesson) => {
     expect(again.hints.learned()).toContain(lesson);
     again.state.sand = 100;
     again.state.resonance.level = 1;
-    again.state.upgrades['crab.count'] = 1;
     again.state.upgrades['reef.seed'] = 2;
     again.state.upgrades['memory.unlock'] = 1;
     again.played = 100_000;
@@ -320,24 +317,17 @@ describe('a game saved before there was a list', () => {
   });
 });
 
-describe('a player who knew the line that crabs like calm water', () => {
-  it('sees the new line about crabs once', () => {
+describe('a player who knew the lines about crabs, which are gone', () => {
+  it('sees nothing new for it, and the save keeps the names', () => {
     const save = readSave(
-      readFileSync(new URL('../save/version-4.json', import.meta.url), 'utf8').trim(), context,
+      readFileSync(new URL('../save/version-13.json', import.meta.url), 'utf8').trim(), context,
     );
     if (save.kind !== 'ok') throw new Error(save.kind);
-    expect(save.save.learned).toContain('crabs');
+    expect(save.save.learned).toContain('push');
     const rig = new Rig([...save.save.learned, 'travel']);
-    // Also with an upgrade that taught the old line by itself.
-    Object.assign(rig.state.upgrades, { 'crab.count': 12, 'crab.grip': 2 });
-    expect(rig.wanted()).toBe('push');
-    expect(screen.text.hints.push).toMatch(/push/);
-    rig.wait(NUMBERS.seconds + 1);
-    expect(rig.wanted()).toBeNull();
-    const again = rig.reloaded();
-    again.state.upgrades['crab.count'] = 12;
-    again.wait(1);
-    expect(again.shown.size).toBe(0);
+    rig.wait(1);
+    expect(rig.shown.size).toBe(0);
+    expect(rig.reloaded().hints.learned()).toContain('push');
   });
 });
 

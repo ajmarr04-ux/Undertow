@@ -2,10 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { content } from '../../src/content';
 import { leaveBoulder } from '../../src/sim/boulders';
 import { stepCoast } from '../../src/sim/coast';
-import { CLIFF_TOP, DEEP, NX, NZ, Z0 } from '../../src/sim/constants';
+import { DEEP, NX, NZ, Z0 } from '../../src/sim/constants';
 import type { Content } from '../../src/sim/content';
-import { isFloor } from '../../src/sim/crab-paths';
-import { GOES, PUSHES } from '../../src/sim/crabs';
 import { hashState } from '../../src/sim/hash';
 import { gripAt, ownedBoulders, pickUp, putDown, restFor, rollPlaced } from '../../src/sim/placed';
 import { createRandom, nextRandom, seedRandom } from '../../src/sim/random';
@@ -262,7 +260,7 @@ describe('a placed boulder', () => {
       // Soft rock, the highest surges there can be and flint that leaves boulders.
       const soften = (): void => state.world.health.forEach((h, i) => (state.world.health[i] = Math.min(h, 0.04)));
       state.resonance.level = 6;
-      Object.assign(state.upgrades, { 'boulder.hold': 5, 'moon.mass': 25, 'cliff.salt': 14, 'crab.count': 6 });
+      Object.assign(state.upgrades, { 'boulder.hold': 5, 'moon.mass': 25, 'cliff.salt': 14 });
       for (let x = 30; x < 220; x += 30) leaveBoulder(state, content, x, 40);
       const sim = new Sim(content, state);
       const input = randomInput(seed + 50);
@@ -328,48 +326,6 @@ describe('a placed boulder', () => {
       return hashState(state);
     };
     expect(played()).toBe(played());
-  });
-});
-
-describe('crabs and a placed boulder', () => {
-  it('one that is put down on a crab lets it climb out, and crabs walk around it', () => {
-    const state = createState(content, 2);
-    state.world.health.fill(1e9);
-    Object.assign(state.upgrades, { 'crab.count': 4, 'boulder.hold': 5 });
-    const { crabs, world, placed } = state;
-    const sim = new Sim(content, state);
-    for (let t = 0; t < 600; t++) sim.step(HOLD, []);
-    placed.hand = 4;
-    for (let k = 0; k < 4; k++) {
-      sim.step(HOLD, [{ type: 'place', x: Math.floor(crabs.x[k]!), z: Math.floor(crabs.z[k]!) }]);
-    }
-    expect(placed.count).toBe(4);
-    const under = (k: number): boolean => world.boulder[at(Math.floor(crabs.x[k]!), Math.floor(crabs.z[k]!))]! > 0;
-    expect([0, 1, 2, 3].some(under)).toBe(true);
-    for (let t = 0; t < 8 * 60; t++) sim.step(HOLD, []);
-    expect([0, 1, 2, 3].filter(under)).toEqual([]);
-    // From then on none is on a boulder, though they are lifted, moved and rolled about.
-    let on = 0;
-    let worked = 0;
-    for (let t = 0; t < 90 * 60; t++) {
-      const commands: Command[] = [];
-      if (t % 300 === 0) commands.push({ type: 'lift', x: placed.x[0]!, z: placed.z[0]! });
-      // Something to push, as crabs do not dig for it.
-      if (t % 300 === 0) for (let x = 20; x < 220; x += 25) world.sand[at(x + (t % 23), 30)]! += 2;
-      if (t % 300 === 40) commands.push({ type: 'place', x: 20 + ((t * 7) % 200), z: 26 + (t % 13) });
-      sim.step(HOLD, commands);
-      for (let k = 0; k < 4; k++) {
-        if (under(k)) on++;
-        if (crabs.doing[k] === PUSHES || crabs.doing[k] === GOES) worked++;
-      }
-    }
-    checkBoulders(state);
-    expect(on / (90 * 60 * 4)).toBeLessThan(0.01);
-    expect(worked / (90 * 60 * 4)).toBeGreaterThan(0.2);
-    for (let k = 0; k < 4; k++) {
-      const i = at(Math.floor(crabs.x[k]!), Math.floor(crabs.z[k]!));
-      expect(isFloor(world, i) || world.rock[i]! > CLIFF_TOP).toBe(true);
-    }
   });
 });
 

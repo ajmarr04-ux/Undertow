@@ -9,12 +9,11 @@ import { context, playedGame } from './games';
 // The IDs of spec 7 and 7.3.
 const UPGRADES = [
   'moon.mass', 'moon.reach', 'moon.grip', 'res.level', 'res.ear', 'res.echo', 'res.harmonic',
-  'cliff.salt', 'cliff.weight', 'cliff.splash', 'sand.sieve', 'crab.count', 'crab.carry',
-  'crab.grip', 'crab.surf', 'boulder.hold', 'boulder.smooth', 'reef.seed', 'reef.lime',
+  'cliff.salt', 'cliff.weight', 'cliff.splash', 'sand.sieve', 'boulder.hold', 'boulder.smooth', 'reef.seed', 'reef.lime',
   'reef.spill', 'kelp.patch', 'kelp.glow', 'memory.unlock', 'memory.keep', 'memory.sleep',
   'second.moon', 'second.mass', 'glass.ring', 'town.salvage', 'town.raft', 'town.wall',
   'town.wheel', 'town.gate', 'flick.glide', 'dip.deep', 'dip.keep', 'ph.sand', 'ph.start',
-  'ph.crab', 'ph.map', 'ph.third',
+  'ph.map', 'ph.third', 'ball.iron', 'stone.coarse', 'stone.tough', 'stone.sharp', 'stone.sill',
 ];
 
 /** More than any game can hold: everything bought to level 1000, every keepsake, huge sums. */

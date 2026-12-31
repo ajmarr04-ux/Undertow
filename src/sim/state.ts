@@ -2,7 +2,6 @@ import { N, TILES, Z0 } from './constants';
 import type { Content } from './content';
 import { clearBuildings, createBuildings, type Buildings } from './buildings';
 import { clearBoulders, createBoulders, type Boulders } from './boulders';
-import { clearCrabs, createCrabs, type Crabs } from './crabs';
 import { createKeepsakes } from './keepsakes';
 import { clearFlick, createFlick, type Flick } from './flick';
 import { createHamlets, settleCoast, type Hamlets } from './hamlets';
@@ -97,7 +96,6 @@ export interface GameState {
   readonly boulders: Boulders;
   readonly placed: Placed;
   readonly reefs: Reefs;
-  readonly crabs: Crabs;
   readonly buildings: Buildings;
   readonly wood: Wood;
   readonly hamlets: Hamlets;
@@ -106,7 +104,7 @@ export interface GameState {
   readonly keepsakes: Uint8Array;
   /** The wall at the end of the sea, and the way through it. See crossing.ts. */
   readonly crossing: Crossing;
-  /** Stones, the iron ball, the trails of crabs and the sill. See stones.ts. */
+  /** Stones, the iron ball and the sill. See stones.ts. */
   readonly abrasives: Abrasives;
   readonly world: World;
 }
@@ -134,7 +132,6 @@ export function createState(content: Content, seed: number, offset = 0): GameSta
     boulders: createBoulders(content.boulders),
     placed: createPlaced(content.boulders),
     reefs: createReefs(content.reef),
-    crabs: createCrabs(content.crabs),
     buildings: createBuildings(content.buildings),
     wood: createWood(content.buildings),
     hamlets: createHamlets(content.hamlets),
@@ -191,7 +188,6 @@ export function buildWorld(state: GameState, content: Content, seed: number, off
   clearBoulders(state.boulders);
   clearPlaced(state.placed);
   clearReefs(state.reefs);
-  clearCrabs(state.crabs);
   clearBuildings(state.buildings);
   clearWood(state.wood);
   clearMemory(state.memory);

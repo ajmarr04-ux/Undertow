@@ -1,4 +1,5 @@
 import { crc32 } from './bytes';
+import { withoutCrabs } from './crabs';
 import { isReadable, type SaveContext } from './format';
 import { readProgress, type Progress } from './progress';
 
@@ -69,11 +70,12 @@ export function readCode(text: string, { seas, limits }: SaveContext): CodeRead 
     const [seed, sea, distance, layer, sand, gold, pearls, phases, played, suggested] = list;
     const [upgrades, keepsakes, boulders] = list.slice(10);
     const progress = readProgress(
-      {
+      // One from before version 14 of the saves can have crabs in it.
+      withoutCrabs({
         seed, sea, distance, layer, sand, gold, pearls, phases, played, upgrades, keepsakes,
         suggested: suggested === 1,
         ...(boulders !== undefined && { boulders }),
-      },
+      }),
       seas,
       limits,
     );

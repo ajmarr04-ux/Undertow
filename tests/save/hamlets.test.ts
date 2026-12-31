@@ -13,6 +13,7 @@ import { hashState } from '../../src/sim/hash';
 import { Sim } from '../../src/sim/sim';
 import { createState, type GameState } from '../../src/sim/state';
 import { carveTo, frontOf, HOLD, seeOut, slideTo } from '../sim/hamlet-coast';
+import { paidBack } from './before-stones';
 import { context, play } from './games';
 
 const MOST = screen.start.maxResonance;
@@ -48,11 +49,11 @@ describe('a save of version 9', () => {
     const old = JSON.parse(file);
     expect([old.version, old.hamlets]).toEqual([9, undefined]);
     const read = ok(file);
-    expect(read.progress).toEqual(old.progress);
+    expect(read.progress).toEqual(paidBack(old.progress));
     expect(read.view).toBe('facing');
     const back = restored(read);
     expect(encodeCoast(back)).toEqual(old.coast);
-    expect([back.placed.count, back.reefs.count, back.crabs.count, back.memory.count]).toEqual([2, 1, 6, 4]);
+    expect([back.placed.count, back.reefs.count, back.memory.count]).toEqual([2, 1, 4]);
     expect([back.buildings.count, back.wood.count, posts(back)]).toEqual([4, 54, 0]);
     const written = JSON.parse(save(back));
     expect(written.version).toBe(VERSION);
@@ -81,7 +82,7 @@ describe('a save of version 9', () => {
 
   it('has a code that still works', () => {
     const read = readCode(fixture('version-9.code.txt'), context);
-    expect(read).toEqual({ kind: 'ok', progress: JSON.parse(file).progress });
+    expect(read).toEqual({ kind: 'ok', progress: paidBack(JSON.parse(file).progress) });
   });
 });
 

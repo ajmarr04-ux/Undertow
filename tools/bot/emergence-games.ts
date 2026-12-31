@@ -3,7 +3,6 @@ import { layBall, toHand } from '../../src/sim/ball';
 import { averageFace, faceRow } from '../../src/sim/coast';
 import { NX, ROWS_PER_METRE, TICKS_PER_SECOND, Z0 } from '../../src/sim/constants';
 import type { AbrasivesContent, Content } from '../../src/sim/content';
-import { GOES, PUSHES } from '../../src/sim/crabs';
 import { Sim } from '../../src/sim/sim';
 import { createState, type GameState } from '../../src/sim/state';
 import { addStone, kindOf, layFirst, next, STONE_ARRAYS } from '../../src/sim/stones';
@@ -22,8 +21,8 @@ const BALL = 44;
 
 /** Where a game begins and with what: as a tester's game with stones does, and in the layer after that. */
 export const ROCKS = {
-  flint: { rows: 220, resonance: 3, stones: 40, upgrades: { 'moon.mass': 4, 'cliff.salt': 2, 'crab.count': 6 } },
-  clay: { rows: 420, resonance: 4, stones: 40, upgrades: { 'moon.mass': 5, 'cliff.salt': 3, 'crab.count': 8 } },
+  flint: { rows: 220, resonance: 3, stones: 40, upgrades: { 'moon.mass': 4, 'cliff.salt': 2 } },
+  clay: { rows: 420, resonance: 4, stones: 40, upgrades: { 'moon.mass': 5, 'cliff.salt': 3 } },
 } as const;
 export type Rock = keyof typeof ROCKS;
 
@@ -210,7 +209,6 @@ export interface LaidBeach {
 export function layBeach(coast: number, cover: number, far: number): LaidBeach {
   const middle = NX / 2;
   const state = begin(NO_MORE, 'clay', coast, false);
-  state.upgrades['crab.count'] = 0;
   toHand(state, state.abrasives.ball);
   const random = luck(coast);
   for (let room = cover * 40 * ROWS; room > 0 && state.abrasives.stones.count < numbers.most;) {
@@ -301,7 +299,6 @@ export function coveOf(state: GameState, least: number): Cove | null {
 export function hollow(rock: Rock, coast: number, stones: number, deep = 9): Dig {
   const state = begin(NO_MORE, rock, coast, false);
   toHand(state, state.abrasives.ball);
-  state.upgrades['crab.count'] = 0;
   const { rock: ground, floor, sand, health, capTop, bed, water } = state.world;
   const at = NX / 2;
   for (let x = 0; x < NX; x++) {
@@ -324,44 +321,6 @@ export function hollow(rock: Rock, coast: number, stones: number, deep = 9): Dig
   return dig(new Sim(NO_MORE, state), at);
 }
 
-// Trails.
-
-/** The same water over the same floor with trails and with none: speed, and how much water goes along there. */
-export interface Trails {
-  readonly columns: number;
-  readonly speed: number;
-  readonly flow: number;
-  /** The speed there and that five columns beside it, as the trial measured it. */
-  readonly beside: number;
-}
-const WORN = 0.5;
-
-function trailsOf(state: GameState): Trails {
-  const flat = having({ trails: { ...numbers.trails, wear: 0 } });
-  const [worn, even] = [structuredClone(state), structuredClone(state)];
-  const { trail } = even.abrasives;
-  const columns: number[] = [];
-  for (let i = 5 * NX; i < 60 * NX; i++) if (trail[i]! > WORN && i % NX > 5 && i % NX < NX - 6) columns.push(i);
-  for (let i = 0; i < trail.length; i++) {
-    if (trail[i]! > 0) even.world.rock[i] = Math.max(even.world.rock[i]!, even.world.floor[i]!);
-  }
-  trail.fill(0);
-  const sums = [new Float64Array(3), new Float64Array(3)] as const;
-  const read = ({ world: { flowX, flowZ, water }, abrasives }: GameState, sum: Float64Array): void => {
-    for (const i of columns) {
-      const speed = Math.hypot(flowX[i]!, flowZ[i]!);
-      sum[0]! += speed;
-      sum[1]! += speed * water[i]!;
-      if (abrasives.trail[i - 5]! < 0.1) sum[2]! += speed - Math.hypot(flowX[i - 5]!, flowZ[i - 5]!);
-    }
-  };
-  swing(new Sim(content, worn), state.moon.x, 17, 480, () => read(worn, sums[0]));
-  swing(new Sim(flat, even), state.moon.x, 17, 480, () => read(even, sums[1]));
-  return {
-    columns: columns.length, speed: sums[0][0]! / sums[1][0]!, flow: sums[0][1]! / sums[1][1]!, beside: 1 + sums[0][2]! / sums[0][0]!,
-  };
-}
-
 // Games.
 
 export interface PlayJob {
@@ -371,7 +330,7 @@ export interface PlayJob {
   readonly coast: number;
   readonly seconds: number;
   /** What it also plays some moments on with and without. That takes longer than the game. */
-  readonly probes?: readonly ('beaches' | 'coves' | 'trails')[];
+  readonly probes?: readonly ('beaches' | 'coves')[];
   /** The moon has been left alone for long, so that the first long swing of a new game is over. */
   readonly waits?: boolean;
 }
@@ -391,7 +350,6 @@ export interface Play {
   readonly beaches: readonly Beach[];
   readonly shelters: readonly Shelter[];
   readonly coves: readonly Cove[];
-  readonly trails: readonly Trails[];
 }
 /** An idle moon swings in earnest again a third of the way into its long rest. */
 const WAITED = 170;
@@ -403,7 +361,7 @@ export function play(job: PlayJob): Play {
   const sim = new Sim(content, state);
   const player = new Player(content, PLAYERS.find(({ name }) => name === job.player)!, coast);
   const watch = new BeachWatch();
-  const [minutes, shelters, coves, trails]: [number[], Shelter[], Cove[], Trails[]] = [[], [], [], []];
+  const [minutes, shelters, coves]: [number[], Shelter[], Cove[]] = [[], [], []];
   const start = carved(state);
   let [last, streak, uneven, farthest, nanoseconds, sheltered] = [start, 0, 0, 0, 0n, -Infinity];
   for (let t = 1; t <= seconds * TICKS_PER_SECOND; t++) {
@@ -430,14 +388,13 @@ export function play(job: PlayJob): Play {
       const cove = coveOf(state, 4);
       if (cove) coves.push(cove);
     }
-    if (probes.includes('trails') && now % 120 === 100) trails.push(trailsOf(state));
   }
   watch.end();
   const pace = (carved(state) - start) / (seconds / 60);
   return {
     job, minutes, pace, struck: state.abrasives.struck / ((carved(state) - start) * ROWS_PER_METRE * NX),
     uneven, farthest, streak: streak / (seconds * TICKS_PER_SECOND), step: Number(nanoseconds) / 1e6 / (seconds * TICKS_PER_SECOND),
-    best: watch.best, beaches: watch.beaches, shelters, coves, trails,
+    best: watch.best, beaches: watch.beaches, shelters, coves,
   };
 }
 
@@ -458,29 +415,4 @@ export function ballHits(rock: Rock, coast: number, placed: boolean, seconds: nu
     swing(sim, x, 17, 5 * TICKS_PER_SECOND);
   }
   return ball.hits;
-}
-
-/** The most crabs at once at a big pile, with the rule that it draws others and without it. */
-export function crowd(coast: number, drawn: boolean): number {
-  const from = drawn ? content : having({ crabs: { ...numbers.crabs, big: Infinity } });
-  const state = createState(from, coast, 0);
-  state.upgrades['crab.count'] = 12;
-  const { crabs, world, moon } = state;
-  const pile = { x: 150, z: 30, half: 3, high: 2 };
-  world.sand.fill(0);
-  for (let z = pile.z - pile.half; z <= pile.z + pile.half; z++) world.sand.fill(pile.high, z * NX + pile.x - pile.half, z * NX + pile.x + pile.half + 1);
-  // Little ones for the others.
-  for (let x = 12; x < NX; x += 16) for (let z = 20; z < 23; z++) world.sand.fill(0.8, z * NX + x, z * NX + x + 3);
-  const sim = new Sim(from, state);
-  let most = 0;
-  for (let t = 0; t < 45 * TICKS_PER_SECOND; t++) {
-    sim.step({ held: true, moveX: 20 - moon.targetX, moveZ: 8 - moon.targetZ }, []);
-    let count = 0;
-    for (let k = 0; k < crabs.count; k++) {
-      const doing = crabs.doing[k]!;
-      if (Math.abs(crabs.x[k]! - pile.x) < 12 && crabs.z[k]! < pile.z + 10 && (doing === GOES || doing === PUSHES)) count++;
-    }
-    most = Math.max(most, count);
-  }
-  return most;
 }

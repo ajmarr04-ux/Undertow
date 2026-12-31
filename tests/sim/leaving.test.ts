@@ -3,7 +3,7 @@ import type { Leaving } from './leaving';
 import { inThreads } from './threads';
 
 // Spec 12: no test may ever leave a lantern in the water. The runs differ in coast, hamlet and so in rock, in the levels
-// of every upgrade up to all there are, in Resonance and streak, crabs, boulders, and in how the moon is played. In some
+// of every upgrade up to all there are, in Resonance and streak, boulders, and in how the moon is played. In some
 // the hamlet is there from the start, and in some it still has to come, to a cove that is as deep as they get.
 const RUNS = 500;
 /** What a thread plays before it is done, so that starting threads takes little of the time. */

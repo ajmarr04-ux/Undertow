@@ -97,14 +97,6 @@ export interface Abrasives {
   readonly veins: Float32Array;
   /** By how much the stones and the ball that lie in a column raise the bed that the water feels. */
   readonly raised: Float32Array;
-  /**
-   * The sand in the light stones that lie in each column, and 1 where a heavy one or the ball does. For the crabs, and
-   * empty again after their turn.
-   */
-  readonly goods: Float32Array;
-  readonly heavy: Uint8Array;
-  /** How deep crabs have worn the floor of each column. See trails.ts. */
-  readonly trail: Float32Array;
   /** How high the sill has risen so far. See sill.ts. */
   sill: number;
   /** How many columns of the cliff were falling in the last step. */
@@ -146,9 +138,6 @@ export function createAbrasives({ most }: AbrasivesContent): Abrasives {
     ball: createBall(),
     veins: new Float32Array(N),
     raised: new Float32Array(N),
-    goods: new Float32Array(N),
-    heavy: new Uint8Array(N),
-    trail: new Float32Array(N),
     sill: 0,
     crowd: 0,
     struck: 0,
@@ -179,9 +168,6 @@ export function clearAbrasives(state: GameState, content: Content): void {
   stones.count = 0;
   for (let n = 0; n < STONE_ARRAYS.length; n++) stones[STONE_ARRAYS[n]!].fill(0);
   abrasives.raised.fill(0);
-  abrasives.goods.fill(0);
-  abrasives.heavy.fill(0);
-  abrasives.trail.fill(0);
   abrasives.sill = abrasives.crowd = abrasives.struck = abrasives.smashed = abrasives.planed = abrasives.made = abrasives.taken = 0;
   clearNews(news);
   const { min, span } = content.abrasives.drift.seconds;

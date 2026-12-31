@@ -12,7 +12,7 @@ import {
   growTo, plant, plantedSeeds, REEF_ARRAYS, reefHeight, sandForHeight, seedsInHand,
 } from '../../src/sim/reefs';
 import { createState, type GameState } from '../../src/sim/state';
-import { crabsNow } from './before-stones';
+import { paidBack } from './before-stones';
 import { context, play, playedGame } from './games';
 
 const MOST = screen.start.maxResonance;
@@ -50,11 +50,10 @@ describe('a save of version 6', () => {
     const old = JSON.parse(file);
     expect([old.version, old.reefs]).toEqual([6, undefined]);
     const read = ok(file);
-    expect(read.progress).toEqual(old.progress);
+    expect(read.progress).toEqual(paidBack(old.progress));
     expect(read.view).toBe('facing');
     expect(read.learned).toEqual(old.learned);
     expect(read.away).toMatchObject({ at: 1766760000000, idle: { sand: 4, gold: 0.2 } });
-    expect(read.coast!.crabs).toEqual(crabsNow(old.crabs));
     expect(read.coast!.placed).toEqual(old.placed);
     const back = restored(read);
     expect(encodeCoast(back)).toEqual(old.coast);
@@ -75,7 +74,7 @@ describe('a save of version 6', () => {
 
   it('has a code that still works', () => {
     const read = readCode(fixture('version-6.code.txt'), context);
-    expect(read).toEqual({ kind: 'ok', progress: JSON.parse(file).progress });
+    expect(read).toEqual({ kind: 'ok', progress: paidBack(JSON.parse(file).progress) });
   });
 });
 

@@ -1,96 +1,47 @@
-import { NX, NZ } from '../sim/constants';
-import { ARRIVES, clearCrabs, CRAB_ARRAYS, ESCAPES, WANDERS, type Crabs } from '../sim/crabs';
-import type { CrabsContent } from '../sim/content';
+import { crcOfText } from './bytes';
+import { liftTrails } from './coast';
+import { isObject } from './progress';
 
-// The crabs in a save: a list of numbers for each, in the order of `CRAB_ARRAYS`. They are checked
-// apart from the coast, so that damage to them does not cost it. Without them, as in a save from before
-// there were crabs, those that were bought begin again on the sea floor.
+// Crabs were in the game up to version 13 of the saves. They walked the sea floor, wore trails into it and pushed sand to
+// the deep. What they cost goes back to the player, and the floor is whole again. Nothing else in the game knows of them.
 
-/** The numbers of each crab. */
-export type SavedCrabs = readonly (readonly number[])[];
-
-export const takeCrabs = (crabs: Crabs): SavedCrabs =>
-  Array.from({ length: crabs.count }, (_, k) => CRAB_ARRAYS.map((name) => crabs[name][k]!));
-
-/** Ten minutes. Nothing that a crab does takes nearly so long. */
-const LONGEST = 36_000;
-/** More than any crab can carry. */
-const HEAVIEST = 1000;
-const HIGHEST = 1000;
-
-const between = (least: number, most: number) => (v: number) => v >= least && v <= most;
-const whole = (least: number, most: number) => (v: number) =>
-  Number.isInteger(v) && v >= least && v <= most;
-/** What makes sense for each number of a crab. */
-const SOUND: Readonly<Record<(typeof CRAB_ARRAYS)[number], (v: number) => boolean>> = {
-  doing: whole(0, WANDERS),
-  left: whole(0, LONGEST),
-  x: between(0, NX),
-  y: between(0, HIGHEST),
-  z: between(0, NZ),
-  headX: between(-1.001, 1.001),
-  headZ: between(-1.001, 1.001),
-  load: between(0, HEAVIEST),
-  gold: between(0, 1),
-  goalX: whole(0, NX - 1),
-  goalZ: whole(0, NZ - 1),
-  wayX: whole(0, NX - 1),
-  wayZ: whole(0, NZ - 1),
-  found: between(0, 1e7),
-};
-
-/** Whether `value` is a list of crabs that can be played on with. */
-export function isSoundCrabs(value: unknown, { most }: CrabsContent): value is SavedCrabs {
-  return (
-    Array.isArray(value) &&
-    value.length <= most &&
-    value.every((crab: unknown) => {
-      if (!Array.isArray(crab) || crab.length !== CRAB_ARRAYS.length) return false;
-      return CRAB_ARRAYS.every((name, n) => typeof crab[n] === 'number' && SOUND[name](crab[n]));
-    })
-  );
-}
-
-/** The numbers of a crab from version 5 to 12. */
-const DUG = [
-  'doing', 'left', 'backup', 'x', 'y', 'z', 'headX', 'headZ', 'load', 'gold', 'goalX', 'goalZ', 'wayX', 'wayZ', 'burrowX', 'burrowZ',
-] as const;
-/** Where the load and its gold share were among the 13 numbers of a crab before version 5. */
-const OLD = { numbers: 13, load: 5, gold: 6 } as const;
+/** The prices of the last version that had crabs: the most levels, the first price, and what each next one grows by. */
+const PRICES = {
+  'crab.count': { max: 24, base: 15, growth: 1.2 },
+  'crab.carry': { max: 8, base: 30, growth: 1.5 },
+  'crab.grip': { max: 5, base: 60, growth: 1.4 },
+} as const;
+/** All of them, with those that nobody could buy yet. */
+const GONE = /^(crab\..*|ph\.crab)$/;
 
 /**
- * Crabs from before version 5, when they carried sand down from the cliff and swam, as crabs of version 5. They arrive
- * anew on the sea floor, and what they had on their backs is put down there. Null when they make no sense.
+ * Progress without the levels of crabs, and with the gold that they cost. What has none, or makes no sense, is given back
+ * as it is.
  */
-export function readOldCrabs(value: unknown): SavedCrabs | null {
-  if (!Array.isArray(value)) return null;
-  return value.map((crab: unknown) => {
-    const old = Array.isArray(crab) && crab.length === OLD.numbers ? (crab as number[]) : [];
-    return DUG.map((name) => (name === 'load' || name === 'gold' ? old[OLD[name]]! : 0));
-  });
+export function withoutCrabs(progress: Record<string, unknown>): Record<string, unknown> {
+  const { gold, upgrades } = progress;
+  if (typeof gold !== 'number' || !isObject(upgrades) || !Object.keys(upgrades).some((id) => GONE.test(id))) return progress;
+  let back = 0;
+  for (const [id, { max, base, growth }] of Object.entries(PRICES)) {
+    const levels = upgrades[id] ?? 0;
+    if (!Number.isInteger(levels) || (levels as number) < 0) return progress;
+    for (let level = 0; level < Math.min(max, levels as number); level++) back += base * growth ** level;
+  }
+  const kept = Object.fromEntries(Object.entries(upgrades).filter(([id]) => !GONE.test(id)));
+  return { ...progress, gold: gold + back, upgrades: kept };
 }
 
-/**
- * Crabs from before version 13, when they dug in the cliff if there was too little sand. One on the floor with nothing on
- * its back goes on where it is. Any other arrives anew at the foot of the cliff and puts down what it had. Burrows are
- * gone. Null when they make no sense.
- */
-export function readCrabsThatDug(value: unknown, content: CrabsContent): SavedCrabs | null {
-  if (!Array.isArray(value)) return null;
-  const crabs = value.map((crab: unknown) => {
-    const old = Array.isArray(crab) && crab.length === DUG.length ? (crab as number[]) : [];
-    const number = (name: (typeof DUG)[number]): number => old[DUG.indexOf(name)]!;
-    const goesOn = number('doing') <= ESCAPES && number('load') === 0;
-    return CRAB_ARRAYS.map((name) =>
-      name === 'found' ? 0 : name === 'doing' && !goesOn ? ARRIVES : name === 'left' && !goesOn ? 0 : number(name),
-    );
-  });
-  return isSoundCrabs(crabs, content) ? crabs : null;
-}
-
-/** Writes the crabs into the arrays `crabs` already has. */
-export function applyCrabs(crabs: Crabs, saved: SavedCrabs = []): void {
-  clearCrabs(crabs);
-  crabs.count = saved.length;
-  saved.forEach((crab, k) => CRAB_ARRAYS.forEach((name, n) => (crabs[name][k] = crab[n]!)));
+/** The parts of a save of version 13 that change without crabs. Damaged ones stay as they are, to be found damaged. */
+export function saveWithoutCrabs(
+  { progress, check, coast }: Record<string, unknown>, boulders: number,
+): Record<string, unknown> {
+  const sound = isObject(progress) && crcOfText(JSON.stringify(progress)) === check;
+  const paid = sound ? withoutCrabs(progress) : progress;
+  return {
+    progress: paid,
+    check: sound ? crcOfText(JSON.stringify(paid)) : check,
+    coast: liftTrails(coast, boulders),
+    crabs: undefined,
+    crabsCheck: undefined,
+  };
 }

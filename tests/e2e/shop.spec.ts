@@ -50,18 +50,17 @@ test('systems show as they are earned, with a dot when something can be bought',
     await give(page, 60);
     await expect(system(page, 'moon').locator('.dot')).toBeVisible();
     await expect(system(page, 'moon')).toHaveAccessibleName('Moon, something to buy');
-    await give(page, 1e12, 7);
-    await expect(system(page, 'crabs')).toBeHidden();
+    await give(page, 1e12, 0.9);
+    await expect(system(page, 'boulders')).toBeHidden();
     // All that is not built yet stays out of sight, however rich the player.
     await give(page, 1e12, 1e12);
     // The iron ball is there to buy before any boulder is.
-    await expect(page.locator('#systems button:not([hidden])')).toHaveCount(6);
-    await system(page, 'crabs').click();
-    expect(await rows(page)).toEqual(['crab.count']);
-    await buy(page, 'crab.count').click();
+    await expect(page.locator('#systems button:not([hidden])')).toHaveCount(5);
+    await system(page, 'boulders').click();
+    expect(await rows(page)).toEqual(['ball.iron']);
+    await buy(page, 'ball.iron').click();
     await play(page, 1);
-    expect(await rows(page)).toEqual(['crab.count', 'crab.carry', 'crab.grip']);
-    expect(await page.evaluate(() => window.undertow!.state.crabs.count)).toBe(1);
+    expect(await rows(page)).toEqual(['ball.iron']);
     await system(page, 'resonance').click();
     expect(await rows(page)).toEqual(['res.level']);
     await buy(page, 'res.level').click();
@@ -191,8 +190,6 @@ test('the whole shop works by keyboard, and the arrows, Q and E go on', async ({
 test('an icon lights its system in the bay, and only in the picture', async ({ page }) => {
   await withGame(page, 'debug=paused', async () => {
     await give(page, 1e6, 1e4);
-    // Two more than when they had burrows, which lit up with them.
-    await page.evaluate(() => (window.undertow!.state.upgrades['crab.count'] = 8));
     const state = () =>
       page.evaluate(() => {
         const { state } = window.undertow!;
@@ -225,9 +222,9 @@ test('an icon lights its system in the bay, and only in the picture', async ({ p
     for (let k = 0; k < 5; k++) await setReef(page, k, 6);
     for (const [name, id] of [
       ['moon', 'moon.mass'], ['resonance', 'res.level'], ['cliff', 'cliff.salt'], ['sand', 'cliff.salt'],
-      ['crabs', 'crab.count'], ['boulders', 'boulder.hold'], ['reef', 'reef.seed'],
+      ['boulders', 'boulder.hold'], ['reef', 'reef.seed'],
     ] as const) {
-      const shop = { 'res.level': 'resonance', 'crab.count': 'crabs', 'boulder.hold': 'boulders' }[id as string];
+      const shop = { 'res.level': 'resonance', 'boulder.hold': 'boulders' }[id as string];
       await system(page, shop ?? id.split('.')[0]!).click();
       const plain = await picture();
       const before = await state();
@@ -286,10 +283,10 @@ for (const [width, height] of [
       type Box = Awaited<ReturnType<typeof box>>;
       const apart = (a: Box, b: Box): boolean =>
         a.x >= b.x + b.width || b.x >= a.x + a.width || a.y >= b.y + b.height || b.y >= a.y + a.height;
-      // Seven buttons, with the reefs, beside the save button or in two rows.
+      // Six buttons, with the reefs, beside the save button or in two rows.
       await expect(system(page, 'reef')).toBeVisible();
       const buttons = [
-        ...['moon', 'resonance', 'cliff', 'sand', 'crabs', 'boulders', 'reef'].map((s) => `#systems [data-system="${s}"]`),
+        ...['moon', 'resonance', 'cliff', 'sand', 'boulders', 'reef'].map((s) => `#systems [data-system="${s}"]`),
         '#save', '.turn.left', '.turn.right', '#hand', '#seeds',
       ];
       const words = ['header #sand', 'header #gold', 'header #distance', 'header #pearls'];

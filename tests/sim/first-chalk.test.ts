@@ -1,19 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { content } from '../../src/content';
 import type { Content } from '../../src/sim/content';
-import { averageFace } from '../../src/sim/coast';
+import { layBall, toHand } from '../../src/sim/ball';
+import { averageFace, faceRow } from '../../src/sim/coast';
 import { NX } from '../../src/sim/constants';
 import { offersOf } from '../../src/sim/shop';
 import { Sim, type Command } from '../../src/sim/sim';
-import { createState } from '../../src/sim/state';
+import { createState, type GameState } from '../../src/sim/state';
 import { Player, PLAYERS } from '../../tools/bot/players';
 import { bare, hashBeforeStones } from '../save/before-stones';
 import { randomInput } from './random-input';
+import { onBeat } from './wall-coast';
 
 // The first chalk of a new game: until the first stone comes out of it, it is to the last bit the game that was
 // approved before there were stones, and after that it is close to it. And however a new game goes, it goes on.
 
 const SEEDS = [1, 2, 3, 4];
+const MIDDLE = NX / 2;
+const BALL = { ...content.abrasives.ball, count: 1 };
 
 interface Begun {
   readonly slab: number;
@@ -96,14 +100,56 @@ describe('after it', () => {
   });
 });
 
+/** The game with the iron ball at the foot of the cliff, before column 120. */
+function putBall(state: GameState): void {
+  state.upgrades['ball.iron'] = 1;
+  const face = Math.min(...Array.from({ length: BALL.wide }, (_, k) => faceRow(state.world, MIDDLE - 3 + k)));
+  expect(layBall(state, BALL, MIDDLE, face - 6)).toBe(true);
+}
+
+describe('the iron ball, which can be bought at about 8 minutes', () => {
+  it('strikes the first chalk and leaves craters, for whoever swings on the beat', () => {
+    // Half a minute with what the casual player of the balance bot has then.
+    for (const seed of SEEDS) {
+      const state = createState(content, seed, 40);
+      state.resonance.level = 1;
+      Object.assign(state.upgrades, { 'moon.mass': 2, 'moon.grip': 3 });
+      putBall(state);
+      const sim = new Sim(content, state);
+      const beat = onBeat(state, MIDDLE);
+      const { abrasives } = state;
+      const { ball } = abrasives;
+      let [first, crater] = [Infinity, 0];
+      for (let t = 1; t <= 30 * 60; t++) {
+        // It is put back once it has rolled away, as a player does.
+        if (t % 300 === 0 && (ball.out === 0 || faceRow(state.world, Math.floor(ball.x)) - ball.z > 12)) {
+          toHand(state, ball);
+          putBall(state);
+        }
+        const { hits } = ball;
+        const { smashed } = abrasives;
+        sim.step(beat(), []);
+        if (ball.hits === hits) continue;
+        first = Math.min(first, t / 60);
+        crater += abrasives.smashed - smashed;
+      }
+      console.log(`coast ${seed}: ${ball.hits} hits, the first after ${first.toFixed(0)} s, took ${crater} columns out of the cliff`);
+      expect(ball.hits, `coast ${seed}`).toBeGreaterThan(0);
+      expect(crater, `coast ${seed}`).toBeGreaterThan(8);
+    }
+  });
+});
+
 describe('a new game is never stuck', () => {
   const still = { held: false, moveX: 0, moveZ: 0 };
   it.each([
-    ['nobody plays', () => () => still],
-    ['somebody plays anyhow', (seed: number) => randomInput(seed)],
-  ])('nothing is bought and %s', (_, player) => {
+    ['nobody plays', () => () => still, false],
+    ['somebody plays anyhow', (seed: number) => randomInput(seed), false],
+    ['nobody plays, but the iron ball lies at the cliff', () => () => still, true],
+  ])('nothing is bought and %s', (_, player, ball) => {
     for (const seed of SEEDS.slice(0, 2)) {
       const state = createState(content, seed);
+      if (ball) putBall(state);
       const sim = new Sim(content, state);
       const input = player(seed);
       let [sand, face] = [0, state.offset + averageFace(state.world)];

@@ -121,17 +121,6 @@ for (const [name, busy, before] of [['busy bay', true, 10], ['quiet bay, moon he
   );
 }
 
-console.log(`what ${content.crabs.most} crabs cost, with the sand they bring`);
-for (const coast of [1, 2]) {
-  const { first, second } = compare(
-    [new Bay(coast, true, true, 0, false), new Bay(coast, true, true)], 10, 20,
-  );
-  console.log(
-    `  busy bay, coast ${coast}: ${first.toFixed(2)} ms without, ${second.toFixed(2)} ms with, ` +
-      `${(second - first).toFixed(3)} ms more`,
-  );
-}
-
 // Buildings wear the coast away sooner, so the bay with them has other falls. Both are built up again every second.
 console.log(`what ${content.buildings.most} buildings cost`);
 for (const [name, every] of [['standing, and falling as the cliff does', 0], ['all falling every 5 s, and their wood', 5]] as const) {

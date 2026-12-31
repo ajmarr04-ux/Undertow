@@ -128,11 +128,9 @@ function isOpen({ rock, sand, capTop, capBottom }: World, raised: Float32Array, 
 function stepStones(state: GameState, content: Content): void {
   const { world, tick } = state;
   const { abrasives } = state;
-  const { stones, raised, trail, goods, heavy } = abrasives;
+  const { stones, raised } = abrasives;
   const numbers = content.abrasives;
   const { kinds, gravity, undertow, lift, surge, bed: ground, pile, least, grind, hit: { bounce } } = numbers;
-  const { light } = numbers.crabs;
-  const { deepest } = numbers.trails;
   const { maxSpeed } = content.water;
   const { rock, sand, bed, water, flowX, flowZ } = world;
   const { x, y, z, alongX, alongZ, up, wasX, wasZ, size, age, rests } = stones;
@@ -166,7 +164,7 @@ function stepStones(state: GameState, content: Content): void {
       const nextX = column < WIDTH - 1 ? flowX[i + 1]! : 0;
       const nextZ = flowZ[i + WIDTH]!;
       const fast = Math.max(fastX * fastX, nextX * nextX) + Math.max(fastZ * fastZ, nextZ * nextZ);
-      // Trails are smoother, and the undertow is faster than the column as a whole.
+      // The undertow is faster than the column as a whole.
       if (fast < enough * 0.35) {
         wasX[k] = fastX;
         wasZ[k] = fastZ;
@@ -178,8 +176,6 @@ function stepStones(state: GameState, content: Content): void {
           if (column > 0) flowX[i] = fastX * keeps;
           if (row > 0) flowZ[i] = fastZ * keeps;
         }
-        if (wide * heft * wide <= light) goods[i]! += stones.sand[k]!;
-        else heavy[i] = 1;
         k++;
         continue;
       }
@@ -259,8 +255,7 @@ function stepStones(state: GameState, content: Content): void {
       readSlope(world, raised, i, column, row);
       speedX -= slope[0]! * pull * STEP;
       speedZ -= slope[1]! * pull * STEP;
-      const slippery = 1 - ground.smooth * Math.min(1, trail[i]! / deepest);
-      const stop = (rests[k] === 1 ? ground.hold : ground.roll) * (1 + pile.wedge * hidden) * slippery * pull * STEP;
+      const stop = (rests[k] === 1 ? ground.hold : ground.roll) * (1 + pile.wedge * hidden) * pull * STEP;
       went = Math.sqrt(speedX * speedX + speedZ * speedZ);
       if (went <= stop) {
         speedX = speedZ = went = 0;
@@ -324,10 +319,6 @@ function stepStones(state: GameState, content: Content): void {
       alongX[k] = speedX;
       alongZ[k] = speedZ;
       up[k] = speedY;
-      // Only stones at rest are part of the bed. One that rolls would else be pushed on by where it has just been.
-      if (y[k]! <= now + 0.05 && speedX * speedX + speedZ * speedZ < pile.still * pile.still) {
-        if (wide * heft * wide <= light) goods[at]! += stones.sand[k]!;
-      }
     } else {
       alongX[k] = alongZ[k] = up[k] = 0;
       rising[i]! += pile.pack * Math.min(wide, wide * wide * wide);
@@ -336,8 +327,6 @@ function stepStones(state: GameState, content: Content): void {
         if (column > 0) flowX[i]! *= keeps;
         if (row > 0) flowZ[i]! *= keeps;
       }
-      if (wide * heft * wide <= light) goods[i]! += stones.sand[k]!;
-      else heavy[i] = 1;
     }
     k++;
   }
@@ -383,7 +372,7 @@ function touch(world: World, x: number, z: number, y: number, radius: number, cl
 function stepBall(state: GameState, content: Content): void {
   const { world } = state;
   const { abrasives } = state;
-  const { ball, heavy } = abrasives;
+  const { ball } = abrasives;
   if (ball.out === 0) return;
   const { gravity, surge, ball: numbers } = content.abrasives;
   const { wide, density, drag, wakes, roll, climb, bounce, rate, hardness } = numbers;
@@ -482,7 +471,6 @@ function stepBall(state: GameState, content: Content): void {
       if (inside <= 0) continue;
       const i = row * WIDTH + column;
       rising[i] = Math.max(0, ball.y + radius + Math.sqrt(inside) - rock[i]! - sand[i]!);
-      heavy[i] = 1;
     }
   }
 }
@@ -515,15 +503,12 @@ function smash(state: GameState, content: Content, into: number, weight: number,
 }
 
 /**
- * Moves the ball and every stone, after the water has moved and worn the rock, and before the crabs and the sand
- * move.
+ * Moves the ball and every stone, after the water has moved and worn the rock, and before the sand moves.
  */
 export function stepAbrasives(state: GameState, content: Content): void {
   const { abrasives } = state;
   clearNews(abrasives.news);
   rising.fill(0);
-  abrasives.goods.fill(0);
-  abrasives.heavy.fill(0);
   stepBall(state, content);
   driftIn(state, content);
   stepStones(state, content);

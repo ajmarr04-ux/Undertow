@@ -108,9 +108,9 @@ describe('the balance bot', () => {
       [false, true, true, false],
     );
     expect(MILESTONES.filter(isJudged).map(({ name }) => name)).toEqual([
-      'First slab falls', 'First purchase', 'Resonance 1', 'First crab', 'First hamlet falls', 'Flint chalk', 'First boulder',
+      'First slab falls', 'First purchase', 'Resonance 1', 'Iron ball', 'First hamlet falls', 'Flint chalk', 'First boulder',
     ]);
-    expect(isInTime(milestone('First crab'), Infinity)).toBe(false);
+    expect(isInTime(milestone('Iron ball'), Infinity)).toBe(false);
     expect(middleOf([3, 1, 2])).toBe(2);
     expect(middleOf([4, 1, Infinity, 2])).toBe(3);
   });

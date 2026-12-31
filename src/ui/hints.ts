@@ -37,7 +37,6 @@ export interface HintWorld {
   /** Something has been bought. */
   readonly bought: boolean;
   readonly resonance: number;
-  readonly crabs: number;
   /** Boulders that lie on the coast. */
   readonly boulders: number;
   /** Whether there is a reef seed in the hand. */
@@ -59,7 +58,6 @@ export function worldOf(state: GameState, offers: readonly Offer[], played: numb
     affordable: offers.some((offer) => offer.affordable),
     bought: resonance.level > 0 || Object.values(upgrades).some((level) => level > 0),
     resonance: resonance.level,
-    crabs: upgrades['crab.count'] ?? 0,
     boulders: boulders.count + placed.count,
     seeds: (upgrades['reef.seed'] ?? 0) > plantedSeeds(state),
     remembers: (upgrades['memory.unlock'] ?? 0) > 0,
@@ -73,7 +71,7 @@ export function worldOf(state: GameState, offers: readonly Offer[], played: numb
 
 /** The order in which they are offered. */
 export const ORDER: readonly Lesson[] = [
-  'drag', 'back', 'shop', 'rhythm', 'push', 'boulder', 'reef', 'memory', 'flick', 'travel',
+  'drag', 'back', 'shop', 'rhythm', 'boulder', 'reef', 'memory', 'flick', 'travel',
 ];
 
 export class Hints {
@@ -152,8 +150,8 @@ export class Hints {
     if (!visible || this.now === null) return;
     const seen = (this.seen.get(this.now) ?? 0) + 1;
     this.seen.set(this.now, seen);
-    // There is nothing to do about the one on crabs but to read it, and boulders can wait.
-    if ((this.now === 'push' || this.now === 'boulder') && seen >= this.numbers.seconds * TICKS_PER_SECOND) {
+    // Boulders can wait.
+    if (this.now === 'boulder' && seen >= this.numbers.seconds * TICKS_PER_SECOND) {
       this.learn(this.now);
     }
   }
@@ -212,8 +210,6 @@ export class Hints {
         return world.affordable;
       case 'rhythm':
         return world.resonance > 0;
-      case 'push':
-        return world.crabs > 0;
       case 'boulder':
         return world.boulders > 0;
       case 'reef':

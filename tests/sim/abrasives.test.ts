@@ -5,18 +5,15 @@ import { blow, FORCE, strikeRock } from '../../src/sim/cliff';
 import { faceRow } from '../../src/sim/coast';
 import { DEEP, NX, SEA, Z0 } from '../../src/sim/constants';
 import type { AbrasivesContent, Content } from '../../src/sim/content';
-import { createLoosened, GOES, PUSHES, type Crabs } from '../../src/sim/crabs';
-import { heed, wayTo } from '../../src/sim/crab-paths';
 import { EMPTY, isLivedOn, LEAVING, LIVED_IN } from '../../src/sim/hamlets';
 import type { MoonInput } from '../../src/sim/moon';
 import { Sim, type SimEvent } from '../../src/sim/sim';
 import { createState, type GameState } from '../../src/sim/state';
 import { stepAbrasives } from '../../src/sim/stone-steps';
 import { STONE_ARRAYS, TO_DEEP, WORN } from '../../src/sim/stones';
-import { stepTrails } from '../../src/sim/trails';
 import { layMiddle, put, strew, withBall } from './stony-coast';
 
-// Stones, the iron ball and trails. The start of a new game is in first-chalk.test.ts, ten minutes of anything in
+// Stones and the iron ball. The start of a new game is in first-chalk.test.ts, ten minutes of anything in
 // abrasives-wild.test.ts, people in leaving.test.ts, and what is bought for them in stone-upgrades.test.ts.
 
 const content = withBall(played);
@@ -296,8 +293,8 @@ describe('on the beat', () => {
   });
 
   it('a beach of stones shelters the cliff behind it in a moderate sea', () => {
-    // No stones come out of the rock, and the crabs leave those of the beach alone.
-    const still = having({ ...alone.abrasives, rocks: {}, crabs: { ...numbers.crabs, light: 0 } });
+    // No stones come out of the rock.
+    const still = having({ ...alone.abrasives, rocks: {} });
     const lost = (seed: number, beach: boolean): number => {
       const sim = game(still, CLAY, seed);
       const { state } = sim;
@@ -358,89 +355,5 @@ describe('the iron ball', () => {
     for (let t = 0; t < 60; t++) seen.push(...sim.step(rest, []).map(({ type }) => type));
     expect(seen).toContain('ballReturned');
     expect(ball.out).toBe(0);
-  });
-});
-
-describe('a trail', () => {
-  /** Lets one crab go to and fro along row `row`, for so many steps. */
-  function walk(state: GameState, crabs: Crabs, row: number, steps: number): void {
-    for (let t = 0; t < steps; t++) {
-      state.tick++;
-      crabs.doing[0] = GOES;
-      crabs.x[0] = 60 + (Math.floor(t / 4) % 60) + 0.5;
-      crabs.z[0] = row + 0.5;
-      stepTrails(state, content, createLoosened());
-    }
-  }
-  const at = (x: number, z: number): number => z * NX + x;
-
-  it('is worn by crabs that walk one way again and again, guides others and the water, and heals', () => {
-    const state = createState(content, 1, 0);
-    const { crabs, world } = state;
-    const { trail } = state.abrasives;
-    world.sand.fill(0);
-    crabs.count = 1;
-    walk(state, crabs, 30, 60 * 60);
-    expect(trail[at(90, 30)]).toBeGreaterThan(0.4);
-    expect(trail[at(90, 34)]).toBe(0);
-    expect(world.rock[at(90, 30)]).toBeCloseTo(world.floor[at(90, 30)]! - trail[at(90, 30)]!, 4);
-
-    // Water runs a little faster there than beside it.
-    crabs.count = 0;
-    run(state, 10, 0);
-    for (let t = 0; t < 30; t++) stepTrails(state, content, createLoosened());
-    expect(world.flowX[at(90, 30)]).toBeGreaterThan(world.flowX[at(90, 34)]! * 1.001);
-
-    // A crab that walks beside it goes over to it.
-    const [start, goal] = [at(58, 34), at(122, 34)];
-    heed(null, undefined);
-    expect(wayTo(world, start, goal)).toBe(goal);
-    heed(state.abrasives, numbers.trails);
-    let here = start;
-    let worn = 0;
-    for (let n = 0; n < 20 && here !== goal; n++) {
-      here = wayTo(world, here, goal);
-      if (trail[here]! > 0.2) worn++;
-    }
-    heed(null, undefined);
-    expect(here).toBe(goal);
-    expect(worn).toBeGreaterThan(3);
-
-    const deep = trail[at(90, 30)]!;
-    state.tick = 0;
-    for (; state.tick < 60 * numbers.trails.seconds; state.tick += numbers.trails.everyTicks) stepTrails(state, content, createLoosened());
-    expect(trail[at(90, 30)]).toBeLessThan(deep * 0.5);
-  });
-});
-
-describe('crabs', () => {
-  it('gather at a large pile and leave it when it has shrunk', () => {
-    const pile = { x: 150, z: 30, half: 6 };
-    /** Most crabs at the pile at once, and how many are there at the end. */
-    const crowdOf = (from: Content): { most: number; last: number } => {
-      const sim = game(from, 0, 1, { 'crab.count': 12 });
-      const { state } = sim;
-      const { crabs, world } = state;
-      world.sand.fill(0);
-      for (let z = pile.z - pile.half; z <= pile.z + pile.half; z++) {
-        for (let x = pile.x - pile.half; x <= pile.x + pile.half; x++) world.sand[z * NX + x] = 0.9;
-      }
-      // Little ones for the others.
-      for (let x = 12; x < NX; x += 16) for (let z = 20; z < 23; z++) world.sand.fill(0.8, z * NX + x, z * NX + x + 3);
-      let [most, last] = [0, 0];
-      for (let t = 0; t < 60 * 60; t++) {
-        sim.step({ held: true, moveX: 20 - state.moon.targetX, moveZ: 8 - state.moon.targetZ }, []);
-        last = 0;
-        for (let k = 0; k < crabs.count; k++) {
-          const doing = crabs.doing[k]!;
-          if (Math.abs(crabs.x[k]! - pile.x) < 12 && crabs.z[k]! < pile.z + 10 && (doing === GOES || doing === PUSHES)) last++;
-        }
-        most = Math.max(most, last);
-      }
-      return { most, last };
-    };
-    const trial = crowdOf(alone);
-    expect(trial.most).toBeGreaterThanOrEqual(4);
-    expect(trial.last).toBeLessThan(trial.most);
   });
 });

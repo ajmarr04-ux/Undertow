@@ -7,7 +7,7 @@ import type { GameState } from './state';
 import { STANDS } from './wall';
 
 // The sill: a low ridge along the deep, which the player buys. It is only that the sea bed there is higher. The water, the
-// sand, the stones, the ball and the crabs meet it as they meet any other floor, and nothing knows of it. It goes with the
+// sand, the stones and the ball meet it as they meet any other floor, and nothing knows of it. It goes with the
 // bed when a sea ends, and rises again on the next coast.
 
 // Copies, for speed. See water.ts.
@@ -27,7 +27,7 @@ export function stepSill(state: GameState, { abrasives: { sill } }: Content): vo
       const old = floor[i]!;
       const more = up * sill.shape[r]!;
       floor[i] = old + more;
-      // What was there of low rock is buried, and what lies on the bare floor goes up with it, its trails too.
+      // What was there of low rock is buried, and what lies on the bare floor goes up with it.
       const bare = rock[i]! - boulder[i]! - coral[i]! - ruin[i]! - post[i]!;
       rock[i]! += Math.max(0, Math.min(more, old + more - bare));
     }

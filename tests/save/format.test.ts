@@ -7,12 +7,10 @@ import { crc32, crcOfText, packChars, unpackChars } from '../../src/save/bytes';
 import { decodeCoast, encodeCoast } from '../../src/save/coast';
 import { readOldGame, readSave, VERSION, writeSave, type Save } from '../../src/save/format';
 import { newProgress, restoreGame, takeProgress, type Progress } from '../../src/save/progress';
-import { createLoosened, CRAB_ARRAYS, GOES, PUSHES, stepCrabs } from '../../src/sim/crabs';
-import { isFloor } from '../../src/sim/crab-paths';
 import { hashState } from '../../src/sim/hash';
 import { createState, type GameState } from '../../src/sim/state';
-import { createTuning } from '../../src/sim/tuning';
 import { metresCarved } from '../../src/ui/hud';
+import { paidBack } from './before-stones';
 import { context, play, playedGame } from './games';
 
 const MOST = screen.start.maxResonance;
@@ -21,7 +19,7 @@ const bought: Progress = {
   ...newProgress(7),
   pearls: 12,
   phases: 3,
-  upgrades: { 'moon.mass': 4, 'crab.count': 9 },
+  upgrades: { 'moon.mass': 4, 'cliff.splash': 3 },
   keepsakes: [0, 17, 35],
   played: 12345,
   suggested: true,
@@ -108,7 +106,7 @@ describe('a save', () => {
     const save = ok(written);
     expect(save.view).toBe('facing');
     expect(save.progress).toEqual(progress);
-    expect(save.progress.upgrades).toEqual({ 'moon.mass': 4, 'crab.count': 9, 'res.level': 3 });
+    expect(save.progress.upgrades).toEqual({ 'moon.mass': 4, 'cliff.splash': 3, 'res.level': 3 });
     const back = restored(save);
     expect(back.sand).toBe(1234.56789);
     expect(back.resonance.level).toBe(3);
@@ -263,12 +261,12 @@ describe('what has been bought', () => {
     const save = ok(writeSave(state, { ...progress, upgrades: { ...progress.upgrades, 'old.thing': 2 } }, 'corner', context));
     const back = restored(save);
     expect([back.pearls, back.phases]).toEqual([12, 3]);
-    expect([back.upgrades['moon.mass'], back.upgrades['crab.count']]).toEqual([4, 9]);
+    expect([back.upgrades['moon.mass'], back.upgrades['cliff.splash']]).toEqual([4, 3]);
     back.pearls = 2;
     back.upgrades['moon.mass'] = 5;
     const again = takeProgress(back, save.progress);
     expect(again.pearls).toBe(2);
-    expect(again.upgrades).toEqual({ 'moon.mass': 5, 'crab.count': 9, 'res.level': 3, 'old.thing': 2 });
+    expect(again.upgrades).toEqual({ 'moon.mass': 5, 'cliff.splash': 3, 'res.level': 3, 'old.thing': 2 });
     // A game without them takes them away from the state, not the other way round.
     restoreGame(back, seas, newProgress(1), null, MOST);
     expect([back.pearls, back.upgrades['moon.mass']]).toEqual([0, 0]);
@@ -276,11 +274,10 @@ describe('what has been bought', () => {
 });
 
 describe('a save of version 2', () => {
-  // Written by the game of session 3.3, played in a browser, before there were crabs. It is never to
-  // be written again.
+  // Written by the game of session 3.3, played in a browser. It is never to be written again.
   const file = readFileSync(new URL('version-2.json', import.meta.url), 'utf8').trim();
 
-  it('keeps all it had, and has no crabs', () => {
+  it('keeps all it had', () => {
     const { version, coast } = JSON.parse(file);
     expect(version).toBe(2);
     const save = ok(file);
@@ -291,13 +288,8 @@ describe('a save of version 2', () => {
     });
     expect(save.away?.best.sand).toBeCloseTo(12.777, 3);
     const back = restored(save);
-    expect(back.crabs.count).toBe(0);
     // Bit for bit.
     expect(encodeCoast(back)).toEqual(coast);
-    // Crabs that are bought now begin at once.
-    back.upgrades['crab.count'] = 2;
-    play(back, 1, 600);
-    expect(back.crabs.count).toBe(2);
     expect(JSON.parse(writeSave(back, save.progress, 'corner', context)).version).toBe(VERSION);
   });
 });
@@ -306,140 +298,31 @@ describe('a save of version 4', () => {
   // Written by the game of session 3.6, with 12 crabs at work, some of them loaded or swimming. It is
   // never to be written again.
   const file = readFileSync(new URL('version-4.json', import.meta.url), 'utf8').trim();
-  type Old = { version: number; crabs: number[][]; crabsCheck: number; coast: unknown };
-  const old = JSON.parse(file) as Old;
-  const loads = old.crabs.reduce((sum, crab) => sum + crab[5]!, 0);
-  const golden = old.crabs.reduce((sum, crab) => sum + crab[5]! * crab[6]!, 0);
-  const sandOf = ({ world }: GameState): number => world.sand.reduce((sum, n) => sum + n, 0);
+  const old = JSON.parse(file);
 
-  it('keeps all it had, and its crabs begin again on the floor', () => {
+  it('keeps all it had but its crabs, and has their gold back', () => {
     expect([old.version, old.crabs.length]).toEqual([4, 12]);
-    expect(loads).toBeGreaterThan(20);
+    expect(old.progress.upgrades).toMatchObject({ 'crab.count': 12, 'crab.grip': 2, 'crab.carry': 1 });
     const save = ok(file);
     expect(save.view).toBe('corner');
     expect(save.learned).toEqual(['drag', 'back', 'shop', 'rhythm', 'crabs']);
-    expect(save.progress).toEqual((old as unknown as { progress: Progress }).progress);
-    expect(save.progress.upgrades).toMatchObject({ 'crab.count': 12, 'crab.grip': 2, 'crab.carry': 1 });
+    expect(save.progress).toEqual(paidBack(old.progress));
+    // 12 at 15 gold and a fifth more each time, two levels of speed and one of strength.
+    expect(save.progress.gold - old.progress.gold).toBeCloseTo((15 * (1.2 ** 12 - 1)) / 0.2 + 60 + 84 + 30, 6);
     const back = restored(save);
     // Bit for bit.
     expect(encodeCoast(back)).toEqual(old.coast);
-    expect(back.crabs.count).toBe(12);
-
-    // They arrive with what they had on their backs, and put it down. Nothing else changes.
-    const tuning = createTuning(content);
-    tuning.follow(back);
-    const before = sandOf(back);
-    const goldBefore = back.world.sand.reduce((sum, n, i) => sum + n * back.world.gold[i]!, 0);
-    stepCrabs(back, tuning.numbers, createLoosened());
-    expect(sandOf(back) - before).toBeCloseTo(loads, 1);
-    const gold = back.world.sand.reduce((sum, n, i) => sum + n * back.world.gold[i]!, 0);
-    expect(gold - goldBefore).toBeCloseTo(golden, 1);
-    for (let k = 0; k < 12; k++) {
-      expect(back.crabs.load[k]).toBe(0);
-      expect(isFloor(back.world, Math.floor(back.crabs.z[k]!) * NX + Math.floor(back.crabs.x[k]!))).toBe(true);
-    }
     play(back, 1, 900);
-    expect([...back.crabs.doing.subarray(0, 12)].some((doing) => doing === PUSHES)).toBe(true);
     const again = JSON.parse(writeSave(back, save.progress, 'corner', context));
     expect(again.version).toBe(VERSION);
-    expect(again.crabs[0]).toHaveLength(CRAB_ARRAYS.length);
+    expect(again).not.toHaveProperty('crabs');
   });
 
-  it('loses no more than its crabs when those are damaged', () => {
-    for (const damage of [
-      (save: Old) => (save.crabs[0]![5]! += 1),
-      (save: Old) => {
-        save.crabs[3]!.pop();
-        save.crabsCheck = crcOfText(JSON.stringify(save.crabs));
-      },
-    ]) {
-      const save = JSON.parse(file) as Old;
-      damage(save);
-      const read = ok(JSON.stringify(save));
-      expect(read.coast!.crabs).toBeUndefined();
-      const back = restored(read);
-      expect(encodeCoast(back)).toEqual(old.coast);
-      play(back, 1, 1);
-      expect(back.crabs.count).toBe(12);
-    }
-  });
-});
-
-describe('the crabs in a save', () => {
-  type Crabs = { crabs: number[][]; crabsCheck: number };
-  /** A game in which nine crabs have been at work, and its save. */
-  let busy: GameState;
-  let walked: string;
-  beforeAll(() => {
-    busy = own(playedGame(7, 0));
-    play(busy, 3, 700);
-    walked = writeSave(busy, takeProgress(busy, bought), 'corner', context);
-  });
-  /** The save with its crabs changed, and signed again. */
-  const crabby = (change: (crabs: number[][]) => unknown, sign = true): string => {
-    const save = JSON.parse(walked) as Crabs;
-    change(save.crabs);
-    if (sign) save.crabsCheck = crcOfText(JSON.stringify(save.crabs));
-    return JSON.stringify(save);
-  };
-
-  it('are where they were', () => {
-    expect(busy.crabs.count).toBe(9);
-    expect(busy.crabs.found.some((sand) => sand > 0)).toBe(true);
-    const back = restored(ok(walked));
-    expect(back.crabs).toEqual(busy.crabs);
-  });
-
-  it('go on exactly as those that were never saved, whatever they were doing', () => {
-    const straight = own(playedGame(7, 0));
-    const seen = new Set<number>();
-    for (let stop = 0; stop < 4; stop++) {
-      play(straight, 3 + stop, 350);
-      for (const doing of straight.crabs.doing.subarray(0, 9)) seen.add(doing);
-      const text = writeSave(straight, takeProgress(straight, bought), 'corner', context);
-      const stopped = restored(ok(text));
-      play(straight, 9, 250);
-      play(stopped, 9, 250);
-      expect(stopped.crabs).toEqual(straight.crabs);
-      expect(hashState(stopped)).toBe(hashState(straight));
-    }
-    // Pushing and walking were both among it.
-    expect(seen.has(PUSHES)).toBe(true);
-    expect(seen.has(GOES)).toBe(true);
-  });
-
-  it('begin again on the floor when they are damaged, and cost neither coast nor progress', () => {
-    const texts = [
-      crabby((crabs) => (crabs[0]![3]! += 1), false),
-      crabby((crabs) => (crabs[0]![0] = 99)),
-      crabby((crabs) => (crabs[1]![2] = -5)),
-      crabby((crabs) => (crabs[2]![9] = 400)),
-      crabby((crabs) => (crabs[2]![13] = -1)),
-      crabby((crabs) => (crabs[3]![8] = NaN)),
-      crabby((crabs) => crabs[3]!.pop()),
-      crabby((crabs) => crabs.push(...crabs, ...crabs)),
-      crabby((crabs) => ((crabs[4] as unknown) = 'crab')),
-    ];
-    expect(ok(crabby(() => 0)).coast!.crabs).toHaveLength(9);
-    for (const text of texts) {
-      const save = ok(text);
-      expect(save.progress).toEqual(takeProgress(busy, bought));
-      expect(save.coast).not.toBeNull();
-      const back = restored(save);
-      expect(back.crabs.count).toBe(0);
-      play(back, 1, 1);
-      expect(back.crabs.count).toBe(9);
-    }
-  });
-
-  it('are left out when they make no sense, and leave with the coast', () => {
-    const bad = playedGame(7, 60);
-    bad.upgrades['crab.count'] = 3;
-    play(bad, 1, 5);
-    bad.crabs.x[1] = NaN;
-    const save = ok(writeSave(bad, takeProgress(bad, bought), 'corner', context));
-    expect(save.coast).not.toBeNull();
-    expect(save.coast!.crabs).toBeUndefined();
-    expect(ok(changed((s) => (s.coast = null))).coast).toBeNull();
+  it('does not mind that its crabs are damaged', () => {
+    const save = JSON.parse(file);
+    save.crabs[3].pop();
+    const read = ok(JSON.stringify(save));
+    expect(read.progress).toEqual(paidBack(old.progress));
+    expect(encodeCoast(restored(read))).toEqual(old.coast);
   });
 });

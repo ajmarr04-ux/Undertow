@@ -10,7 +10,7 @@ import { newProgress, restoreGame, takeProgress } from '../../src/save/progress'
 import { hashState } from '../../src/sim/hash';
 import { Sim } from '../../src/sim/sim';
 import { createState, type GameState } from '../../src/sim/state';
-import { crabsNow } from './before-stones';
+import { paidBack } from './before-stones';
 import { context, play } from './games';
 
 const MOST = screen.start.maxResonance;
@@ -69,17 +69,16 @@ describe('a save of version 7', () => {
     const old = JSON.parse(file);
     expect([old.version, old.memory]).toEqual([7, undefined]);
     const read = ok(file);
-    expect(read.progress).toEqual(old.progress);
+    expect(read.progress).toEqual(paidBack(old.progress));
     expect(read.view).toBe('facing');
     expect(read.learned).toEqual(old.learned);
     expect(read.away).toMatchObject({ at: 1766770000000, idle: { sand: 6, gold: 0.3 } });
-    expect(read.coast!.crabs).toEqual(crabsNow(old.crabs));
     expect(read.coast!.placed).toEqual(old.placed);
     expect(read.coast!.reefs).toEqual(old.reefs);
     expect(read.memory).toBeNull();
     const back = restored(read);
     expect(encodeCoast(back)).toEqual(old.coast);
-    expect([back.boulders.count, back.placed.count, back.reefs.count, back.crabs.count]).toEqual([48, 2, 2, 4]);
+    expect([back.boulders.count, back.placed.count, back.reefs.count]).toEqual([48, 2, 2]);
     expect(back.memory).toEqual(createState(content, 1).memory);
 
     // A game goes on exactly as it did in the version before, as long as nothing is bought.
@@ -93,7 +92,7 @@ describe('a save of version 7', () => {
 
   it('has a code that still works', () => {
     const read = readCode(fixture('version-7.code.txt'), context);
-    expect(read).toEqual({ kind: 'ok', progress: JSON.parse(file).progress });
+    expect(read).toEqual({ kind: 'ok', progress: paidBack(JSON.parse(file).progress) });
   });
 });
 

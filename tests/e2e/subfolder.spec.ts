@@ -1,6 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { serveBuild } from '../subfolder';
 
+test.describe.configure({ timeout: 5 * 60_000 });
+
+/** Milliseconds that the page may take until it can be played. */
+const READY = 120_000;
+
 test('the built page loads from a subfolder path', async ({ page }) => {
   const server = await serveBuild();
   const failures: string[] = [];
@@ -15,7 +20,8 @@ test('the built page loads from a subfolder path', async ({ page }) => {
   });
   try {
     await page.goto(server.url, { waitUntil: 'networkidle' });
-    await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true');
+    // The first picture of all takes a slow machine that draws in software longer than the 5 s of other checks.
+    await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true', { timeout: READY });
     expect(failures).toEqual([]);
     expect(loaded).toContainEqual(expect.stringMatching(/^\/Undertow\/assets\/.+\.js$/));
     expect(loaded).toContainEqual(expect.stringMatching(/^\/Undertow\/assets\/.+\.css$/));

@@ -27,8 +27,6 @@ export function createTuning(content: Content): Tuning {
   const splash = { ...cap.splash };
   const carry = { ...content.sand.carry };
   const sand = { ...content.sand, carry };
-  const claws = { ...content.crabs.claws };
-  const crabs = { ...content.crabs, claws };
   const hand = { ...content.boulders.hand };
   const beam = { ...content.boulders.beam };
   const grow = { ...content.reef.grow };
@@ -48,7 +46,6 @@ export function createTuning(content: Content): Tuning {
     resonance: { ...content.resonance, beat, streak },
     cliff: { ...content.cliff, undercut, slab: { ...cap, hang, splash } },
     sand,
-    crabs,
     boulders: { ...content.boulders, hand, beam },
     reef,
     buildings,
@@ -88,13 +85,6 @@ export function createTuning(content: Content): Tuning {
     hang.further = cap.hang.further + stat('cliff.hang');
     splash.size = cap.splash.size * stat('cliff.splash');
     carry.towardDeep = content.sand.carry.towardDeep * stat('sand.carry');
-    crabs.count = Math.min(crabs.most, content.crabs.count + stat('crab.count'));
-    crabs.load = content.crabs.load * stat('crab.load');
-    // Claws that move more sand are as much larger in area, or most of it would slip past them.
-    const larger = Math.sqrt(stat('crab.load'));
-    claws.half = content.crabs.claws.half * larger;
-    claws.ahead = content.crabs.claws.ahead * larger;
-    crabs.pace = content.crabs.pace * stat('crab.pace');
     hand.placed = Math.min(hand.most, content.boulders.hand.placed + stat('boulder.placed'));
     beam.focus = content.boulders.beam.focus * stat('boulder.focus');
     reef.count = Math.min(reef.most, content.reef.count + stat('reef.count'));

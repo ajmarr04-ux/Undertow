@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { content, screen, seas } from '../../src/content';
-import { crcOfText } from '../../src/save/bytes';
 import { readCode } from '../../src/save/code';
 import { encodeCoast } from '../../src/save/coast';
 import { readSave, VERSION, writeSave, type Save } from '../../src/save/format';
@@ -9,13 +8,13 @@ import { newProgress, restoreGame, takeProgress } from '../../src/save/progress'
 import { isBallInHand, layBall } from '../../src/sim/ball';
 import { averageFace } from '../../src/sim/coast';
 import { NX } from '../../src/sim/constants';
-import { ARRIVES, ESCAPES, GOES, PUSHES } from '../../src/sim/crabs';
 import { hashState } from '../../src/sim/hash';
 import { Sim } from '../../src/sim/sim';
 import { createState, type GameState } from '../../src/sim/state';
 import { statOf } from '../../src/sim/upgrades';
 import { strew } from '../sim/stony-coast';
 import { wrongNumber } from '../sim/wall-coast';
+import { paidBack } from './before-stones';
 import { context, play } from './games';
 
 const MOST = screen.start.maxResonance;
@@ -33,12 +32,12 @@ const restored = ({ progress, coast, memory, beforeKeepsakes }: Save): GameState
 };
 const save = (state: GameState): string => writeSave(state, takeProgress(state, newProgress(0)), 'corner', context);
 
-/** Flint chalk with all the stones there can be, the ball before the cliff, a sill and trails that crabs have worn. */
+/** Flint chalk with all the stones there can be, the ball before the cliff and a sill. */
 let stony: GameState;
 let text: string;
 beforeAll(() => {
   stony = createState(content, 5, 220);
-  Object.assign(stony.upgrades, { 'moon.mass': 6, 'cliff.salt': 4, 'crab.count': 10, 'ball.iron': 1, 'stone.sill': 2, 'stone.sharp': 2 });
+  Object.assign(stony.upgrades, { 'moon.mass': 6, 'cliff.salt': 4, 'ball.iron': 1, 'stone.sill': 2, 'stone.sharp': 2 });
   stony.resonance.level = 4;
   strew(stony, { ...content, abrasives: { ...content.abrasives, ball: BALL } }, NX / 2);
   play(stony, 3, 900);
@@ -52,14 +51,13 @@ const changed = (change: (file: File) => void): Save => {
   return ok(JSON.stringify(file));
 };
 
-describe('stones, the ball, trails and the sill', () => {
+describe('stones, the ball and the sill', () => {
   it('are all in the game that is saved here', () => {
-    const { stones, ball, trail, sill, made, struck } = stony.abrasives;
+    const { stones, ball, sill, made, struck } = stony.abrasives;
     expect(stones.count).toBeGreaterThan(100);
     expect(stones.rests.subarray(0, stones.count).some((rests) => rests === 1)).toBe(true);
     expect(stones.rests.subarray(0, stones.count).some((rests) => rests === 0)).toBe(true);
     expect([ball.out, sill > 0, made > 200, struck > 0]).toEqual([1, true, true, true]);
-    expect(trail.some((deep) => deep > 0.2)).toBe(true);
   });
 
   it('come back to the last bit, and the game goes on as if it had never stopped', () => {
@@ -107,9 +105,8 @@ describe('stones, the ball, trails and the sill', () => {
       expect(read.progress).toEqual(whole.progress);
       const back = restored(read);
       expect(encodeCoast(back)).toEqual(JSON.parse(text).coast);
-      const { stones, ball, trail } = back.abrasives;
+      const { stones, ball } = back.abrasives;
       expect([stones.count, ball.out, isBallInHand(back, BALL)]).toEqual([0, 0, true]);
-      expect(trail).toEqual(restored(whole).abrasives.trail);
       // Measured on the bed, so that it does not rise a second time.
       expect(back.abrasives.sill).toBeCloseTo(sill!, 3);
       play(back, 1, 120);
@@ -160,14 +157,11 @@ describe('a save of version 12', () => {
   // It is never to be written again.
   const file = readFileSync(new URL('version-12.json', import.meta.url), 'utf8').trim();
   const old = JSON.parse(file) as { version: number; crabs: number[][]; progress: ReturnType<typeof newProgress>; keepsakes: number[]; coast: unknown };
-  const [LOAD, X, Z] = [8, 3, 5] as const;
-  const loads = old.crabs.reduce((sum, crab) => sum + crab[LOAD]!, 0);
-  const sandOf = ({ world }: GameState): number => world.sand.reduce((sum, n) => sum + n, 0);
 
-  it('keeps all it had, and has no stones', () => {
+  it('keeps all it had but its crabs, and has no stones', () => {
     expect([old.version, old.crabs.length, 'abrasives' in old]).toEqual([12, 14, false]);
     const read = ok(file);
-    expect(read.progress).toEqual({ ...old.progress, keepsakes: old.keepsakes });
+    expect(read.progress).toEqual({ ...paidBack(old.progress), keepsakes: old.keepsakes });
     const back = restored(read);
     expect(encodeCoast(back)).toEqual(old.coast);
     const { stones, ball, made, sill } = back.abrasives;
@@ -175,30 +169,6 @@ describe('a save of version 12', () => {
     expect(sill).toBeCloseTo(0, 5);
     expect(statOf(back, content.upgrades, 'ball.count')).toBe(0);
     expect([back.placed.count, back.reefs.count]).toEqual([1, 1]);
-  });
-
-  it('has crabs that go on where they were on the floor, and others that come down with their load', () => {
-    const doing = old.crabs.map((crab) => crab[0]!);
-    // Some had climbed the cliff, some dug, and some carried what they had dug.
-    for (const what of [PUSHES, 5, 6, 7]) expect(doing).toContain(what);
-    expect(loads).toBeGreaterThan(30);
-    const back = restored(ok(file));
-    const { crabs } = back;
-    expect(crabs.count).toBe(14);
-    old.crabs.forEach((crab, k) => {
-      if (crab[0]! > ESCAPES) expect(crabs.doing[k]).toBe(ARRIVES);
-      else expect([crabs.doing[k], crabs.x[k], crabs.z[k]]).toEqual([crab[0], crab[X], crab[Z]]);
-    });
-    expect(crabs.load.reduce((sum, load) => sum + load, 0)).toBeCloseTo(loads, 3);
-    // Nothing of the sand is lost: what they had is on the floor after a step.
-    const all = (state: GameState): number => sandOf(state) + state.crabs.load.reduce((sum, load) => sum + load, 0) + state.abrasives.stones.sand.reduce((sum, sand) => sum + sand, 0);
-    const before = all(back);
-    play(back, 1, 1);
-    expect(crabs.load.some((load) => load > 0)).toBe(false);
-    expect(Math.abs(all(back) - before)).toBeLessThan(25);
-    play(back, 1, 1200);
-    expect(wrongNumber(back)).toBe('');
-    expect([...crabs.doing.subarray(0, 14)].some((what) => what === GOES || what === PUSHES)).toBe(true);
   });
 
   it('plays on with stones, and is then saved as it is', () => {
@@ -213,18 +183,9 @@ describe('a save of version 12', () => {
     expect(restored(ok(JSON.stringify(again))).abrasives.stones).toEqual(back.abrasives.stones);
   });
 
-  it('loses no more than its crabs when those are damaged', () => {
-    const harmed = JSON.parse(file);
-    harmed.crabs[3].pop();
-    harmed.crabsCheck = crcOfText(JSON.stringify(harmed.crabs));
-    const read = ok(JSON.stringify(harmed));
-    expect(read.coast!.crabs).toBeUndefined();
-    expect(encodeCoast(restored(read))).toEqual(old.coast);
-  });
-
   it('has a code that still works', () => {
     const code = readFileSync(new URL('version-12.code.txt', import.meta.url), 'utf8').trim();
-    expect(readCode(code, context)).toEqual({ kind: 'ok', progress: { ...old.progress, keepsakes: old.keepsakes } });
+    expect(readCode(code, context)).toEqual({ kind: 'ok', progress: { ...paidBack(old.progress), keepsakes: old.keepsakes } });
   });
 });
 

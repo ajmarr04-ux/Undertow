@@ -74,8 +74,8 @@ function play(run: number, pace: number): Crossed {
     if (!plant(state, numbers.reef, whole(15, NX - 15), whole(15, 45))) continue;
     if (chance(0.5)) growTo(state, numbers.reef, state.reefs.count - 1, sandForHeight(numbers.reef, between(1, 9)));
   }
-  // Stones before the cliff, up to as many as there can be, trails that crabs have worn, and the iron ball, which is on the
-  // bed in half of the runs and in the hand in the others.
+  // Stones before the cliff, up to as many as there can be, and the iron ball, which is on the bed
+  // in half of the runs and in the hand in the others.
   if (chance(0.7)) {
     state.upgrades['ball.iron'] = 1;
     const strewn = whole(0, sea.abrasives.most);
@@ -83,7 +83,6 @@ function play(run: number, pace: number): Crossed {
       put(state, sea, whole(2, NX - 3) + 0.5, whole(6, 48) + 0.5, { size: between(0.8, 2), kind: chance(0.8) ? 'flint' : 'pumice' });
     }
     if (chance(0.5)) for (let k = 0; k < 4; k++) layBall(state, withBall(sea).abrasives.ball, whole(10, NX - 10), whole(12, 48));
-    for (let z = 20; z < 30; z++) for (let x = 40; x < 200; x++) state.abrasives.trail[z * NX + x] = between(0, 0.5);
   }
   const ball = state.upgrades['ball.iron'];
   nearFall(state);
@@ -135,10 +134,10 @@ function play(run: number, pace: number): Crossed {
   }
   const bed = strangeBed(state);
   // The slide takes stones to the deep, where they are banked. Pumice that floats and a flint that surges throw on may ride
-  // out the crossing. None is left in the rock or in the floor, and no trail is left.
-  const { stones: { count, age, x, y, z }, trail } = state.abrasives;
+  // out the crossing. None is left in the rock or in the floor.
+  const { stones: { count, age, x, y, z } } = state.abrasives;
   let kept = 0;
-  let stuck = trail.some((deep) => deep > 0) ? 1 : 0;
+  let stuck = 0;
   for (let k = 0; k < count; k++) {
     if (age[k]! > steps) kept++;
     if (y[k]! < world.rock[Math.floor(z[k]!) * NX + Math.floor(x[k]!)]! - 0.5) stuck++;
@@ -158,7 +157,7 @@ function play(run: number, pace: number): Crossed {
   if (ownedBoulders(state) < had.boulders) lost.push('boulders');
   if (state.placed.count > 0 || plantedSeeds(state) > 0) lost.push('something on the bed');
   if (ball === 1 && !isBallInHand(state, sim.numbers.abrasives.ball)) lost.push('the iron ball');
-  if (stuck > 0) lost.push('stones in the ground, or trails of the old coast');
+  if (stuck > 0) lost.push('stones in the ground');
   if (state.keepsakes.subarray(0, content.keepsakes.size).some((n) => n !== 1)) lost.push('keepsakes');
   return {
     run, steps, wrong: wrong || wrongNumber(state), lost, highest, level: sum / LAST, share: shareOf(state, WATER_END),

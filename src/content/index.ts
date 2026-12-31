@@ -10,7 +10,6 @@ import camera from './camera.json';
 import cliff from './cliff.json';
 import cloud from './cloud.json';
 import controls from './controls.json';
-import crabs from './crabs.json';
 import effects from './effects.json';
 import hamletList from './hamlets.json';
 import hud from './hud.json';
@@ -67,7 +66,7 @@ const seaOf = (sea: Sea, k: number, next: Content | null): Content => ({
   layers: { ...layers, ore: sea.ore, list: sea.layers },
   // Those of the other seas are towns, which are not in the game yet.
   hamlets: k === 0 ? hamlets : { ...hamlets, rows: [], layouts: [] },
-  land, bed, boulders, buildings, reef, cloud, moon, water, cliff, sand, resonance, sleep, crabs, abrasives, upgrades,
+  land, bed, boulders, buildings, reef, cloud, moon, water, cliff, sand, resonance, sleep, abrasives, upgrades,
   memory: { ...memory, unlocked: false },
   keepsakes: {
     first: k * SET, size: SET, total: seaList.length * SET, bonus: keepsakeList.bonus, ...keepsakeList.leaves,

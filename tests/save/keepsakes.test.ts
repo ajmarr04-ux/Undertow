@@ -14,7 +14,7 @@ import { createState, type GameState } from '../../src/sim/state';
 import { STANDS } from '../../src/sim/wall';
 import { seeOut } from '../sim/hamlet-coast';
 import { goldFrom } from '../sim/keepsake-gold';
-import { bare, hashBeforeStones } from './before-stones';
+import { bare, hashBeforeStones, paidBack } from './before-stones';
 import { context, play } from './games';
 
 const MOST = screen.start.maxResonance;
@@ -42,23 +42,23 @@ describe('a save of version 10', () => {
   // Written by the code of session 4.5, from a coast on which two hamlets have fallen and the third has been left, with
   // 87.5 gold, crabs, a fine sieve and resonance. It is never to be written again. The numbers were worked out by that
   // code too: the hash of the state as it loads it. That after 900 steps is from the code of session 4.10, with all crabs
-  // sold, as they do other things now, and played here where no rock holds a stone.
+  // sold, and played here where no rock holds a stone. Crabs have left the game since, and their gold is put aside for both.
   const file = fixture('version-10.json');
   const LOADED = 3270527568;
   const PLAYED = 171235244;
-  const without = (state: GameState, crabs?: number[][]): number => {
+  const without = (state: GameState, levels: Record<string, number>, crabs?: number[][]): number => {
     // Nor had it a wall, a second sea or Flick. See crossing.test.ts.
     const { keepsakes, sea, crossing, flick, ...rest } = state;
     expect(keepsakes).toHaveLength(36);
     expect([sea, crossing.stage, flick.speedX, flick.speedZ]).toEqual([0, STANDS, 0, 0]);
-    return hashBeforeStones(rest, crabs);
+    return hashBeforeStones(rest, levels, crabs);
   };
 
   it('keeps all it had, and the hamlets that were down leave theirs now', () => {
     const old = JSON.parse(file);
     expect([old.version, old.keepsakes, old.progress.keepsakes]).toEqual([10, undefined, []]);
     const read = ok(file);
-    expect([read.beforeKeepsakes, read.progress]).toEqual([true, old.progress]);
+    expect([read.beforeKeepsakes, read.progress]).toEqual([true, paidBack(old.progress)]);
     const back = restored(read);
     expect([...back.hamlets.stage.subarray(0, 2)]).toEqual([FALLEN, FALLEN]);
     const given = found(back);
@@ -68,7 +68,7 @@ describe('a save of version 10', () => {
     expect(given.every((n) => n < size)).toBe(true);
     expect(found(restored(ok(file)))).toEqual(given);
     expect(encodeCoast(back)).toEqual(old.coast);
-    expect(takeProgress(back, read.progress)).toEqual({ ...old.progress, keepsakes: given });
+    expect(takeProgress(back, read.progress)).toEqual({ ...paidBack(old.progress), keepsakes: given });
 
     // Given once: the next load of what is written now gives nothing more.
     const written = JSON.parse(save(back));
@@ -80,15 +80,16 @@ describe('a save of version 10', () => {
 
   it('plays on as it did before there were keepsakes, to the last bit of all else', () => {
     const back = restored(ok(file));
-    expect(without(back, JSON.parse(file).crabs)).toBe(LOADED);
-    back.upgrades['crab.count'] = 0;
+    const { crabs, progress: { gold, upgrades } } = JSON.parse(file);
+    back.gold = gold;
+    expect(without(back, upgrades, crabs)).toBe(LOADED);
     play(back, 5, 900, bare);
-    expect(without(back)).toBe(PLAYED);
+    expect(without(back, { ...upgrades, 'crab.count': 0 })).toBe(PLAYED);
   });
 
   it('has a code that still works', () => {
     const read = readCode(fixture('version-10.code.txt'), context);
-    expect(read).toEqual({ kind: 'ok', progress: JSON.parse(file).progress });
+    expect(read).toEqual({ kind: 'ok', progress: paidBack(JSON.parse(file).progress) });
   });
 });
 

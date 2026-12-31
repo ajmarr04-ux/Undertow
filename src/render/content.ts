@@ -124,19 +124,16 @@ export interface EffectsContent {
   readonly moon: { readonly ease: number; readonly light: number; readonly pale: number };
   /**
    * A system that is pointed out throbs `beats` times in `seconds`. The moon also grows by up to
-   * `moonSwell`, and the crabs by up to `crabSwell`.
+   * `moonSwell`.
    */
   readonly pulse: {
     readonly seconds: number;
     readonly beats: number;
     readonly moonSwell: number;
-    readonly crabSwell: number;
   };
-  /** `throughWater` is how clearly crabs show through the water, from 0 to 1. */
-  readonly crabs: { readonly throughWater: number };
   /**
    * A boulder that is carried is drawn so far `above` the water. Those that are placed, and where that one
-   * will land, show through the water as clearly as `throughWater`.
+   * will land, show through the water as clearly as `throughWater`, from 0 to 1.
    */
   readonly boulders: { readonly above: number; readonly throughWater: number };
   /** The same for reefs and their seeds. */
@@ -285,13 +282,12 @@ export interface WallLook {
   };
 }
 
-/** Stones, the iron ball and trails. Sizes are in voxels. */
+/** Stones and the iron ball. Sizes are in voxels. */
 export interface AbrasivesLook {
   readonly most: number;
   readonly kinds: readonly { readonly colour: Colour; readonly rind: Colour }[];
   readonly rocks: Readonly<Record<string, { readonly kind: string; readonly vein: number } | undefined>>;
   readonly ball: { readonly wide: number; readonly colour: Colour; readonly rust: Colour };
-  readonly trails: { readonly deepest: number };
   readonly look: {
     /** A stone is drawn so much wider than it is. */
     readonly grows: number;
@@ -300,8 +296,6 @@ export interface AbrasivesLook {
     readonly throughWater: number;
     /** The richest rock shows stones in this share of its voxels, two by two. */
     readonly nodules: number;
-    /** The floor of the deepest trail is so much darker. */
-    readonly worn: number;
   };
 }
 

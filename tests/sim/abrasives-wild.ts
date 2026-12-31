@@ -32,12 +32,12 @@ export interface WildJob {
 const { seed, rows, early, steps } = workerData as WildJob;
 const state = createState(content, seed, rows);
 state.resonance.level = 4;
-Object.assign(state.upgrades, { 'moon.mass': 7, 'cliff.salt': 4, 'crab.count': 14, 'ball.iron': 1, 'stone.sill': 2, 'stone.coarse': 3, 'stone.sharp': 2 });
+Object.assign(state.upgrades, { 'moon.mass': 7, 'cliff.salt': 4, 'ball.iron': 1, 'stone.sill': 2, 'stone.coarse': 3, 'stone.sharp': 2 });
 const sim = new Sim(content, state);
 const input = randomInput(seed);
 const rng = createRandom();
 seedRandom(rng, seed);
-const { stones, ball, trail, raised } = state.abrasives;
+const { stones, ball, raised } = state.abrasives;
 const { world } = state;
 
 function fault(): string {
@@ -49,7 +49,7 @@ function fault(): string {
     if (stones.x[k]! < 0 || stones.x[k]! >= NX || stones.z[k]! < 0 || stones.z[k]! >= NZ) return `stone ${k} is outside`;
     if (stones.y[k]! < -20 || stones.y[k]! > 90) return `stone ${k} is at height ${stones.y[k]}`;
   }
-  for (const array of [world.rock, world.sand, world.water, world.flowX, world.flowZ, world.health, trail, raised]) {
+  for (const array of [world.rock, world.sand, world.water, world.flowX, world.flowZ, world.health, raised]) {
     for (let i = 0; i < array.length; i++) if (!Number.isFinite(array[i]!)) return `column ${i} has no number`;
   }
   return Number.isFinite(state.sand + state.gold) ? '' : 'no sand or gold';

@@ -8,7 +8,7 @@ import { breakUp } from './wood';
 // Buildings on the cliff top. Each stands on the real columns under it, and weighs on them, so that an overhang
 // there lets go sooner. When half of the columns are gone it turns over, and slides in with the slab. One of
 // wood breaks into pieces where it meets the water. See wood.ts. One of stone sinks whole, and is from then on a
-// part of the rock of the bed: `world.ruin` says how much of it. Water, sand, crabs and boulders meet that as
+// part of the rock of the bed: `world.ruin` says how much of it. Water, sand and boulders meet that as
 // raised ground, and a reef can be planted on it.
 //
 // What buildings look like is made from their numbers here. See building-shapes.ts.

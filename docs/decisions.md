@@ -315,3 +315,11 @@ One line each: date, session, what was unclear, what was chosen.
 - 2026-12-30, 4.8: crabs are worth next to nothing in sand, and no number in the content can change that: all loose sand gets to the deep without them, only a little later. What to do about it is left to the human.
 - 2026-12-30, 4.8: `npm run bot -- --sea` plays the whole first sea without shortcuts, on 4 coasts, and one skilled game. It takes about 25 minutes. The milestones after 30 minutes are measured there and are not part of `npm run check`.
 - 2026-12-31, 4.12: crabs leave the game. They earned nothing measurable with sand, and in a trial nothing clear with stones either. The trial is kept in `docs/trials/stone-crabs.patch`.
+- 2026-12-31, 4.13: a save or code from before version 14 gives back the gold of every crab level, at the prices of 4.8 (15 × 1.2, 30 × 1.5, 60 × 1.4). They are frozen in `src/save/crabs.ts`, so later prices do not change it. Sand that crabs carried when the game was saved is lost.
+- 2026-12-31, 4.13: a code has no version of its own that tells old from new, so it is paid back when it holds crab levels. New codes never do.
+- 2026-12-31, 4.13: where crabs had worn a trail, the floor of an old save is filled up to its old height. The sand on it stays, and only rises with it.
+- 2026-12-31, 4.13: the iron ball costs 15 gold and shows with the first gold, so gold has a use from then on. The casual bot buys it after 6.0 to 8.7 minutes. Falling thunder is next, until the first boulder brings the rest, and no other price had to change. The ball itself is as it was.
+- 2026-12-31, 4.13: the boulder icon in the shop also lights stones and the iron ball, as there may be a ball long before there is a boulder.
+- 2026-12-31, 4.13: `ph.crab` is gone and nothing takes its place yet. That is for the module that builds New Moon.
+- 2026-12-31, 4.13: the hint names `crabs` and `push` are taken for good, as old saves hold them.
+- 2026-12-31, 4.13: Tide memory pays at least 1.5 times what a drifting moon does as the mean of 6 coasts, and no longer on each of 2. Measured without crabs on 10 coasts: 1.6 on average, from 1.23 to 2.18. With crabs one coast in 8 was under 1.5 too.

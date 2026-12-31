@@ -7,9 +7,9 @@ import { clearAbrasives, createAbrasives, NEWS_ARRAYS, STONE_ARRAYS, type Abrasi
 import { pack, unpack, type Packed } from './words';
 
 // Stones, the iron ball and the sill in a save, to the last bit, laid out as the coast is. They are checked apart from it,
-// so that damage to them does not cost it. Trails are a part of the coast, as the floor there is that much lower: see
-// coast.ts. That the ball is the player's is one of the levels, so without this part, or without its coast, it is in the
-// hand. Stones are gone then, and their sand with them. How rich the rock is follows from the seed.
+// so that damage to them does not cost it. That the ball is the player's is one of the levels, so without this part, or
+// without its coast, it is in the hand. Stones are gone then, and their sand with them. How rich the rock is follows from
+// the seed.
 
 /** The words of that part, read and checked. */
 export type SavedAbrasives = Uint32Array;
@@ -116,9 +116,7 @@ export function decodeAbrasives(value: unknown, { abrasives: content }: Content)
 export function applyAbrasives(state: GameState, saved: SavedAbrasives | undefined, content: Content): void {
   const { abrasives } = state;
   const { stones, ball, news } = abrasives;
-  const trail = abrasives.trail.slice();
   clearAbrasives(state, content);
-  abrasives.trail.set(trail);
   if (!saved) {
     abrasives.sill = measureSill(state, content);
     return;

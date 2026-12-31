@@ -45,7 +45,7 @@ describe('the upgrades file', () => {
 
   it('holds every row of section 7, the phase upgrades too', () => {
     const rows = specRows();
-    expect(rows).toHaveLength(46);
+    expect(rows).toHaveLength(41);
     expect((JSON.parse(real) as File).list.map(({ id, name }) => ({ id, name }))).toEqual(rows);
   });
 
@@ -95,9 +95,9 @@ describe('the upgrades file', () => {
 
   it('fails the build when it is wrong, naming file, row and field', async () => {
     await buildWith(real);
-    const bad = changed((f) => (row(f, 'crab.count').max = 'lots'));
+    const bad = changed((f) => (row(f, 'moon.mass').max = 'lots'));
     await expect(buildWith(bad)).rejects.toThrow(
-      /src\/content\/upgrades\.json is wrong:\s+row crab\.count, field max: /,
+      /src\/content\/upgrades\.json is wrong:\s+row moon\.mass, field max: /,
     );
   }, 60_000);
 });

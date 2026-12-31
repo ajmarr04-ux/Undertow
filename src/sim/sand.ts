@@ -1,4 +1,4 @@
-import { DEEP, DT, LOOSE_END, N, NX, TILE_Z } from './constants';
+import { DEEP, DT, LOOSE_END, NX, TILE_Z } from './constants';
 import type { SandContent } from './content';
 import { ALL_AWAKE, type Awake } from './sleep';
 import type { GameState, World } from './state';
@@ -38,19 +38,8 @@ export function moveSand(world: World, from: number, to: number): void {
   sand[from]! -= n;
 }
 
-/** Sand that moves as easily everywhere, for callers with no crabs. Never written to. */
-const FIRM = new Float64Array(N).fill(1);
-
-/**
- * Slides steep sand, carries it with the water, and banks what has reached the deep. What moves in a
- * step is `ease` times as much, a number for each column.
- */
-export function stepSand(
-  state: GameState,
-  content: SandContent,
-  awake: Awake = ALL_AWAKE,
-  ease: Float64Array = FIRM,
-): void {
+/** Slides steep sand, carries it with the water, and banks what has reached the deep. */
+export function stepSand(state: GameState, content: SandContent, awake: Awake = ALL_AWAKE): void {
   const { world, multiplier } = state;
   const { rock, sand, capBottom, capTop, water, flowX, flowZ } = world;
   const { pile, carry, wetDepth } = content;
@@ -83,7 +72,7 @@ export function stepSand(
           const drop = height - rock[j]! - sand[j]!;
           if (drop <= slope) continue;
           if (capTop[j] !== 0 && rock[j]! + sand[j]! > capBottom[j]! - underCap) continue;
-          load[0] = (drop - slope) * rate * ease[i]!;
+          load[0] = (drop - slope) * rate;
           moveSand(world, i, j);
         }
         if (!wet) continue;
@@ -101,7 +90,7 @@ export function stepSand(
           const j = axis === 1 ? i + step : along > 0 ? i + WIDTH : i - WIDTH;
           if (rock[j]! + sand[j]! >= height + climb) continue;
           const share = axis === 1 ? 1 : along > 0 ? carry.towardCoast : carry.towardDeep;
-          load[0] = ((n * Math.abs(along)) / speed) * share * ease[i]!;
+          load[0] = ((n * Math.abs(along)) / speed) * share;
           moveSand(world, i, j);
         }
       }

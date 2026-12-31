@@ -6,7 +6,6 @@ import { createSlabScratch, stepSlabs } from '../../src/sim/cliff';
 import { faceRow, stepCoast } from '../../src/sim/coast';
 import { CLIFF_TOP, NX, NZ, SEA, Z0 } from '../../src/sim/constants';
 import type { BuildingsContent } from '../../src/sim/content';
-import { isFloor } from '../../src/sim/crab-paths';
 import { hashState } from '../../src/sim/hash';
 import { plant } from '../../src/sim/reefs';
 import { Sim } from '../../src/sim/sim';
@@ -286,7 +285,6 @@ describe('a building of stone', () => {
       expect(rock[i]).toBeGreaterThanOrEqual(state.world.floor[i]! + ruin[i]! - 0.001);
       expect(rock[i]).toBeLessThan(CLIFF_TOP);
       expect(bed[i]).toBeGreaterThanOrEqual(rock[i]! - 0.01);
-      expect(isFloor(state.world, i)).toBe(false);
     }
   });
 
@@ -346,31 +344,6 @@ describe('with buildings the coast', () => {
       expect(goneUnder(state, numbers, k)).toBe(0);
       expect(buildings.over[at(buildings.x[k]!, buildings.z[k]!)]).toBeGreaterThan(0);
     }
-  });
-
-  it('is left alone by crabs, under them and beside them', () => {
-    // Two minutes with all the crabs and no waves to speak of.
-    const state = createState(content, 1);
-    state.upgrades['crab.count'] = content.crabs.most;
-    placeRows(state, numbers, 260, false);
-    const { buildings, world } = state;
-    const high = world.rock.slice();
-    const sim = new Sim(content, state);
-    let dug = 0;
-    let under = 0;
-    for (let t = 0; t < 7200 && state.offset === 0; t++) {
-      const over = buildings.over.slice();
-      const before = world.rock.slice();
-      sim.step(HOLD, []);
-      if (state.offset > 0) break;
-      for (let i = at(0, Z0 + 12); i < over.length; i++) {
-        if (world.rock[i]! !== before[i]!) dug++;
-        if (over[i]! > 0 && buildings.over[i]! > 0 && world.rock[i] !== high[i]) under++;
-      }
-    }
-    expect(state.tick).toBeGreaterThan(1200);
-    expect(dug).toBe(0);
-    expect(under).toBe(0);
   });
 
   it('is the same twice for the same seed and input', () => {

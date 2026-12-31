@@ -6,7 +6,7 @@ import type { Crossed } from './crossings';
 import { inThreads } from './threads';
 
 // The runs differ in coast, in what is left of the cliff, in loose sand, in every upgrade, in what is in the purse and
-// on the shelf, in boulders and reefs, in stones, trails and the iron ball, and in how the moon is played. Every tenth is as long as in the game. In the
+// on the shelf, in boulders and reefs, in stones and the iron ball, and in how the moon is played. Every tenth is as long as in the game. In the
 // others the land slides ten times as fast, which is harder on the water and takes less time here. All 200 were played
 // at the pace of the game too, when this was written.
 const RUNS = 200;

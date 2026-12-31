@@ -13,7 +13,7 @@ import { Sim } from '../../src/sim/sim';
 import { createState, type GameState } from '../../src/sim/state';
 import { FALLS, SLIDES, STANDS, wallRow } from '../../src/sim/wall';
 import { AT_WALL, atWall, levelOf, nearFall, onBeat, strangeBed, wrongNumber } from '../sim/wall-coast';
-import { bare, hashBeforeStones } from './before-stones';
+import { bare, hashBeforeStones, paidBack } from './before-stones';
 import { context, play } from './games';
 
 const MOST = screen.start.maxResonance;
@@ -34,17 +34,18 @@ const fixture = (name: string): string => readFileSync(new URL(name, import.meta
 describe('a save of version 11', () => {
   // Written by the code of session 4.6, before there was a wall, and never to be written again. The numbers were worked
   // out by that code too: the hash of the state as it loads it. That after 900 steps is from the code of session 4.10, with
-  // all crabs sold, as they do other things now, and played here where no rock holds a stone.
+  // all crabs sold, and played here where no rock holds a stone. Crabs have left the game since, and their gold is put
+  // aside for both.
   const games = [
     { name: 'version-11', loaded: 2774021767, played: 4198300086, wall: Z0 + 720 - content.wall!.rows },
     // This one has gone past the rows where the wall now is.
     { name: 'version-11-past', loaded: 2323352622, played: 3476937112, wall: Z0 + 720 - content.wall!.rows + 80 },
   ];
   /** The state without what it did not have then. */
-  const without = (state: GameState, crabs?: number[][]): number => {
+  const without = (state: GameState, levels: Record<string, number>, crabs?: number[][]): number => {
     const { sea, crossing, flick, ...rest } = state;
     expect([sea, crossing.stage, crossing.ready, flick.speedX, flick.speedZ]).toEqual([0, STANDS, 0, 0, 0]);
-    return hashBeforeStones(rest, crabs);
+    return hashBeforeStones(rest, levels, crabs);
   };
 
   it.each(games)('$name keeps all it had, and plays on as it did, to the last bit', ({ name, loaded, played, wall }) => {
@@ -52,16 +53,17 @@ describe('a save of version 11', () => {
     const old = JSON.parse(file);
     expect([old.version, old.crossing]).toEqual([11, undefined]);
     const read = ok(file);
-    expect(read.progress).toEqual({ ...old.progress, keepsakes: old.keepsakes });
+    expect(read.progress).toEqual({ ...paidBack(old.progress), keepsakes: old.keepsakes });
     const back = restored(read);
     expect(encodeCoast(back)).toEqual(old.coast);
-    expect(without(back, old.crabs)).toBe(loaded);
+    const { gold, upgrades } = old.progress;
+    back.gold = gold;
+    expect(without(back, upgrades, old.crabs)).toBe(loaded);
     // Its wall is on land that nobody has seen yet.
     expect(back.crossing.wall).toBe(wall);
     expect(wallRow(back)).toBe(NZ);
-    back.upgrades['crab.count'] = 0;
     play(back, 5, 900, bare);
-    expect(without(back)).toBe(played);
+    expect(without(back, { ...upgrades, 'crab.count': 0 })).toBe(played);
 
     const again = JSON.parse(save(restored(ok(file))));
     expect(again.version).toBe(VERSION);
@@ -71,7 +73,7 @@ describe('a save of version 11', () => {
   it.each(games)('$name has a code that still works', ({ name }) => {
     const { progress, keepsakes } = JSON.parse(fixture(`${name}.json`));
     const read = readCode(fixture(`${name}.code.txt`), context);
-    expect(read).toEqual({ kind: 'ok', progress: { ...progress, keepsakes } });
+    expect(read).toEqual({ kind: 'ok', progress: { ...paidBack(progress), keepsakes } });
     const back = createState(content, 0);
     if (read.kind === 'ok') restoreGame(back, seas, read.progress, null, MOST);
     // The coast is built in front of its wall.
@@ -116,7 +118,7 @@ describe('a save made in the middle of a crossing', () => {
 
   beforeAll(() => {
     const state = atWall(8, 100, 112);
-    Object.assign(state.upgrades, { 'memory.unlock': 1, 'crab.count': 4, 'cliff.salt': 3, 'boulder.hold': 1 });
+    Object.assign(state.upgrades, { 'memory.unlock': 1, 'cliff.salt': 3, 'boulder.hold': 1 });
     Object.assign(state, { sand: 1234.5, gold: 67.25, pearls: 8 });
     state.placed.seen = true;
     state.placed.hand = 2;

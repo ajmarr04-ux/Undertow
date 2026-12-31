@@ -17,7 +17,7 @@ import { Player, type Habits } from './players';
 
 /** A moment that a game can reach by itself. The times to reach them at are in milestones.ts. */
 export type Moment =
-  | 'slab' | 'purchase' | 'resonance' | 'crab' | 'flint' | 'boulder' | 'hamlet' | 'memory' | 'clay' | 'reef' | 'pearl'
+  | 'slab' | 'purchase' | 'resonance' | 'ball' | 'flint' | 'boulder' | 'hamlet' | 'memory' | 'clay' | 'reef' | 'pearl'
   | 'ironstone' | 'cracks' | 'wall' | 'crossed';
 
 export interface Purchase {
@@ -195,7 +195,7 @@ export function playGame(
     purchases.push({ at: now(), id, level: level + 1, price: price!, currency });
     reach('purchase');
     if (id === 'res.level') reach('resonance');
-    if (id === 'crab.count') reach('crab');
+    if (id === 'ball.iron') reach('ball');
     if (id === 'memory.unlock') reach('memory');
     if (id === 'reef.seed') reach('reef');
   };

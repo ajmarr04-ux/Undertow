@@ -4,7 +4,6 @@ import { leaveBoulder } from '../../src/sim/boulders';
 import { stepCoast } from '../../src/sim/coast';
 import { CLIFF_TOP, DEEP, NX, NZ, SEA, Z0 } from '../../src/sim/constants';
 import type { ReefContent } from '../../src/sim/content';
-import { isFloor } from '../../src/sim/crab-paths';
 import { hashState } from '../../src/sim/hash';
 import { putDown } from '../../src/sim/placed';
 import { createRandom, nextRandom, seedRandom } from '../../src/sim/random';
@@ -418,7 +417,7 @@ describe('Living reef', () => {
   });
 });
 
-describe('reefs, boulders, crabs and falls on one coast', () => {
+describe('reefs, boulders and falls on one coast', () => {
   it('boulders are not put, rolled or dropped onto a reef, nor seeds onto a boulder', () => {
     const state = withReefs([[100, 30]], 3);
     state.placed.hand = 2;
@@ -439,26 +438,14 @@ describe('reefs, boulders, crabs and falls on one coast', () => {
     }
   });
 
-  it('no wave planes a reef down, and a crab walks around it', () => {
+  it('no wave planes a reef down', () => {
     const state = withReefs([[120, 32], [140, 34]], 4, 2);
     state.world.health.fill(1e9);
-    state.upgrades['crab.count'] = 6;
     const sim = new Sim({ ...content, reef: { ...reef, grow: { ...reef.grow, rate: 0 } } }, state);
     const input = randomInput(3);
-    let [on, walked] = [0, 0];
-    for (let t = 0; t < 60 * 60; t++) {
-      sim.step(input(state.moon, state.tick), []);
-      const { crabs, world } = state;
-      for (let k = 0; k < crabs.count; k++) {
-        const i = at(Math.floor(crabs.x[k]!), Math.floor(crabs.z[k]!));
-        if (world.coral[i]! > 0) on++;
-        if (isFloor(world, i)) walked++;
-      }
-    }
+    for (let t = 0; t < 60 * 60; t++) sim.step(input(state.moon, state.tick), []);
     expect([heightOf(state, 0), heightOf(state, 1)]).toEqual([expect.closeTo(4, 2), expect.closeTo(4, 2)]);
     checkReefs(state);
-    expect(walked).toBeGreaterThan(5000);
-    expect(on / walked).toBeLessThan(0.01);
   }, 5 * 60_000);
 
   it('does not touch a coast on which there are none', () => {
@@ -479,7 +466,7 @@ describe('reefs, boulders, crabs and falls on one coast', () => {
       const soften = (): void => state.world.health.forEach((h, i) => (state.world.health[i] = Math.min(h, 0.04)));
       state.resonance.level = 6;
       Object.assign(state.upgrades, {
-        'boulder.hold': 5, 'moon.mass': 25, 'cliff.salt': 14, 'crab.count': 6, 'reef.seed': 5, 'reef.lime': 5, 'reef.spill': 1,
+        'boulder.hold': 5, 'moon.mass': 25, 'cliff.salt': 14, 'reef.seed': 5, 'reef.lime': 5, 'reef.spill': 1,
       });
       for (let x = 30; x < 220; x += 30) leaveBoulder(state, content, x, 40);
       state.placed.hand = 6;

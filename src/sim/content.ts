@@ -730,69 +730,6 @@ export interface CloudContent {
   readonly least: number;
 }
 
-/** Crabs push sand over the sea floor into the deep. See crabs.ts. Upgrades change the first few. */
-export interface CrabsContent {
-  /** There is room for so many. */
-  readonly most: number;
-  readonly count: number;
-  /** Sand that one moves ahead of it at full speed. */
-  readonly load: number;
-  /** How many times as fast they walk, push and climb. */
-  readonly pace: number;
-  /** Where along the coast they arrive: the first at that share of it, each next one so much farther. */
-  readonly home: { readonly first: number; readonly next: number };
-  readonly pile: {
-    /**
-     * They look for sand up to so many columns and rows of walking away, and up to `far` when there is none.
-     */
-    readonly reach: number;
-    readonly far: number;
-    /** A pile is worth its sand divided by the way to it and this. */
-    readonly near: number;
-    /** It reaches so many columns and rows to each side. */
-    readonly half: number;
-    /** A pile of less than this is left alone. */
-    readonly least: number;
-    /** They walk so many rows around it before they push. */
-    readonly behind: number;
-    /** So far around another crab the sand is left to that one. */
-    readonly apart: { readonly columns: number; readonly rows: number };
-  };
-  /**
-   * The sand they shove lies up to `half` to each side of them, up to `ahead` in front and `behind`.
-   * The sides go inward by `cup` for each column forward. Rock higher than the sand by more than
-   * `climb` stops it. Less than `least` is not worth going on with.
-   */
-  readonly claws: {
-    readonly half: number;
-    readonly ahead: number;
-    readonly behind: number;
-    readonly cup: number;
-    readonly climb: number;
-    readonly least: number;
-  };
-  /**
-   * How fast they walk, push and climb, how high a step they take without climbing, and the share of
-   * the way to where they want to face that they turn in a step.
-   */
-  readonly walk: {
-    readonly speed: number;
-    readonly push: number;
-    readonly climb: number;
-    readonly stepUp: number;
-    readonly turn: number;
-  };
-  /**
-   * How fast the moon moves one that is right under it, and how far from its middle it no longer does.
-   * That is about twice the ball the player sees, and has nothing to do with how far the moon pulls.
-   */
-  readonly nudge: { readonly speed: number; readonly reach: number };
-  /** Seconds after which they look for something else: on the way, and with too little to push. */
-  readonly patience: { readonly walk: number; readonly push: number };
-  /** One with nothing to do looks again after this. */
-  readonly restSeconds: number;
-}
-
 /** What an upgrade is paid in. Each is a number in the state. */
 export type Currency = 'sand' | 'gold' | 'pearls' | 'phases';
 
@@ -947,33 +884,7 @@ export interface SillContent {
   readonly everyTicks: number;
 }
 
-/** What walking crabs wear into the sea floor. See trails.ts. */
-export interface TrailsContent {
-  readonly deepest: number;
-  /** Voxels a second under a crab that walks, and so many columns to each side of it. */
-  readonly wear: number;
-  readonly half: number;
-  /** After so long without crabs about a third of it is left. Worked out once in `everyTicks`. Under `least` it is gone. */
-  readonly seconds: number;
-  readonly everyTicks: number;
-  readonly least: number;
-  /** The share of the drag of the bed that the deepest trail takes away. */
-  readonly smooth: number;
-  /** The sand on the deepest trail moves so much more easily. */
-  readonly loosens: number;
-  /** What a column of the way costs a crab, and how much less on the deepest trail. Whole numbers. */
-  readonly cost: number;
-  readonly saved: number;
-  /** A crab on a trail looks so many columns ahead. */
-  readonly ahead: number;
-  /** One that pushes looks for a worn way out up to so many columns to each side, at one column in `every`. */
-  readonly aside: number;
-  readonly every: number;
-  /** A way is looked for so many columns around the straight one, before the whole bay is searched. */
-  readonly margin: number;
-}
-
-/** Stones that water throws, an iron ball, a sill, and what crabs do with stones and trails. */
+/** Stones that water throws, an iron ball and a sill. */
 export interface AbrasivesContent {
   readonly most: number;
   /** A stone less wide than this is sand. */
@@ -1007,8 +918,6 @@ export interface AbrasivesContent {
     /** A stone gets over a step of so much of its own width. */
     readonly climb: number;
     readonly bounce: number;
-    /** The share of `hold` and `roll` that the deepest trail takes away. */
-    readonly smooth: number;
   };
   readonly hit: {
     /** Slower than this it does nothing. */
@@ -1045,8 +954,6 @@ export interface AbrasivesContent {
     readonly wedge: number;
     /** One that goes low over others loses so much of its speed in each step. */
     readonly catches: number;
-    /** One that is slower than this lies. */
-    readonly still: number;
   };
   readonly kinds: readonly StoneKind[];
   /** Where the rock is rich in stones: from this value of the noise on, up to `full`. Elsewhere it has `least`. */
@@ -1070,17 +977,6 @@ export interface AbrasivesContent {
   readonly sill: SillContent;
   /** What sharper edges do, for each 1 of `stone.edge`: they last longer, bite more, and hold a stone to the bed. */
   readonly edge: { readonly lasts: number; readonly bites: number; readonly holds: number };
-  readonly trails: TrailsContent;
-  readonly crabs: {
-    /** Crabs push stones that weigh no more than this, and go around the others. */
-    readonly light: number;
-    /** A pile of at least so much sand draws other crabs, up to `pull` times more at `full`. */
-    readonly big: number;
-    readonly full: number;
-    readonly pull: number;
-    /** With nothing to push they walk so many steps, rather along trails. */
-    readonly wander: { readonly least: number; readonly most: number; readonly chance: number };
-  };
 }
 
 /**
@@ -1144,7 +1040,6 @@ export interface Content {
   readonly resonance: ResonanceContent;
   readonly memory: MemoryContent;
   readonly sleep: SleepContent;
-  readonly crabs: CrabsContent;
   readonly keepsakes: KeepsakesContent;
   /** The same in every sea. */
   readonly upgrades: UpgradesContent;
