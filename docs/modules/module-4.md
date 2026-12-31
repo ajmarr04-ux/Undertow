@@ -151,3 +151,47 @@ Play the first sea from a new save. Use the test menu to skip ahead if you need 
 - [ ] Which tool feels weakest? The question was not clear. The human wants the crabs rethought or removed
 
 The human also said: the iron ball feels heavy, which is good. They never ran out of things to aim for. The pulsing on the wave hits made clear what the wall wants. Boulders and shop buttons are fine on a phone.
+
+## 4.12 Trial: crabs that gather stones
+
+- **Builder:** `session-builder`
+- **Read:** spec 6.4, 6.9, 7
+
+Asked for by the human after 4.9: crabs bring in nothing the sea does not. In this trial they fetch loose stones that the water has carried off and bring them back to the foot of the cliff, near where the moon works, for the waves to throw again. Crabs never harm rock themselves. The human hopes for stones that circle: the wake pushes them out and back, the crabs bring them in. It must arise, and not be scripted.
+
+Behind `?crabs` in the address. The normal game does not change. If the trial fails, crabs are removed.
+
+**Done when**
+
+- [ ] 12 gathering crabs carve clearly more than none, in flint chalk and in packed clay, on the same coasts and with the same swings
+- [x] Whether stones circle is measured, with pictures, and said plainly
+- [x] Without `?crabs` the game plays exactly as before
+
+The first item was not met. In flint chalk stones struck 46% more, but they do only about an eighth of the carving there, so the pace hardly showed it (+4%, within the noise). In packed clay about half of all stones are in reach without crabs (-4%). Stones made 4 times and 1.8 times as many round trips, but in lines and not in circles. The human let the crabs go on 2026-12-31. The code of the trial is kept in `docs/trials/stone-crabs.patch`, against commit `ec4c787`, for a sea where stones are scarce and strong.
+
+## 4.13 Remove the crabs
+
+- **Builder:** `session-builder`
+- **Read:** spec 6.1, 6.9, 7, 11.2
+
+Crabs, their upgrades and their trails leave the game. The iron ball takes their place at about 8 minutes. The spec is brought in line.
+
+**Done when**
+
+- [ ] No crab, crab upgrade or trail is left in the game, its text or its tests
+- [ ] An older save loads, and gets back the gold that its crab upgrades cost
+- [ ] The iron ball is within reach at about 8 minutes, for casual play, and works in the first chalk
+- [ ] A new game always has something to buy with gold, and is never stuck
+
+## 4.14 Stones that matter
+
+- **Builder:** `session-builder`
+- **Read:** spec 6.9, 7, 7.1
+
+Every stone upgrade can be felt, and one is added: stones that the water grips harder, so that they are thrown harder and carried off farther. Then the first sea is tuned again.
+
+**Done when**
+
+- [ ] Each stone upgrade at its highest level carves clearly more, or does clearly something else that a player sees, in flint chalk and in packed clay
+- [ ] First-sea milestones land within 25%
+- [ ] Every upgrade in play is bought by at least one bot player

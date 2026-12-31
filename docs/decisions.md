@@ -314,3 +314,4 @@ One line each: date, session, what was unclear, what was chosen.
 - 2026-12-30, 4.8: gold from hamlets and jetties stays as it was. Wood pays about a quarter of all gold in the first sea, and the first hamlet is felt.
 - 2026-12-30, 4.8: crabs are worth next to nothing in sand, and no number in the content can change that: all loose sand gets to the deep without them, only a little later. What to do about it is left to the human.
 - 2026-12-30, 4.8: `npm run bot -- --sea` plays the whole first sea without shortcuts, on 4 coasts, and one skilled game. It takes about 25 minutes. The milestones after 30 minutes are measured there and are not part of `npm run check`.
+- 2026-12-31, 4.12: crabs leave the game. They earned nothing measurable with sand, and in a trial nothing clear with stones either. The trial is kept in `docs/trials/stone-crabs.patch`.
