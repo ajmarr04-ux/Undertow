@@ -5,7 +5,7 @@ import { NX, ROWS_PER_METRE, TICKS_PER_SECOND, Z0 } from '../../src/sim/constant
 import type { AbrasivesContent, Content } from '../../src/sim/content';
 import { Sim } from '../../src/sim/sim';
 import { createState, type GameState } from '../../src/sim/state';
-import { addStone, kindOf, layFirst, next, STONE_ARRAYS } from '../../src/sim/stones';
+import { addStone, kindOf, layFirst, next, STONE_ARRAYS, TO_DEEP, WORN } from '../../src/sim/stones';
 import { Player, PLAYERS } from './players';
 
 // What arises by itself in a game with stones: spec 6.9. Everything here only watches a game, or plays the same moment
@@ -333,6 +333,8 @@ export interface PlayJob {
   readonly probes?: readonly ('beaches' | 'coves')[];
   /** The moon has been left alone for long, so that the first long swing of a new game is over. */
   readonly waits?: boolean;
+  /** Levels of upgrades besides those that the rock begins with. The ball is in the hand then. */
+  readonly levels?: Readonly<Record<string, number>>;
 }
 export interface Play {
   readonly job: PlayJob;
@@ -341,6 +343,10 @@ export interface Play {
   readonly pace: number;
   /** The share of the rock that stones broke, how uneven the coast was, and the farthest that a column got behind the average. */
   readonly struck: number;
+  /** The health of rock that stones broke, and the flints that wore to sand and that went into the deep, each minute. */
+  readonly broken: number;
+  readonly worn: number;
+  readonly lost: number;
   readonly uneven: number;
   readonly farthest: number;
   /** The strong crests in a row, on average, and the milliseconds that a step took. */
@@ -357,6 +363,11 @@ const WAITED = 170;
 export function play(job: PlayJob): Play {
   const { rock, coast, seconds, probes = [] } = job;
   const state = begin(content, rock, coast);
+  if (job.levels) {
+    Object.assign(state.upgrades, job.levels);
+    // It breaks rock as well, and only the stones are wanted.
+    toHand(state, state.abrasives.ball);
+  }
   if (job.waits) state.moon.idle = WAITED;
   const sim = new Sim(content, state);
   const player = new Player(content, PLAYERS.find(({ name }) => name === job.player)!, coast);
@@ -364,11 +375,19 @@ export function play(job: PlayJob): Play {
   const [minutes, shelters, coves]: [number[], Shelter[], Cove[]] = [[], [], []];
   const start = carved(state);
   let [last, streak, uneven, farthest, nanoseconds, sheltered] = [start, 0, 0, 0, 0n, -Infinity];
+  let [worn, lost] = [0, 0];
+  const FLINT = kindOf(content.abrasives, 'flint');
+  const { news } = state.abrasives;
   for (let t = 1; t <= seconds * TICKS_PER_SECOND; t++) {
     const before = process.hrtime.bigint();
     sim.step(player.move(state), []);
     nanoseconds += process.hrtime.bigint() - before;
     streak += state.resonance.steps;
+    for (let n = 0; n < news.ended; n++) {
+      if (news.kind[n] !== FLINT) continue;
+      if (news.why[n] === WORN) worn++;
+      if (news.why[n] === TO_DEEP) lost++;
+    }
     if (t % MINUTE === 0) {
       minutes.push(carved(state) - last);
       last = carved(state);
@@ -391,8 +410,10 @@ export function play(job: PlayJob): Play {
   }
   watch.end();
   const pace = (carved(state) - start) / (seconds / 60);
+  const each = 60 / seconds;
   return {
-    job, minutes, pace, struck: state.abrasives.struck / ((carved(state) - start) * ROWS_PER_METRE * NX),
+    job, minutes, pace, broken: state.abrasives.struck * each, worn: worn * each, lost: lost * each,
+    struck: state.abrasives.struck / ((carved(state) - start) * ROWS_PER_METRE * NX),
     uneven, farthest, streak: streak / (seconds * TICKS_PER_SECOND), step: Number(nanoseconds) / 1e6 / (seconds * TICKS_PER_SECOND),
     best: watch.best, beaches: watch.beaches, shelters, coves,
   };

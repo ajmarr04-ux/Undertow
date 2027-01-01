@@ -7,8 +7,9 @@ import type { GameState } from './state';
 import { STANDS } from './wall';
 
 // The sill: a low ridge along the deep, which the player buys. It is only that the sea bed there is higher. The water, the
-// sand, the stones and the ball meet it as they meet any other floor, and nothing knows of it. It goes with the
-// bed when a sea ends, and rises again on the next coast.
+// sand, the stones and the ball meet it as they meet any other floor. One thing is not in the water of the bay, which has
+// one speed from top to bottom: the undertow along the bed, which turns at the ridge. See stone-steps.ts. The sill goes
+// with the bed when a sea ends, and rises again on the next coast.
 
 // Copies, for speed. See water.ts.
 const WIDTH = NX;

@@ -115,6 +115,8 @@ test('a touch that is taken away leaves the boulder in the hand, from where it c
     // Not while it is carried.
     await expect(button).toBeHidden();
     await hand.cancel();
+    // The browser does not wait until the page has been told of this, as it does for a press that ends.
+    await page.waitForFunction(() => !window.undertow!['carry'].active, undefined, { timeout: 10 * 60_000 });
     await play(page, 6);
     expect(await where(page)).toEqual([0, 0, 1]);
     await expect(button).toBeVisible();

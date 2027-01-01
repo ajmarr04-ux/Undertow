@@ -14,7 +14,7 @@ import { createState, type GameState } from '../../src/sim/state';
 import { statOf } from '../../src/sim/upgrades';
 import { strew } from '../sim/stony-coast';
 import { wrongNumber } from '../sim/wall-coast';
-import { paidBack } from './before-stones';
+import { hashBeforePits, paidBack } from './before-stones';
 import { context, play } from './games';
 
 const MOST = screen.start.maxResonance;
@@ -40,7 +40,8 @@ beforeAll(() => {
   Object.assign(stony.upgrades, { 'moon.mass': 6, 'cliff.salt': 4, 'ball.iron': 1, 'stone.sill': 2, 'stone.sharp': 2 });
   stony.resonance.level = 4;
   strew(stony, { ...content, abrasives: { ...content.abrasives, ball: BALL } }, NX / 2);
-  play(stony, 3, 900);
+  // Long enough for stones to have broken rock.
+  play(stony, 3, 1800);
   text = save(stony);
 }, 10 * 60_000);
 
@@ -210,4 +211,41 @@ it('buys the ball once, and it is there whatever happens to the save', () => {
     if (ball.out === 0) expect(layBall(loaded, BALL, 120, 40)).toBe(true);
     expect(ball.out).toBe(1);
   }
+});
+
+describe('a save of version 14, from before there were Pitted stones', () => {
+  // Written by the code of session 4.13 after a minute of the casual bot in flint chalk, with 97 stones, the ball on the bed
+  // and a sill of two levels. It is never to be written again.
+  const file = (name: string): string => readFileSync(new URL(name, import.meta.url), 'utf8').trim();
+  /** The hash of the state as that code had it. */
+  const SAVED = 2584964065;
+  const LEVELS = {
+    'moon.mass': 4, 'moon.grip': 6, 'cliff.salt': 2, 'boulder.hold': 1, 'ball.iron': 1, 'stone.coarse': 3, 'stone.tough': 2,
+    'stone.sharp': 2, 'stone.sill': 2, 'res.level': 3,
+  };
+
+  it('is the same game to the last bit, with no level of them, and plays on', () => {
+    const old = file('version-14.json');
+    expect([JSON.parse(old).version, VERSION]).toEqual([14, 14]);
+    const save = ok(old);
+    expect(save.progress.upgrades).toEqual(LEVELS);
+    const state = restored(save);
+    expect(state.upgrades['stone.pitted']).toBe(0);
+    expect([state.abrasives.stones.count, state.abrasives.ball.out, state.abrasives.sill]).toEqual([97, 1, 3]);
+    expect(hashBeforePits(state)).toBe(SAVED);
+    play(state, 3, 900);
+    expect(wrongNumber(state)).toBe('');
+  });
+
+  it('keeps a level that is bought then, in the save and in its code', () => {
+    const state = restored(ok(file('version-14.json')));
+    state.gold = 1e4;
+    new Sim(content, state).step({ held: false, moveX: 0, moveZ: 0 }, [{ type: 'buy', id: 'stone.pitted' }]);
+    const again = ok(save(state));
+    expect(again.progress.upgrades).toEqual({ ...LEVELS, 'stone.pitted': 1 });
+    expect(hashState(restored(again))).toBe(hashState(state));
+    const code = readCode(file('version-14.code.txt'), context);
+    if (code.kind !== 'ok') throw new Error(code.kind);
+    expect(code.progress.upgrades).toEqual(LEVELS);
+  });
 });

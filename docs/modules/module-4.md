@@ -192,6 +192,6 @@ Every stone upgrade can be felt, and one is added: stones that the water grips h
 
 **Done when**
 
-- [ ] Each stone upgrade at its highest level carves clearly more, or does clearly something else that a player sees, in flint chalk and in packed clay
-- [ ] First-sea milestones land within 25%
-- [ ] Every upgrade in play is bought by at least one bot player
+- [x] Each stone upgrade at its highest level carves clearly more, or does clearly something else that a player sees, in flint chalk and in packed clay
+- [x] First-sea milestones land within 25%
+- [x] Every upgrade in play is bought by at least one bot player

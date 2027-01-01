@@ -882,6 +882,11 @@ export interface SillContent {
   /** It rises by `rise` once in `everyTicks`, so that the sea above it hardly notices. */
   readonly rise: number;
   readonly everyTicks: number;
+  /**
+   * What it does to the undertow when it is as high as `most`, and in proportion below that: at 1 the water along the bed
+   * runs out no faster than the rest, at 2 it is held back there as much as it was drawn out, and above 2 more than that.
+   */
+  readonly turns: number;
 }
 
 /** Stones that water throws, an iron ball and a sill. */
@@ -977,6 +982,8 @@ export interface AbrasivesContent {
   readonly sill: SillContent;
   /** What sharper edges do, for each 1 of `stone.edge`: they last longer, bite more, and hold a stone to the bed. */
   readonly edge: { readonly lasts: number; readonly bites: number; readonly holds: number };
+  /** What pits do, for each 1 of `stone.grip`: the water has more hold on a stone, and so has the front of a wave. */
+  readonly grip: { readonly drag: number; readonly surge: number };
 }
 
 /**

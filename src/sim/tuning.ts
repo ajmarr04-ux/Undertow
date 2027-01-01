@@ -39,7 +39,9 @@ export function createTuning(content: Content): Tuning {
   const ground = { ...abrasives.bed };
   const ball = { ...abrasives.ball };
   const sill = { ...abrasives.sill };
-  const stones = { ...abrasives, hit, bed: ground, ball, sill };
+  const surge = { ...abrasives.surge };
+  const kinds = abrasives.kinds.map((kind) => ({ ...kind }));
+  const stones = { ...abrasives, hit, bed: ground, ball, sill, surge, kinds };
   const numbers: Content = {
     ...content,
     moon: { ...content.moon, pull, flick },
@@ -102,6 +104,9 @@ export function createTuning(content: Content): Tuning {
     hit.rate = abrasives.hit.rate * (1 + abrasives.edge.bites * edge);
     ground.hold = abrasives.bed.hold * (1 + abrasives.edge.holds * edge);
     ground.roll = abrasives.bed.roll * (1 + abrasives.edge.holds * edge);
+    const grip = stat('stone.grip');
+    surge.share = abrasives.surge.share * (1 + abrasives.grip.surge * grip);
+    for (let k = 0; k < kinds.length; k++) kinds[k]!.drag = abrasives.kinds[k]!.drag * (1 + abrasives.grip.drag * grip);
     sill.high = Math.min(sill.most, abrasives.sill.high + stat('stone.sill'));
     ball.count = Math.min(1, abrasives.ball.count + stat('ball.count'));
     sand.goldValue = content.sand.goldValue * stat('sand.gold') * shelf;

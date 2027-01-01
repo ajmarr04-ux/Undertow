@@ -282,7 +282,8 @@ Stones and other hard things that the water throws at the cliff. **Only water mo
 | Coarse breaks | Falls leave more of their rock as stones, and less as sand |
 | Tough stones | Stones wear more slowly |
 | Sharp edges | Stones keep their edge longer. They bite more, but roll less far |
-| Sill | A low ridge along the deep that turns some stones back |
+| Pitted stones | The water has a better grip on stones. Waves throw them harder, but they also wear sooner and are carried off farther |
+| Sill | A low ridge along the deep that turns some stones back, and turns the undertow that draws them out along the bed |
 
 **What should arise by itself.** These are the reason for the system. Each must come from the rules above, with no code that knows its name, and each is measured in ordinary play over at least four coasts. The trial column is what was measured on 2026-12-29.
 
@@ -323,10 +324,11 @@ All values live in `src/content/*.json`. Costs follow base × growth^level. Thes
 | `boulder.hold` | Boulder hand | +1 placed boulder | 5 | 50 gold × 2.3 | Wave focusing |
 | `boulder.smooth` | Smooth stone | Focused waves +10% | 5 | 15 pearls × 1.8 | Basalt |
 | `ball.iron` | Iron ball | One iron ball, kept for good | 1 | 120 gold | Craters in the cliff |
-| `stone.coarse` | Coarse breaks | Stones from falls +20% | 5 | 2.5k sand × 2.6 | Tools and beaches |
-| `stone.tough` | Tough stones | Stones wear 15% more slowly | 5 | 4k sand × 2.6 | |
-| `stone.sharp` | Sharp edges | Edges last 20% longer and bite 10% more, but roll less far | 5 | 60 gold × 2.2 | |
-| `stone.sill` | Sill | A ridge along the deep, 1.5 voxels higher | 3 | 150 gold × 2.4 | Stones stay in the bay |
+| `stone.coarse` | Coarse breaks | Stones from falls +30% | 5 | 2.5k sand × 2.6 | Tools and beaches |
+| `stone.tough` | Tough stones | Stones wear 30% more slowly | 5 | 4k sand × 2.6 | |
+| `stone.sharp` | Sharp edges | Edges last 20% longer and bite 50% more, but roll less far | 5 | 60 gold × 2.2 | |
+| `stone.pitted` | Pitted stones | Water drags stones 40% harder and waves throw them 14% harder, but they leave sooner | 5 | 45 gold × 1.12 | |
+| `stone.sill` | Sill | A ridge along the deep, 1.5 voxels higher, that weakens the undertow along the bed | 3 | 150 gold × 2.4 | Stones stay in the bay |
 | `reef.seed` | Reef seed | +1 reef | 5 | 80 gold × 2.5 | Pearls |
 | `reef.lime` | Lime | Reefs grow 25% faster from passing sand | 5 | 120 gold × 2 | |
 | `reef.spill` | Living reef | Chipped pieces seed small new reefs | 1 | 90 pearls | |

@@ -14,7 +14,7 @@ import { createTuning } from '../../src/sim/tuning';
 import { playOnBeat, stayer } from './players';
 import { put } from './stony-coast';
 
-// What the four upgrades of spec 6.9 change in a sim that runs.
+// What the five upgrades of spec 6.9 change in a sim that runs.
 
 const FLINT_CHALK = 220;
 const HOLD = { held: true, moveX: 0, moveZ: 0 };
@@ -150,6 +150,52 @@ describe('Sharp edges', () => {
     console.log(`rolled ${none.toFixed(1)} columns in 1.5 s, ${all.toFixed(1)} with all levels`);
     expect(none).toBeGreaterThan(2);
     expect(all).toBeLessThan(none * 0.85);
+  });
+});
+
+describe('Pitted stones', () => {
+  const kind = content.abrasives.kinds[0]!;
+  /** How fast 20 flints go and how far they have come after `steps` in water that begins to run all at once. */
+  const carried = (level: number, alongZ: number, steps: number): { speed: number; way: number } => {
+    const from = bareOf(having({ 'stone.pitted': level }));
+    const state = createState(from, 1, FLINT_CHALK);
+    for (let k = 0; k < 20; k++) put(state, from, 60.5 + 4 * k, 28.5, { size: 2 });
+    const { stones } = state.abrasives;
+    run(state, 0, 0);
+    stepAbrasives(state, from);
+    for (let t = 0; t < steps; t++) {
+      state.tick++;
+      run(state, 0, alongZ);
+      stepAbrasives(state, from);
+    }
+    const mean = (list: readonly number[]): number => list.reduce((sum, one) => sum + one, 0) / list.length;
+    return {
+      speed: Math.abs(mean([...stones.alongZ.subarray(0, 20)])), way: Math.abs(mean([...stones.z.subarray(0, 20)]) - 28.5),
+    };
+  };
+
+  it('are gripped harder by the water with each level, whatever kind they are', () => {
+    const drags = [0, 1, most('stone.pitted')].map((level) => having({ 'stone.pitted': level }).abrasives.kinds.map(({ drag }) => drag));
+    expect(drags[0]).toEqual(content.abrasives.kinds.map(({ drag }) => drag));
+    drags[0]!.forEach((drag, k) => {
+      expect(drags[1]![k]!).toBeGreaterThan(drag);
+      expect(drags[2]![k]!).toBeGreaterThan(drag * 1.5);
+    });
+    // The content itself stays as it is.
+    expect(kind.drag).toBe(drags[0]![0]);
+  });
+
+  it('are thrown harder by the front of the same wave', () => {
+    const [none, one, all] = [0, 1, most('stone.pitted')].map((level) => carried(level, 16, 2).speed) as [number, number, number];
+    console.log(`thrown at ${none.toFixed(1)}, ${one.toFixed(1)} with one level, ${all.toFixed(1)} with all`);
+    expect(one).toBeGreaterThan(none);
+    expect(all).toBeGreaterThan(none * 1.25);
+  });
+
+  it('are carried off farther by the same water on its way out', () => {
+    const [none, all] = [0, most('stone.pitted')].map((level) => carried(level, -14, 45).way) as [number, number];
+    console.log(`carried ${none.toFixed(1)} rows out in 45 steps, ${all.toFixed(1)} with all levels`);
+    expect(all).toBeGreaterThan(none * 1.25);
   });
 });
 

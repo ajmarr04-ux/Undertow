@@ -6,9 +6,8 @@ import { readCode, writeCode } from '../../src/save/code';
 import { withoutCrabs } from '../../src/save/crabs';
 import { readSave, VERSION, writeSave, type Save } from '../../src/save/format';
 import { newProgress, restoreGame, type Progress } from '../../src/save/progress';
-import { hashState } from '../../src/sim/hash';
 import { createState, type GameState } from '../../src/sim/state';
-import { paidBack } from './before-stones';
+import { hashBeforePits, paidBack } from './before-stones';
 import { context, play } from './games';
 
 // Crabs left the game in session 4.13. Saves and codes from before that give back what the player paid for them.
@@ -35,6 +34,8 @@ describe('a save of version 13', () => {
   const PAID = 15 + 30 + 45 + 67.5 + 60;
   /** The hash of the state without crabs and trails and with the gold, worked out by the code that wrote the file. */
   const WITHOUT = 2333879006;
+  // That code had no Pitted stones yet.
+  const hashState = hashBeforePits;
 
   it('gives back exactly the gold that crabs cost, and keeps all else', () => {
     expect([old.version, old.crabs?.length]).toEqual([13, 1]);

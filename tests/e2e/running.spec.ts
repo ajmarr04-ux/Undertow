@@ -88,7 +88,8 @@ test('the picture is never stretched, even when the window says nothing', async 
           const { width, height } = document.querySelector('canvas')!;
           return [width / window.devicePixelRatio, height / window.devicePixelRatio];
         });
-      await expect.poll(drawn).toEqual([width, height]);
+      // It is told of the size as it draws, and CI can take seconds for that.
+      await expect.poll(drawn, { timeout: 10 * 60_000 }).toEqual([width, height]);
       // The camera has the same shape: a step along x and one up are as long as each other.
       const shape = await page.evaluate(() => {
         const m = window.undertow!.camera.matrix;

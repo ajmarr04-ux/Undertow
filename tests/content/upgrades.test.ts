@@ -45,7 +45,7 @@ describe('the upgrades file', () => {
 
   it('holds every row of section 7, the phase upgrades too', () => {
     const rows = specRows();
-    expect(rows).toHaveLength(41);
+    expect(rows).toHaveLength(42);
     expect((JSON.parse(real) as File).list.map(({ id, name }) => ({ id, name }))).toEqual(rows);
   });
 

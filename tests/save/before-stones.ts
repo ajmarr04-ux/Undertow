@@ -45,6 +45,13 @@ export function hashBeforeStones(
   } as unknown as GameState);
 }
 
+/** The hash that the code from before session 4.14 gives for this state: without the row of the shop that it brought. */
+export function hashBeforePits(state: GameState): number {
+  const { 'stone.pitted': pits, ...upgrades } = state.upgrades;
+  if (pits !== 0) throw new Error('its stones are pitted');
+  return hashState({ ...state, upgrades });
+}
+
 /** What each level of the three that were in the shop cost when crabs left the game, in session 4.13. */
 const PAID = [['crab.count', 15, 1.2], ['crab.carry', 30, 1.5], ['crab.grip', 60, 1.4]] as const;
 

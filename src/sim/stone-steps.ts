@@ -130,7 +130,9 @@ function stepStones(state: GameState, content: Content): void {
   const { abrasives } = state;
   const { stones, raised } = abrasives;
   const numbers = content.abrasives;
-  const { kinds, gravity, undertow, lift, surge, bed: ground, pile, least, grind, hit: { bounce } } = numbers;
+  const { kinds, gravity, lift, surge, bed: ground, pile, least, grind, hit: { bounce }, sill } = numbers;
+  // The water that runs out along the bed meets the sill.
+  const undertow = numbers.undertow * (1 - (sill.turns * abrasives.sill) / sill.most);
   const { maxSpeed } = content.water;
   const { rock, sand, bed, water, flowX, flowZ } = world;
   const { x, y, z, alongX, alongZ, up, wasX, wasZ, size, age, rests } = stones;

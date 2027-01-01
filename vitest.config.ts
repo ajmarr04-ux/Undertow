@@ -5,6 +5,7 @@ import { defineConfig } from 'vitest/config';
 const WHOLE_MACHINE = [
   'tests/bot/emergence.test.ts',
   'tests/bot/pace.test.ts',
+  'tests/bot/stone-levels.test.ts',
   'tests/sim/abrasives-wild.test.ts',
   'tests/sim/crossings.test.ts',
   'tests/sim/even-coast.test.ts',

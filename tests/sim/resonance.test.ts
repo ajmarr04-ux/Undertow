@@ -127,7 +127,8 @@ it('is the prototype step by step, on coasts it never had', () => {
     const old = prototypeRhythm(world, level);
     const resonance = newResonance(level);
     const count = { hit: 0, miss: 0, fade: 0 };
-    for (let tick = 1; tick <= 3600; tick++) {
+    // Long enough for a streak to fade on each of them: in a minute one coast in four has none that does.
+    for (let tick = 1; tick <= 7200; tick++) {
       // On the beat for a streak, then still while it fades, then anything.
       const part = tick % 1800;
       const row = part < 900 ? (Math.floor(tick / 72) % 2 ? 11 : 45) : moon.targetZ;

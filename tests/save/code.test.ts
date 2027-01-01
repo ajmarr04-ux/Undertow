@@ -13,7 +13,7 @@ const UPGRADES = [
   'reef.spill', 'kelp.patch', 'kelp.glow', 'memory.unlock', 'memory.keep', 'memory.sleep',
   'second.moon', 'second.mass', 'glass.ring', 'town.salvage', 'town.raft', 'town.wall',
   'town.wheel', 'town.gate', 'flick.glide', 'dip.deep', 'dip.keep', 'ph.sand', 'ph.start',
-  'ph.map', 'ph.third', 'ball.iron', 'stone.coarse', 'stone.tough', 'stone.sharp', 'stone.sill',
+  'ph.map', 'ph.third', 'ball.iron', 'stone.coarse', 'stone.tough', 'stone.sharp', 'stone.pitted', 'stone.sill',
 ];
 
 /** More than any game can hold: everything bought to level 1000, every keepsake, huge sums. */

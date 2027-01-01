@@ -174,7 +174,7 @@ describe('the shop', () => {
     state.sand = 22_840;
     expect(ofMemory()).toEqual(['memory.unlock']);
     expect(offer('memory.unlock')).toMatchObject({
-      system: 'moon', price: 5000, currency: 'sand', affordable: true, now: 0, next: content.memory.swings, max: 1,
+      system: 'moon', price: 6000, currency: 'sand', affordable: true, now: 0, next: content.memory.swings, max: 1,
     });
     state.sand = 1e6;
     expect(ofMemory()).toEqual(['memory.unlock']);

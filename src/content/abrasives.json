@@ -2,16 +2,16 @@
   "most": 250,
   "least": 0.5,
   "gravity": 40,
-  "undertow": 0.03,
+  "undertow": 0.06,
   "lift": { "rate": 0.12, "reach": 3 },
-  "surge": { "from": 8, "least": 1, "share": 2.4, "up": 0.6, "highest": 36 },
-  "bed": { "slack": 0.1, "hold": 0.8, "roll": 0.5, "climb": 1, "bounce": 0.35 },
-  "hit": { "least": 4, "breaks": 10, "rate": 0.005, "plane": 0.6, "bounce": 0.4, "wear": 0.02, "dulls": 1, "chip": 0.04, "clear": 4 },
-  "grind": 0.0004,
-  "pile": { "pack": 0.75, "slows": 60, "sides": 1, "shelter": 0.75, "wedge": 4, "catches": 0.08 },
+  "surge": { "from": 8, "least": 1, "share": 2.8, "up": 0.6, "highest": 36 },
+  "bed": { "slack": 0.1, "hold": 0.7, "roll": 0.42, "climb": 1, "bounce": 0.35 },
+  "hit": { "least": 4, "breaks": 10, "rate": 0.0025, "plane": 0.6, "bounce": 0.4, "wear": 0.25, "dulls": 1, "chip": 0.04, "clear": 4 },
+  "grind": 0.006,
+  "pile": { "pack": 0.75, "slows": 60, "sides": 1, "shelter": 0.75, "wedge": 5, "catches": 0.08 },
   "kinds": [
     {
-      "id": "flint", "density": 2.6, "soaks": 0, "soaked": 2.6, "drag": 1, "hardness": 14, "blunt": 0.35, "dulls": 2, "sand": 0.25,
+      "id": "flint", "density": 2.6, "soaks": 0, "soaked": 2.6, "drag": 1, "hardness": 14, "blunt": 0.35, "dulls": 2, "sand": 0.1,
       "colour": [0.13, 0.15, 0.24], "rind": [0.93, 0.94, 0.96]
     },
     {
@@ -26,18 +26,19 @@
   "veins": { "sizeX": 13, "sizeZ": 9, "shiftX": 70, "shiftZ": 20, "from": 0.45, "full": 0.75, "least": 0.12 },
   "rocks": {
     "chalk": { "kind": "rubble", "chance": 0.03, "size": { "min": 1, "span": 0.9 }, "crowd": 50, "vein": 0 },
-    "flint-chalk": { "kind": "flint", "chance": 0.2, "size": { "min": 1.3, "span": 1.1 }, "crowd": 50, "vein": 1 },
-    "packed-clay": { "kind": "flint", "chance": 0.2, "size": { "min": 1.3, "span": 1.1 }, "crowd": 1, "vein": 0.6 }
+    "flint-chalk": { "kind": "flint", "chance": 0.11, "size": { "min": 2, "span": 1.1 }, "crowd": 50, "vein": 1 },
+    "packed-clay": { "kind": "flint", "chance": 0.1, "size": { "min": 2, "span": 1.1 }, "crowd": 1, "vein": 0.6 }
   },
   "richer": 1,
   "share": 0.9,
   "drift": { "kind": "pumice", "seconds": { "min": 6, "span": 10 }, "count": { "min": 1, "span": 3 }, "size": { "min": 1.2, "span": 0.8 }, "row": 8, "spread": 5 },
   "ball": {
-    "count": 0, "wide": 7, "density": 6, "drag": 0.4, "wakes": 18, "surge": 12, "roll": 0.25, "climb": 1.5, "bounce": 0.3, "rate": 0.0035, "hardness": 40,
+    "count": 0, "wide": 7, "density": 6, "drag": 0.4, "wakes": 18, "surge": 16, "roll": 0.25, "climb": 1.5, "bounce": 0.3, "rate": 0.0035, "hardness": 40,
     "near": 3,
     "colour": [0.27, 0.3, 0.36], "rust": [0.56, 0.29, 0.17]
   },
-  "sill": { "high": 0, "most": 4.5, "from": 4, "shape": [0.33, 0.67, 1, 1], "rise": 0.0625, "everyTicks": 6 },
-  "edge": { "lasts": 1, "bites": 0.5, "holds": 1.5 },
+  "sill": { "high": 0, "most": 4.5, "from": 4, "shape": [0.33, 0.67, 1, 1], "rise": 0.0625, "everyTicks": 6, "turns": 3 },
+  "edge": { "lasts": 1, "bites": 2.5, "holds": 1.5 },
+  "grip": { "drag": 2, "surge": 0.7 },
   "look": { "grows": 1.25, "above": 2, "throughWater": 0.8, "nodules": 0.55 }
 }
