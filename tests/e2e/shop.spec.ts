@@ -7,6 +7,8 @@ test.describe.configure({ timeout: 20 * 60_000 });
 test.use({ viewport: { width: 390, height: 760 } });
 
 const OWN = 'debug=paused&save';
+/** 10 m into the second sea, where there is a button for everything. */
+const SECOND_SEA = 'debug=paused&metres=370';
 const KEY = 'undertow.save';
 const ready = (page: Page) => expect(page.locator('#app')).toHaveAttribute('data-ready', 'true');
 
@@ -267,13 +269,14 @@ for (const [width, height] of [
 ] as const) {
   test(`the shop meets nothing and leaves the coast at ${width} by ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await withGame(page, 'debug=paused', async () => {
-      // With a boulder and a seed in the hand, and pearls.
+    await withGame(page, SECOND_SEA, async () => {
+      // With a boulder, a seed and kelp in the hand, and pearls.
       await page.evaluate(() => {
         const { placed } = window.undertow!.state;
         placed.seen = true;
         placed.hand = 1;
         window.undertow!.state.upgrades['reef.seed'] = 1;
+        window.undertow!.state.upgrades['kelp.patch'] = 1;
         window.undertow!.state.pearls = 1234;
         // One step makes the numbers of the game know.
         window.undertow!.step({ held: true, moveX: 0, moveZ: 0 });
@@ -283,11 +286,12 @@ for (const [width, height] of [
       type Box = Awaited<ReturnType<typeof box>>;
       const apart = (a: Box, b: Box): boolean =>
         a.x >= b.x + b.width || b.x >= a.x + a.width || a.y >= b.y + b.height || b.y >= a.y + a.height;
-      // Six buttons, with the reefs, beside the save button or in two rows.
+      // Seven buttons, with the reefs and the kelp, beside the save button or in two rows.
       await expect(system(page, 'reef')).toBeVisible();
+      await expect(system(page, 'kelp')).toBeVisible();
       const buttons = [
-        ...['moon', 'resonance', 'cliff', 'sand', 'boulders', 'reef'].map((s) => `#systems [data-system="${s}"]`),
-        '#save', '.turn.left', '.turn.right', '#hand', '#seeds',
+        ...['moon', 'resonance', 'cliff', 'sand', 'boulders', 'reef', 'kelp'].map((s) => `#systems [data-system="${s}"]`),
+        '#save', '.turn.left', '.turn.right', '#hand', '#seeds', '#kelp',
       ];
       const words = ['header #sand', 'header #gold', 'header #distance', 'header #pearls'];
       const check = async (selectors: string[], within: { width: number; height: number }) => {
@@ -364,10 +368,11 @@ for (const [width, height] of [
 ] as const) {
   test(`the system buttons keep clear of the other panels at ${width} by ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await withGame(page, 'debug=paused', async () => {
+    await withGame(page, SECOND_SEA, async () => {
       await page.evaluate(() => (window.undertow!.state.placed.seen = true));
       await give(page, 1e8, 1e4);
       await expect(system(page, 'reef')).toBeVisible();
+      await expect(system(page, 'kelp')).toBeVisible();
       /** Whether no system button that is seen lies under or over what `selector` names. */
       const clear = (selector: string) =>
         page.evaluate((selector) => {

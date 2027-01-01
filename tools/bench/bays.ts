@@ -7,6 +7,7 @@ import type { Content } from '../../src/sim/content';
 import { LANTERN_ARRAYS, LIVED_IN, putUp } from '../../src/sim/hamlets';
 import { buildJetty, liftJetties } from '../../src/sim/jetties';
 import { layerAtDepth } from '../../src/sim/land';
+import { kelpInHand, plantKelp } from '../../src/sim/kelp';
 import { Sim } from '../../src/sim/sim';
 import { putDown } from '../../src/sim/placed';
 import { growTo, plant, sandForHeight } from '../../src/sim/reefs';
@@ -28,6 +29,8 @@ const REEF_LEVELS = { 'reef.seed': content.reef.most, 'reef.lime': 5, 'reef.spil
 const HAMLETS = { leaving: { k: 4, row: 62 }, building: { k: 3, row: 78 }, pace: 0.15 } as const;
 /** The iron ball, and the row before the middle where it lies at first. */
 const BALL = { levels: { 'ball.iron': 1 }, row: 44 } as const;
+/** Where all the kelp there can be is planted, beside the moon, between the reefs and the cliff and before the boulders. */
+const KELP = { places: [[-36, 44], [-21, 44], [-7, 46], [7, 46], [36, 44], [50, 44]], levels: { 'kelp.patch': 6, 'kelp.glow': 4 } } as const;
 /** A streak of up to 16 steps, which is a multiplier of up to ×5. */
 const RESONANCE = 4;
 
@@ -135,6 +138,19 @@ export class Bay {
       addStone(this.sim.state, 0);
     }
     return missing;
+  }
+
+  /** Plants all the kelp there can be, grown and with all it can store. Returns how many patches stand. */
+  sow(): number {
+    const { sim } = this;
+    const { state } = sim;
+    Object.assign(state.upgrades, KELP.levels);
+    this.step();
+    const { kelp: numbers } = sim.numbers;
+    for (const [aside, row] of KELP.places) if (kelpInHand(state, numbers) > 0) plantKelp(state, numbers, NX / 2 + aside, row);
+    state.kelp.grown.fill(1, 0, state.kelp.count);
+    state.kelp.charge.fill(numbers.charge.most, 0, state.kelp.count);
+    return state.kelp.count;
   }
 
   /** Puts buildings on the coast until there are as many as there can be. Returns how many there are. */

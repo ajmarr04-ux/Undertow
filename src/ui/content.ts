@@ -98,6 +98,13 @@ export interface ScreenContent {
       readonly kept: string;
       readonly washed: string;
     };
+    /** The same about kelp. */
+    readonly kelp: {
+      readonly hand: string;
+      readonly noRoom: string;
+      readonly kept: string;
+      readonly returned: string;
+    };
     /** The same about the iron ball. */
     readonly ball: {
       readonly hand: string;

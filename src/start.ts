@@ -14,6 +14,8 @@ export interface StartOptions {
   readonly wall?: true;
   /** Begins farther on, with stones on the bed and the iron ball. See stones.ts. */
   readonly abrasives?: true;
+  /** The player has so many patches of kelp in the hand. Left out for none. */
+  readonly kelp?: number;
   /** Puts the game at `window.undertow`. */
   readonly debug: boolean;
   /** The clock does not run until the game is told to. */
@@ -24,12 +26,13 @@ function wholeNumber(text: string | null, otherwise: number): number {
   return text !== null && /^\d{1,9}$/.test(text) ? Number(text) : otherwise;
 }
 
-/** Reads `?seed=`, `?resonance=`, `?metres=`, `?buildings=`, `?wall`, `?abrasives`, `?debug` and `?debug=paused`. What makes no sense is left out. */
+/** Reads `?seed=`, `?resonance=`, `?metres=`, `?buildings=`, `?wall`, `?abrasives`, `?kelp=`, `?debug` and `?debug=paused`. What makes no sense is left out. */
 export function readStartOptions(search: string): StartOptions {
   const params = new URLSearchParams(search);
   const { seed, maxResonance } = screen.start;
   const metres = wholeNumber(params.get('metres'), 0);
   const buildings = wholeNumber(params.get('buildings'), 0);
+  const kelp = wholeNumber(params.get('kelp'), 0);
   return {
     seed: wholeNumber(params.get('seed'), seed),
     resonance: Math.min(maxResonance, wholeNumber(params.get('resonance'), 0)),
@@ -37,6 +40,7 @@ export function readStartOptions(search: string): StartOptions {
     ...(buildings > 0 && { buildings }),
     ...(params.has('wall') && { wall: true as const }),
     ...(params.has('abrasives') && { abrasives: true as const }),
+    ...(kelp > 0 && { kelp }),
     debug: params.has('debug'),
     paused: params.get('debug') === 'paused',
   };
@@ -50,7 +54,7 @@ export function readStartOptions(search: string): StartOptions {
 export function usesSave(search: string): boolean {
   const params = new URLSearchParams(search);
   if (params.has('abrasives')) return false;
-  return params.has('save') || !['seed', 'resonance', 'metres', 'buildings', 'wall', 'debug'].some((k) => params.has(k));
+  return params.has('save') || !['seed', 'resonance', 'metres', 'buildings', 'wall', 'kelp', 'debug'].some((k) => params.has(k));
 }
 
 /** The sea that is so many metres from the first coastline of `first`, and the rows its coast has been carved there. */

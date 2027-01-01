@@ -25,6 +25,8 @@ const ROUNDING = 1e-6;
 
 export function isOpen(state: GameState, content: UpgradesContent, { id, shop }: Upgrade): boolean {
   if (!shop) return false;
+  // The tools of a sea are there from that sea on.
+  if (state.sea < (shop.opens.sea ?? 0)) return false;
   // What has been bought once is always there.
   if (levelOf(state, id) > 0) return true;
   const { earned = {}, levels = {}, boulder = false } = shop.opens;

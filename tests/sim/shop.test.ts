@@ -43,6 +43,24 @@ describe('the shop', () => {
     expect(open(state)).toEqual([...MODULE_3, ...BALL, ...MEMORY]);
   });
 
+  it('offers kelp from the second sea on, whatever has been earned', () => {
+    const kelp = (state: GameState): string[] => open(state).filter((id) => id.startsWith('kelp.'));
+    const state = rich();
+    expect(kelp(state)).toEqual([]);
+    state.sea = 1;
+    expect(kelp(state)).toEqual(['kelp.patch']);
+    expect(offersOf(state, upgrades).find(({ id }) => id === 'kelp.patch')).toMatchObject({
+      system: 'kelp', price: 100, currency: 'gold', now: 0, next: 1, max: 6,
+    });
+    buy(state, upgrades, 'kelp.patch');
+    expect(kelp(state)).toEqual(['kelp.patch', 'kelp.glow']);
+    expect(offersOf(state, upgrades).find(({ id }) => id === 'kelp.glow')).toMatchObject({
+      system: 'kelp', price: 25, currency: 'pearls', now: 0, next: 50, max: 4,
+    });
+    state.sea = 2;
+    expect(kelp(state)).toEqual(['kelp.patch', 'kelp.glow']);
+  });
+
   it('opens rows one by one as sand and gold are earned', () => {
     const state = createState(content, 0);
     state.sand = 29.9;

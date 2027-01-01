@@ -342,9 +342,24 @@ header b {
   color: #aab3c9;
 }
 
+/* Over the seeds. */
+#kelp {
+  left: max(8px, env(safe-area-inset-left));
+  margin-bottom: 56px;
+  color: #a9d46a;
+}
+
 #seeds {
   left: max(8px, env(safe-area-inset-left));
   color: #ff9aa2;
+}
+
+/* In a low window the sand stands over the seeds, so there the kelp is beside them. */
+@media (max-height: 600px) {
+  #kelp {
+    left: calc(max(8px, env(safe-area-inset-left)) + 56px);
+    margin-bottom: 0;
+  }
 }
 
 .hand[hidden],

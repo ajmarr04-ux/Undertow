@@ -10,6 +10,9 @@ import { stepFlick } from './flick';
 import type { Finds } from './keepsakes';
 import { createHamletNews, stepHamlets, type HamletNews } from './hamlets';
 import { breakPosts, slowWater } from './jetties';
+import {
+  clearInKelp, createKelpNews, liftKelp, plantKelp, slowInKelp, stepKelp, type KelpNews,
+} from './kelp';
 import { holdStreak, recordSwing, repeatSwing } from './memory';
 import { stepMoon, strengthOf, type MoonInput } from './moon';
 import { multiplierOf, stepResonance, type Beat } from './resonance';
@@ -70,7 +73,15 @@ export interface BallCommand {
   readonly z: number;
 }
 
-export type Command = BuyCommand | LiftCommand | PlaceCommand | PlantCommand | UprootCommand | BallCommand;
+/** Plants a patch of kelp from the hand, or takes the one there into the hand. See kelp.ts. */
+export interface KelpCommand {
+  readonly type: 'plantKelp' | 'liftKelp';
+  readonly x: number;
+  readonly z: number;
+}
+
+export type Command =
+  | BuyCommand | LiftCommand | PlaceCommand | PlantCommand | UprootCommand | BallCommand | KelpCommand;
 
 /** One level of the upgrade `id` has been bought, and it now has `level`. */
 export interface BuyEvent {
@@ -123,6 +134,22 @@ export interface BallEvent {
   readonly type: 'ballLifted' | 'ballPlaced' | 'ballRefused' | 'ballReturned';
 }
 
+/**
+ * The same as with a boulder has happened to a patch of kelp. One also returns to the hand when rock comes to lie on it.
+ * Or water has torn some of it loose (`kelpTorn`).
+ */
+export interface KelpEvent {
+  readonly type: 'kelpLifted' | 'kelpPlanted' | 'kelpRefused' | 'kelpReturned' | 'kelpTorn';
+}
+
+/** A crest has released the charge of the kelp at column `x`, row `z`, and `steps` is how long the streak is now. */
+export interface GlowEvent {
+  readonly type: 'glow';
+  readonly steps: number;
+  readonly x: number;
+  readonly z: number;
+}
+
 /** Reefs have made `pearls` in this step. A hard surge has chipped `chips` of them. */
 export interface PearlEvent {
   readonly type: 'pearl';
@@ -170,7 +197,7 @@ export interface SeaEvent {
 /** Something that happened, for the UI, audio and hints. */
 export type SimEvent =
   | BuyEvent | SlabEvent | LayerEvent | RhythmEvent | BoulderEvent | SeedEvent | PearlEvent | HamletEvent
-  | KeepsakeEvent | WallEvent | SeaEvent | BallEvent;
+  | KeepsakeEvent | WallEvent | SeaEvent | BallEvent | KelpEvent | GlowEvent;
 
 const LIFTED: BoulderEvent = { type: 'lifted' };
 const PLACED: BoulderEvent = { type: 'placed' };
@@ -185,6 +212,12 @@ const BALL_LIFTED: BallEvent = { type: 'ballLifted' };
 const BALL_PLACED: BallEvent = { type: 'ballPlaced' };
 const BALL_REFUSED: BallEvent = { type: 'ballRefused' };
 const BALL_RETURNED: BallEvent = { type: 'ballReturned' };
+
+const KELP_LIFTED: KelpEvent = { type: 'kelpLifted' };
+const KELP_PLANTED: KelpEvent = { type: 'kelpPlanted' };
+const KELP_REFUSED: KelpEvent = { type: 'kelpRefused' };
+const KELP_RETURNED: KelpEvent = { type: 'kelpReturned' };
+const KELP_TORN: KelpEvent = { type: 'kelpTorn' };
 
 type Writable<T> = { -readonly [K in keyof T]: T[K] };
 
@@ -207,6 +240,7 @@ export class Sim {
   private readonly layerEvent: Writable<LayerEvent> = { type: 'layer', layer: 0 };
   private readonly rhythmEvent: Writable<RhythmEvent> = { type: 'hit', steps: 0 };
   private readonly pearlEvent: Writable<PearlEvent> = { type: 'pearl', pearls: 0, chips: 0, x: 0, z: 0 };
+  private readonly glowEvent: Writable<GlowEvent> = { type: 'glow', steps: 0, x: 0, z: 0 };
   private readonly bellEvent: Writable<HamletEvent> = { type: 'bell', hamlet: 0 };
   private readonly leftEvent: Writable<HamletEvent> = { type: 'left', hamlet: 0 };
   private readonly fallenEvent: Writable<HamletEvent> = { type: 'fallen', hamlet: 0 };
@@ -218,6 +252,7 @@ export class Sim {
   /** As many as a step can find. */
   private readonly keepsakeEvents: readonly Writable<KeepsakeEvent>[];
   private readonly reefNews: ReefNews = createReefNews();
+  private readonly kelpNews: KelpNews = createKelpNews();
   // One for each upgrade, as several can be bought in a step.
   private readonly buyEvents: readonly Writable<BuyEvent>[];
 
@@ -270,6 +305,7 @@ export class Sim {
     for (let k = 0; k < commands.length; k++) this.carry(commands[k]!, content);
     const hand = state.placed.hand;
     const planted = plantedSeeds(state);
+    const standing = state.kelp.count;
     const { abrasives } = state;
     const ballOut = abrasives.ball.out === 1;
     // Nothing sleeps while the wall falls and the next coast comes in.
@@ -286,12 +322,14 @@ export class Sim {
     const strength = strengthOf(pull, state.multiplier);
     aimBeams(state, content.boulders, this.beams);
     slowWater(state, content.hamlets);
+    slowInKelp(state, content.kelp);
     aimSwell(state, content, this.swell);
     stepWater(
       state.world, state.moon, content.water, pull, strength, this.waterScratch, awake, this.beams, basin, this.swell,
     );
     rollPlaced(state, content.boulders);
     stepCloud(state.world, content.cloud, content.water, this.cloudScratch, basin.rows);
+    clearInKelp(state, content.kelp, content.cloud.least);
     // Of the moon, resonance is told only the column to measure the slosh time at, and whether the streak is held.
     const column = Math.max(0, Math.min(NX - 1, Math.round(state.moon.x)));
     holdStreak(state, memory, content.resonance.streak.stepsPerLevel);
@@ -311,6 +349,16 @@ export class Sim {
       pearlEvent.x = reefNews.x;
       pearlEvent.z = reefNews.z;
       events.push(pearlEvent);
+    }
+    const { kelpNews, glowEvent } = this;
+    stepKelp(state, content, repeats, kelpNews);
+    if (kelpNews.torn > 0) events.push(KELP_TORN);
+    if (kelpNews.steps > 0) {
+      state.multiplier = multiplierOf(resonance, content.resonance);
+      glowEvent.steps = resonance.steps;
+      glowEvent.x = kelpNews.x;
+      glowEvent.z = kelpNews.z;
+      events.push(glowEvent);
     }
     // What falls with the wall is not worn any more.
     if (state.crossing.stage !== FALLS) stepErosion(state, content, awake);
@@ -352,6 +400,7 @@ export class Sim {
     this.cross(content, beat);
     if (state.placed.hand > hand) events.push(RETURNED);
     if (plantedSeeds(state) < planted) events.push(WASHED);
+    if (state.kelp.count < standing) events.push(KELP_RETURNED);
     if (ballOut && abrasives.ball.out === 0) events.push(BALL_RETURNED);
     countCalm(state, content, this.waterScratch, awake, basin);
     return events;
@@ -384,7 +433,7 @@ export class Sim {
     events.push(seaEvent);
   }
 
-  private carry(command: Command, { boulders, reef, abrasives }: Content): void {
+  private carry(command: Command, { boulders, reef, abrasives, kelp }: Content): void {
     const { state, events } = this;
     if (command.type === 'lift') {
       if (pickUp(state, boulders, command.x, command.z)) events.push(LIFTED);
@@ -398,6 +447,10 @@ export class Sim {
       if (liftBall(state, abrasives.ball, command.x, command.z)) events.push(BALL_LIFTED);
     } else if (command.type === 'placeBall') {
       events.push(layBall(state, abrasives.ball, command.x, command.z) ? BALL_PLACED : BALL_REFUSED);
+    } else if (command.type === 'liftKelp') {
+      if (liftKelp(state, command.x, command.z)) events.push(KELP_LIFTED);
+    } else if (command.type === 'plantKelp') {
+      events.push(plantKelp(state, kelp, command.x, command.z) ? KELP_PLANTED : KELP_REFUSED);
     }
   }
 

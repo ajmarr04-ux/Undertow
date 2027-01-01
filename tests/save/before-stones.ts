@@ -28,7 +28,8 @@ const CRAB_IDS = ['crab.count', 'crab.carry', 'crab.grip', 'crab.surf', 'ph.crab
 export function hashBeforeStones(
   state: Partial<GameState>, levels: Readonly<Record<string, number>> = {}, crabs: readonly (readonly number[])[] = [],
 ): number {
-  const { abrasives, upgrades, ...rest } = state as GameState;
+  const { abrasives, upgrades, kelp, ...rest } = state as GameState;
+  if (kelp.count > 0) throw new Error('it has kelp');
   if (abrasives.stones.count > 0 || abrasives.sill > 1e-3) throw new Error('it has stones or a sill');
   const old = Object.fromEntries(CRAB.map(([name, Numbers], n) => {
     const list = new Numbers(ROOM);
@@ -49,7 +50,14 @@ export function hashBeforeStones(
 export function hashBeforePits(state: GameState): number {
   const { 'stone.pitted': pits, ...upgrades } = state.upgrades;
   if (pits !== 0) throw new Error('its stones are pitted');
-  return hashState({ ...state, upgrades });
+  return hashBeforeKelp({ ...state, upgrades });
+}
+
+/** The hash that the code from before session 5.2 gives for this state: without the list of kelp. */
+export function hashBeforeKelp(state: GameState): number {
+  const { kelp, ...rest } = state;
+  if (kelp.count > 0) throw new Error('it has kelp');
+  return hashState(rest as GameState);
 }
 
 /** What each level of the three that were in the shop cost when crabs left the game, in session 4.13. */

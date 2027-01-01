@@ -1,0 +1,19 @@
+{
+  "count": 0,
+  "most": 6,
+  "near": 3,
+  "highest": 10,
+  "wide": 5,
+  "reach": 2,
+  "high": 7,
+  "damp": { "side": 4, "forward": 0.8 },
+  "clear": 2,
+  "grow": { "seconds": 20, "left": 0.2 },
+  "tear": { "speed": 30 },
+  "charge": { "seconds": 20, "most": 1, "speed": 8, "keep": 0.98, "grown": 0.5 },
+  "release": { "multiplier": 3, "steps": 1, "lightKeeps": 0.975 },
+  "sway": { "speed": 24, "ease": 0.06 },
+  "colour": [0.36, 0.5, 0.2],
+  "tipColour": [0.66, 0.72, 0.3],
+  "lightColour": [0.86, 1, 0.5]
+}

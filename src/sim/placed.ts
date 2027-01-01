@@ -3,6 +3,7 @@ import {
 } from './boulders';
 import { DEEP, DT, NX, NZ, TILE_X, TILE_Z, TILES_X } from './constants';
 import type { BouldersContent } from './content';
+import { kelpAt } from './kelp';
 import type { GameState, World } from './state';
 import { wallRow } from './wall';
 
@@ -144,6 +145,7 @@ export function restFor(state: GameState, content: BouldersContent, atX: number,
     for (let dx = -near; dx <= near; dx++) {
       const far = dx * dx + dz * dz;
       if (far >= least || z + dz >= end || !fits(world, x + dx, z + dz, content)) continue;
+      if (kelpAt(state, x + dx, z + dz, footOf(content)) >= 0) continue;
       least = far;
       best = (z + dz) * WIDTH + x + dx;
     }

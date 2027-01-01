@@ -15,6 +15,7 @@ import hamletList from './hamlets.json';
 import hud from './hud.json';
 import keepsakeList from './keepsakes.json';
 import idleList from './idle.json';
+import kelp from './kelp.json';
 import land from './land.json';
 import layers from './layers.json';
 import loop from './loop.json';
@@ -68,7 +69,7 @@ const seaOf = (sea: Sea, k: number, next: Content | null): Content => ({
   layers: { ...layers, ore: sea.ore, list: sea.layers },
   // Those of the other seas are towns, which are not in the game yet.
   hamlets: k === 0 ? hamlets : { ...hamlets, rows: [], layouts: [] },
-  land, bed, boulders, buildings, reef, cloud, moon, water, cliff, sand, resonance, sleep, abrasives, upgrades,
+  land, bed, boulders, buildings, reef, kelp, cloud, moon, water, cliff, sand, resonance, sleep, abrasives, upgrades,
   memory: { ...memory, unlocked: false },
   keepsakes: {
     first: k * SET, size: SET, total: seaList.length * SET, bonus: keepsakeList.bonus, ...keepsakeList.leaves,
@@ -88,7 +89,7 @@ export const idle: IdleContent = idleList;
 
 /** Numbers that only change what is drawn. */
 export const view: ViewContent = {
-  camera, effects, spray, boulder: boulders.colour, placedBoulder: boulders.placedColour, reef, buildings,
+  camera, effects, spray, boulder: boulders.colour, placedBoulder: boulders.placedColour, reef, kelp, buildings,
   hamlets: { look: hamletLook, seas }, wall: { ...wall, look: wallLook }, keepsakes, abrasives, seas: list,
 };
 

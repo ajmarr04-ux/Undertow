@@ -9,5 +9,6 @@
   "moon": { "ease": 0.012, "light": 0.3, "pale": 0.75 },
   "pulse": { "seconds": 1.8, "beats": 3, "moonSwell": 0.35 },
   "boulders": { "above": 2, "throughWater": 0.75 },
-  "reefs": { "above": 2, "throughWater": 0.75 }
+  "reefs": { "above": 2, "throughWater": 0.75 },
+  "kelp": { "above": 2, "throughWater": 0.8, "stored": 0.16, "near": 5, "burst": 1.7, "from": 9, "far": 24 }
 }

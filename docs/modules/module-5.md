@@ -26,8 +26,8 @@ Damping, clearing clouded water, charge and release.
 
 **Done when**
 
-- [ ] Sideways motion near kelp drops by 30% or more
-- [ ] Clouded water clears at least twice as fast near kelp
+- [x] Sideways motion near kelp drops by 30% or more
+- [x] Clouded water clears at least twice as fast near kelp
 
 ## 5.3 Second moon
 

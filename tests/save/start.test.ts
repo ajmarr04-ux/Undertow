@@ -7,7 +7,7 @@ it('plays the own game, unless a tester asks for another', () => {
   for (const search of ['', '?utm_source=a', '?save', '?debug&save', '?seed=3&save']) {
     expect(usesSave(search), search).toBe(true);
   }
-  for (const search of ['?seed=3', '?resonance=2', '?metres=100', '?buildings=20', '?wall', '?debug', '?debug=paused']) {
+  for (const search of ['?seed=3', '?resonance=2', '?metres=100', '?buildings=20', '?wall', '?kelp=3', '?debug', '?debug=paused']) {
     expect(usesSave(search), search).toBe(false);
   }
 });
@@ -19,6 +19,11 @@ it('never plays the own game in a trial of abrasives, even when it is asked to s
   }
   expect('abrasives' in readStartOptions('?wall&metres=3')).toBe(false);
   expect(readStartOptions('?abrasives&metres=210&resonance=4')).toMatchObject({ metres: 210, resonance: 4 });
+});
+
+it('puts as many patches of kelp in the hand as a tester asks for', () => {
+  expect(readStartOptions('?metres=370&kelp=6').kelp).toBe(6);
+  for (const search of ['', '?kelp', '?kelp=0', '?kelp=-1', '?kelp=all']) expect('kelp' in readStartOptions(search), search).toBe(false);
 });
 
 it('counts the metres of a tester from sea to sea', () => {

@@ -177,6 +177,29 @@ for (const coast of [1, 2]) {
   );
 }
 
+console.log('what six patches of kelp cost in the second sea');
+for (const [name, busy] of [['busy bay', true], ['quiet bay, moon held still', false]] as const) {
+  const plain = new Bay(1, busy, true, 20, false, false, false, 1);
+  const green = new Bay(1, busy, true, 20, false, false, false, 1);
+  const spent = [0, 0];
+  let patches = 0;
+  for (let s = 0; s < 60; s++) {
+    if (s % 20 === 0) green.sow();
+    for (const k of s % 2 ? [0, 1] : [1, 0]) {
+      for (let t = 0; t < 60; t++) {
+        const took = (k === 0 ? plain : green).step();
+        if (s >= 10) spent[k]! += took;
+      }
+    }
+    if (s >= 10) patches += green.sim.state.kelp.count / 50;
+  }
+  const [without, more] = spent.map((ms) => ms / 3000) as [number, number];
+  console.log(
+    `  ${name}: ${without.toFixed(2)} ms without, ${more.toFixed(2)} ms with, ` +
+      `${(more - without).toFixed(3)} ms more, ${patches.toFixed(1)} patches on average`,
+  );
+}
+
 if (late.length > 0 || !withinBudget(total)) {
   console.error('step is over its budget');
   process.exitCode = 1;

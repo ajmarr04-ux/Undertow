@@ -2,6 +2,7 @@ import { liftBoulders, slideBoulders } from './boulders';
 import { slideBuildings } from './buildings';
 import { slideHamlets } from './hamlets';
 import { liftJetties } from './jetties';
+import { slideKelp } from './kelp';
 import { liftPlaced, slidePlaced } from './placed';
 import { liftReefs, slideReefs } from './reefs';
 import { CLIFF_TOP, DEEP, N, NX, NZ, SEA, WATER_END, Z0 } from './constants';
@@ -138,6 +139,7 @@ function slideRow(state: GameState, content: Content): void {
   slideBoulders(state, content);
   slidePlaced(state, content.boulders);
   slideReefs(state, content.reef);
+  slideKelp(state);
   slideBuildings(state);
   slideWood(state);
   slideHamlets(state, content);

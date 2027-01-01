@@ -551,6 +551,51 @@ export interface ReefContent {
   };
 }
 
+/** Kelp stands in patches on the sea bed. See kelp.ts. */
+export interface KelpContent {
+  /** How many patches the player has. Upgrades add to it, and there is room for `most`. */
+  readonly count: number;
+  readonly most: number;
+  /** One that is let go is planted at most so many columns away from there. */
+  readonly near: number;
+  /** It stands on no ground higher than this. */
+  readonly highest: number;
+  /** Columns along each side, and how high it stands when it is grown. */
+  readonly wide: number;
+  readonly high: number;
+  /** It works on the water up to so many columns around it. */
+  readonly reach: number;
+  /** The share of its speed that water loses in a second, along the coast, and toward the cliff and back. */
+  readonly damp: { readonly side: number; readonly forward: number };
+  /** The share of its mud that water loses in a second. */
+  readonly clear: number;
+  /** In `seconds` it grows to its full height. Torn or just planted it has a share of `left`. */
+  readonly grow: { readonly seconds: number; readonly left: number };
+  /** Water that is faster than this, taken together, tears it. */
+  readonly tear: { readonly speed: number };
+  readonly charge: {
+    /** In a calm bay it takes so long to store 1, which is what one crest releases. */
+    readonly seconds: number;
+    /** The most it stores. Only upgrades change it. */
+    readonly most: number;
+    /** It stores only where the water over it has lately been slower than this. */
+    readonly speed: number;
+    /** The share of a speed that still counts after a step. */
+    readonly keep: number;
+    /** And when it stands at least this high, as a share. */
+    readonly grown: number;
+  };
+  /** A strong crest over it releases 1 when the streak multiplies by `multiplier` or more, and adds `steps` to it. */
+  readonly release: {
+    readonly multiplier: number;
+    readonly steps: number;
+    /** The share of its light that is left after a step. */
+    readonly lightKeeps: number;
+  };
+  /** Water of that speed bends it all the way, and it follows with this share of the way in a step. */
+  readonly sway: { readonly speed: number; readonly ease: number };
+}
+
 /** A length: a share of the building's own, along the same axis, and so much more. */
 export type Measure = readonly [share: number, more: number];
 
@@ -810,9 +855,10 @@ export interface ShopRow {
   readonly base?: number;
   /**
    * When the row opens: so much earned in all, so many levels of other rows, and with `boulder` a fall
-   * must have left the first boulder.
+   * must have left the first boulder. With `sea` it is there only from that sea on, whatever has been bought.
    */
   readonly opens: {
+    readonly sea?: number;
     readonly earned?: Readonly<Partial<Record<Currency, number>>>;
     readonly levels?: Readonly<Record<string, number>>;
     readonly boulder?: true;
@@ -1099,6 +1145,7 @@ export interface Content {
   readonly bed: BedContent;
   readonly boulders: BouldersContent;
   readonly reef: ReefContent;
+  readonly kelp: KelpContent;
   readonly buildings: BuildingsContent;
   readonly hamlets: HamletsContent;
   readonly cloud: CloudContent;

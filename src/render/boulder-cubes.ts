@@ -18,6 +18,8 @@ export interface Held {
   readonly seed?: true;
   /** It is the iron ball. */
   readonly ball?: true;
+  /** It is a patch of kelp. */
+  readonly kelp?: true;
 }
 
 const WIDE = 3;

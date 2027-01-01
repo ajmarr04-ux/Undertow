@@ -8,11 +8,12 @@ import type { Camera } from './camera';
 import type { CameraContent, Colour, ViewContent } from './content';
 import type { Effects } from './effects';
 import { findBoxCount, type Finds } from './finds';
+import { kelpCubeCount, kelpCubes, kelpLights } from './kelp-cubes';
 import { CUBE_NUMBERS, moonCubes } from './moon-cubes';
 import type { Pulse } from './pulse';
 import { reefCubeCount, reefCubes } from './reef-cubes';
 import {
-  BOULDER, BOX_FRAGMENT, BOX_VERTEX, COLUMN_FRAGMENT, COLUMN_VERTEX, CUBE_FRAGMENT, CUBE_VERTEX, PLACED, POST, REEF, RUIN,
+  BOULDER, BOX_FRAGMENT, BOX_VERTEX, COLUMN_FRAGMENT, COLUMN_VERTEX, CUBE_FRAGMENT, CUBE_VERTEX, LAMPS, PLACED, POST, REEF, RUIN,
 } from './shaders';
 import { CUBE, GOLD, ROCK, SAND, WATER, type Spray } from './spray';
 import { StoneCubes, stoneCubeCount } from './stone-cubes';
@@ -41,10 +42,11 @@ const NO_WATER = -9;
 /** Less water than this is not drawn. */
 const LEAST_WATER = 0.25;
 
-/** What the stencil holds where a placed boulder, a reef, or a stone or the ball is or will be. */
+/** What the stencil holds where a placed boulder, a reef, a stone or the ball, or kelp is or will be. */
 const BOULDERS = 1;
 const REEFS = 2;
 const STONES = 3;
+const KELP = 4;
 
 const SPRAY_COLOURS: Readonly<Record<number, readonly [number, number, number]>> = {
   [WATER]: [0.9, 0.97, 0.95],
@@ -56,7 +58,7 @@ const SPRAY_COLOURS: Readonly<Record<number, readonly [number, number, number]>>
 const COLUMN_UNIFORMS = [
   'view', 'moon', 'time', 'glow', 'flash', 'offset', 'wide', 'rows', 'pass', 'A', 'B', 'C',
   'rockColour', 'bandColour', 'boulderColour', 'placedColour', 'reefColour', 'ruinColour', 'postColour', 'mud', 'sky', 'pointRock', 'pointSand',
-  'pointBoulder', 'pointReef', 'wall', 'wallLight', 'wallStone', 'wallSeam', 'bright', 'seams', 'nodules', 'nodule',
+  'pointBoulder', 'pointReef', 'wall', 'wallLight', 'wallStone', 'wallSeam', 'bright', 'seams', 'nodules', 'nodule', 'lamps', 'lampColour', 'lampCount',
 ] as const;
 const CUBE_UNIFORMS = ['view', 'at', 'swell', 'tint', 'pale'] as const;
 const BOX_UNIFORMS = ['view', 'moon', 'sky', 'bright'] as const;
@@ -77,6 +79,8 @@ interface Resources {
   readonly boulderBuffer: WebGLBuffer;
   readonly reefBoxes: WebGLVertexArrayObject;
   readonly reefBuffer: WebGLBuffer;
+  readonly kelpBoxes: WebGLVertexArrayObject;
+  readonly kelpBuffer: WebGLBuffer;
   /** Null where there are no stones. */
   readonly stoneBoxes: WebGLVertexArrayObject | null;
   readonly stoneBuffer: WebGLBuffer | null;
@@ -139,6 +143,9 @@ export class Renderer {
   private readonly boulderLook: ViewContent['effects']['boulders'];
   private readonly reef: ViewContent['reef'];
   private readonly reefLook: ViewContent['effects']['reefs'];
+  private readonly kelp: ViewContent['kelp'];
+  private readonly kelpLook: ViewContent['effects']['kelp'];
+  private readonly lamps = new Float32Array(LAMPS * 4);
   private readonly ruinColour: Colour;
   private readonly postColour: Colour;
   private readonly buildings: BuildingBoxes;
@@ -154,6 +161,7 @@ export class Renderer {
   private readonly sprayNumbers: Float32Array;
   private readonly boulderNumbers: Float32Array;
   private readonly reefNumbers: Float32Array;
+  private readonly kelpNumbers: Float32Array;
   private readonly buildingNumbers: Float32Array;
   /** What stones and the ball look like. */
   private readonly abrasives: ViewContent['abrasives'];
@@ -195,6 +203,8 @@ export class Renderer {
     this.boulderLook = view.effects.boulders;
     this.reef = view.reef;
     this.reefLook = view.effects.reefs;
+    this.kelp = view.kelp;
+    this.kelpLook = view.effects.kelp;
     this.ruinColour = view.buildings.look.ruin;
     this.postColour = view.hamlets.look.post;
     this.buildings = new BuildingBoxes(view.buildings, view.buildings, view.hamlets, view.wall);
@@ -202,6 +212,7 @@ export class Renderer {
     this.sprayNumbers = new Float32Array(view.spray.max * CUBE_NUMBERS);
     this.boulderNumbers = new Float32Array(boulderCubeCount(placed) * CUBE_NUMBERS);
     this.reefNumbers = new Float32Array(reefCubeCount(view.reef) * CUBE_NUMBERS);
+    this.kelpNumbers = new Float32Array(kelpCubeCount(view.kelp) * CUBE_NUMBERS);
     const boxes = buildingBoxCount(view.buildings, view.buildings.look, MOST_BOXES) + findBoxCount(view.keepsakes);
     this.buildingNumbers = new Float32Array(boxes * BOX_NUMBERS);
     const { abrasives } = view;
@@ -246,6 +257,9 @@ export class Renderer {
     const reefBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, reefBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, this.reefNumbers.byteLength, gl.DYNAMIC_DRAW);
+    const kelpBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, kelpBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, this.kelpNumbers.byteLength, gl.DYNAMIC_DRAW);
     const stoneBuffer = this.stones && gl.createBuffer();
     if (stoneBuffer) {
       gl.bindBuffer(gl.ARRAY_BUFFER, stoneBuffer);
@@ -268,6 +282,8 @@ export class Renderer {
       boulderBuffer,
       reefBoxes: this.createBox(box, reefBuffer),
       reefBuffer,
+      kelpBoxes: this.createBox(box, kelpBuffer),
+      kelpBuffer,
       stoneBoxes: stoneBuffer && this.createBox(box, stoneBuffer),
       stoneBuffer,
       boxes,
@@ -510,6 +526,9 @@ export class Renderer {
     gl.uniform1i(column.C, 2);
     gl.uniform1f(column.nodules, this.abrasives.look.nodules);
     gl.uniform3fv(column.nodule, this.nodule);
+    gl.uniform1i(column.lampCount, kelpLights(state, this.kelpLook, this.lamps) ? state.kelp.count : 0);
+    gl.uniform4fv(column.lamps, this.lamps);
+    gl.uniform3fv(column.lampColour, this.kelp.lightColour);
     this.drawColumns(column.pass, 0);
     this.drawColumns(column.pass, 1);
     this.drawBuildings(resources, state, camera, effects, still, finds);
@@ -528,7 +547,7 @@ export class Renderer {
     gl.uniform3f(cube.at, 0, 0, 0);
     gl.uniform1f(cube.swell, 0);
     gl.uniform1f(cube.pale, 0);
-    const boulderHeld = held && !held.seed && !held.ball ? held : null;
+    const boulderHeld = held && !held.seed && !held.ball && !held.kelp ? held : null;
     let onBed = 0;
     const litBoulders = pulse.of('boulders', still);
     if (boulderHeld || state.placed.count > 0) {
@@ -547,6 +566,14 @@ export class Renderer {
       reefCount = cubes.onBed;
       const { reefBoxes, reefBuffer } = resources;
       this.drawLying(resources, reefBoxes, reefBuffer, this.reefNumbers, cubes, litReefs, REEFS);
+    }
+    const kelpHeld = held?.kelp ? held : null;
+    let kelpCount = 0;
+    const litKelp = pulse.of('kelp', still);
+    if (kelpHeld || state.kelp.count > 0) {
+      const cubes = kelpCubes(state, kelpHeld, this.kelpLook.above, this.kelp, this.kelp, still, this.kelpNumbers);
+      kelpCount = cubes.onBed;
+      this.drawLying(resources, resources.kelpBoxes, resources.kelpBuffer, this.kelpNumbers, cubes, litKelp, KELP);
     }
     let stoneCount = 0;
     const { stoneBoxes, stoneBuffer } = resources;
@@ -584,6 +611,9 @@ export class Renderer {
     }
     if (reefCount > 0) {
       this.drawAgain(resources, resources.reefBoxes, reefCount, litReefs, REEFS, this.reefLook.throughWater);
+    }
+    if (kelpCount > 0) {
+      this.drawAgain(resources, resources.kelpBoxes, kelpCount, litKelp, KELP, this.kelpLook.throughWater);
     }
     if (stoneCount > 0) {
       this.drawAgain(resources, stoneBoxes!, stoneCount, litBoulders, STONES, this.abrasives.look.throughWater);

@@ -32,6 +32,8 @@ export function createTuning(content: Content): Tuning {
   const grow = { ...content.reef.grow };
   const chip = { ...content.reef.chip };
   const reef = { ...content.reef, grow, chip };
+  const glow = { ...content.kelp.charge };
+  const kelp = { ...content.kelp, charge: glow };
   const buildings = { ...content.buildings };
   const memory = { ...content.memory };
   const { abrasives } = content;
@@ -50,6 +52,7 @@ export function createTuning(content: Content): Tuning {
     sand,
     boulders: { ...content.boulders, hand, beam },
     reef,
+    kelp,
     buildings,
     memory,
     abrasives: stones,
@@ -92,6 +95,8 @@ export function createTuning(content: Content): Tuning {
     reef.count = Math.min(reef.most, content.reef.count + stat('reef.count'));
     grow.rate = content.reef.grow.rate * stat('reef.growth');
     chip.spill = stat('reef.spill') > 0;
+    kelp.count = Math.min(kelp.most, content.kelp.count + stat('kelp.count'));
+    glow.most = content.kelp.charge.most * stat('kelp.charge');
     buildings.gold = content.buildings.gold * stat('town.gold') * shelf;
     memory.unlocked = stat('memory.swing') > 0;
     memory.share = Math.min(1, content.memory.share + stat('memory.streak'));

@@ -226,7 +226,7 @@ describe('a save of version 14, from before there were Pitted stones', () => {
 
   it('is the same game to the last bit, with no level of them, and plays on', () => {
     const old = file('version-14.json');
-    expect([JSON.parse(old).version, VERSION]).toEqual([14, 14]);
+    expect([JSON.parse(old).version, VERSION]).toEqual([14, 15]);
     const save = ok(old);
     expect(save.progress.upgrades).toEqual(LEVELS);
     const state = restored(save);

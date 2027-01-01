@@ -1,5 +1,6 @@
 import { DEEP, DT, LOOSE_END, NX, NZ, SEA } from './constants';
 import type { Content, ReefContent } from './content';
+import { kelpAt } from './kelp';
 import { wake } from './placed';
 import { addSand, load } from './sand';
 import type { GameState, World } from './state';
@@ -206,6 +207,8 @@ export function seedRestFor(state: GameState, content: ReefContent, atX: number,
   const { near } = content;
   // Not in the sea behind the wall.
   const end = wallRow(state) - reefHalfZ(content);
+  // As wide as the reef will be along the coast, which is its longer side.
+  const wide = reefHalfX(content);
   const x = Math.round(atX);
   const z = Math.round(atZ);
   let best = -1;
@@ -214,6 +217,7 @@ export function seedRestFor(state: GameState, content: ReefContent, atX: number,
     for (let dx = -near; dx <= near; dx++) {
       const far = dx * dx + dz * dz;
       if (far >= least || z + dz >= end || !fits(world, content, x + dx, z + dz)) continue;
+      if (kelpAt(state, x + dx, z + dz, wide) >= 0) continue;
       least = far;
       best = (z + dz) * WIDTH + x + dx;
     }

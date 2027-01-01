@@ -8,6 +8,7 @@ import { liftJetties } from './jetties';
 import { createFinds, leaveRest, type Finds } from './keepsakes';
 import { layCoast, rowBehind } from './land';
 import { mixSeed } from './noise';
+import { slideKelp } from './kelp';
 import { liftPlaced, slidePlaced } from './placed';
 import { nextRandom } from './random';
 import { liftReefs, slideReefs } from './reefs';
@@ -261,6 +262,7 @@ function slideCoast(state: GameState, content: Content): void {
   slideBoulders(state, content);
   slidePlaced(state, content.boulders);
   slideReefs(state, content.reef);
+  slideKelp(state);
   slideBuildings(state);
   slideWood(state);
   slideHamlets(state, content);

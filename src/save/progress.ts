@@ -11,6 +11,7 @@ import type { SaveContent } from './content';
 import { applyCrossing } from './crossing';
 import { applyHamlets } from './hamlets';
 import { allOf } from './keepsakes';
+import { applyKelp } from './kelp';
 import { applyMemory, type SavedMemory } from './memory';
 import { applyPlaced } from './placed';
 import { applyReefs } from './reefs';
@@ -126,8 +127,8 @@ export function takeProgress(state: GameState, kept: Progress): Progress {
 
 /**
  * Puts a saved game into `state`. Without a coast, one is built again from seed, sea and distance.
- * The moon and the rhythm then start afresh, and all the player's boulders and reef seeds are
- * in the hand. `memory` holds the swings she remembers. A save code has none. `before` is for a save
+ * The moon and the rhythm then start afresh, and all the player's boulders, reef seeds and
+ * kelp are in the hand. `memory` holds the swings she remembers. A save code has none. `before` is for a save
  * from before there were keepsakes: the hamlets that are down then leave theirs now.
  */
 export function restoreGame(
@@ -158,8 +159,9 @@ export function restoreGame(
   state.phases = progress.phases;
   setLevels(state, progress.upgrades);
   state.resonance.level = Math.min(maxResonance, progress.upgrades[RESONANCE] ?? 0);
-  // Last, because the levels say how many seeds there are.
+  // Last, because the levels say how many seeds and patches there are.
   applyReefs(state, coast?.reefs ?? [], content);
+  applyKelp(state, coast?.kelp, content);
   applyMemory(state, memory, coast !== null);
   if (coast) applyAbrasives(state, coast.abrasives, content);
   state.keepsakes.fill(0);

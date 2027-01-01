@@ -1,4 +1,5 @@
-import type { BuildingsContent, Content, Draw, ReefContent, WallContent } from '../sim/content';
+import type { BuildingsContent, Content, Draw, KelpContent, ReefContent, WallContent } from '../sim/content';
+import type { KelpLook } from './kelp-cubes';
 import type { ReefLook } from './reef-cubes';
 
 /** How the coast is framed in one view, in a window of a certain shape. */
@@ -145,6 +146,19 @@ export interface EffectsContent {
   readonly boulders: { readonly above: number; readonly throughWater: number };
   /** The same for reefs and their seeds. */
   readonly reefs: { readonly above: number; readonly throughWater: number };
+  /**
+   * The same for kelp. What it has stored lights the water within about `near` columns as strongly as `stored`. What it
+   * releases reaches `from` columns at first and `far` as it fades, and is at its strongest until it has faded by `burst`.
+   */
+  readonly kelp: {
+    readonly above: number;
+    readonly throughWater: number;
+    readonly stored: number;
+    readonly near: number;
+    readonly burst: number;
+    readonly from: number;
+    readonly far: number;
+  };
 }
 
 /** Small cubes that are only drawn: spray, bits of rock and falling sand. Speeds are per second. */
@@ -318,6 +332,7 @@ export interface ViewContent {
   readonly boulder: Colour;
   readonly placedBoulder: Colour;
   readonly reef: ReefContent & ReefLook;
+  readonly kelp: KelpContent & KelpLook;
   readonly buildings: BuildingsContent & BuildingsLook;
   /** `sea` is all that the simulation knows of the sea they are in, as their layout follows from that. */
   readonly hamlets: HamletsLook & { readonly seas: readonly Content[] };

@@ -2,6 +2,7 @@ import { CLIFF_TOP, DT, NX, NZ, WATER_END, Z0 } from './constants';
 import { averageFace } from './coast';
 import type { Content, RegrowContent } from './content';
 import { isLivedOn } from './hamlets';
+import { kelpAt } from './kelp';
 import { groundAt } from './land';
 import { mixSeed } from './noise';
 import { reefHalfX, reefHalfZ } from './reefs';
@@ -32,10 +33,11 @@ function isCalm({ water, energy, foam }: World, { calm, rows }: RegrowContent, i
 }
 
 /** Whether nothing lies on the bed in column `x`, row `z`, or floats over it. */
-function isFree({ world, abrasives, reefs, wood }: GameState, { reef }: Content, x: number, z: number): boolean {
+function isFree(state: GameState, { reef }: Content, x: number, z: number): boolean {
+  const { world, abrasives, reefs, wood } = state;
   const i = z * WIDTH + x;
   if (world.boulder[i] !== 0 || world.coral[i] !== 0 || world.ruin[i] !== 0 || world.post[i] !== 0) return false;
-  if (abrasives.raised[i] !== 0) return false;
+  if (abrasives.raised[i] !== 0 || kelpAt(state, x, z) >= 0) return false;
   // A seed will grow as wide as its reef.
   const halfX = reefHalfX(reef);
   const halfZ = reefHalfZ(reef);

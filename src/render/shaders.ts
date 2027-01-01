@@ -11,6 +11,8 @@ export const REEF = 48;
 export const RUIN = 64;
 /** Added where a post of a jetty stands. */
 export const POST = 80;
+/** Most patches of kelp that give light. */
+export const LAMPS = 6;
 /** Most layers in one sea. */
 export const LAYERS = 4;
 
@@ -48,6 +50,8 @@ a=texelFetch(A,c,0);bb=texelFetch(B,c,0);cc=texelFetch(C,c,0);
 
 export const COLUMN_FRAGMENT = `${HEAD}
 uniform vec3 rockColour[${LAYERS}],bandColour[${LAYERS}],boulderColour,placedColour,reefColour,ruinColour,postColour,mud,sky;
+// The light of kelp: column, row, how far it reaches and how strong it is, for each patch.
+uniform vec4 lamps[${LAMPS}];uniform vec3 lampColour;uniform int lampCount;
 // How strongly the cliff, the sand, the boulders and the reefs are pointed out, from 0 to 1.
 uniform float pointRock,pointSand,pointBoulder,pointReef;
 // The wall: its first row, how many it has, and how brightly it shines through its cracks, from 0 to 1.
@@ -69,6 +73,12 @@ float crack(vec2 at){
   }
   return sqrt(two)-sqrt(one);
 }
+// It has no edge, so that it is never seen as a ring.
+float lamp(vec2 at){
+  float s=0.;
+  for(int k=0;k<lampCount;k++){vec2 d=(at-lamps[k].xy)/max(1.,lamps[k].z);s+=lamps[k].w*exp(-dot(d,d)*1.4);}
+  return min(1.,s);
+}
 void main(){
   vec2 f=vec2(pos.x-float(cel.x),pos.z+float(cel.y)+1.);float zw=float(cel.y)+offset,y=floor(pos.y-nor.y*.02-.001);
   vec3 L=moon-pos;float dl=length(L.xz),fall=1./(1.+dl*dl/420.);
@@ -77,6 +87,7 @@ void main(){
   // What shines out of the wall falls on the sea before it and behind it.
   float before=wall.x-float(cel.y),behind=float(cel.y)-wall.x-wall.y+1.;
   if(before>0.||behind>0.)light+=wallLight*wall.z*wall.z*.75*exp(-max(before,behind)/5.);
+  if(lampCount>0&&pass!=2)light+=lampColour*lamp(vec2(pos.x,-pos.z))*1.1;
   float r=h3(vec3(float(cel.x),y,zw));
   float hidden=fract(cc.w)*2.5;
   if(pass==2){
@@ -94,6 +105,7 @@ void main(){
     float fo=a.w*(nor.y>.5?1.:max(0.,1.-(hi-pos.y)*.35));
     if(k*.6+k2*.4<fo*.95)lit=mix(vec3(.93,.97,.95),vec3(.62,1.,.90),glow)*(.72+.4*fall);
     float cover=clamp(.62+dep*.025+fo*.3+bb.w*.25,0.,.94);
+    if(lampCount>0){float s=lamp(vec2(pos.x,-pos.z));lit=mix(lit,lampColour*(.8+.3*k2),s*.8);}
     // Sand under the water shows through it.
     if(a.y>.05)lit=mix(lit,vec3(1.,.84,.36),pointSand*.75);
     // A boulder or a reef shows through the water over it.

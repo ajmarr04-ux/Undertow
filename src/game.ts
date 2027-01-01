@@ -46,6 +46,7 @@ const NO_COMMANDS: readonly Command[] = [];
 /** What the player has moved by hand. */
 const MOVED: ReadonlySet<SimEvent['type']> = new Set([
   'placed', 'lifted', 'planted', 'uprooted', 'ballLifted', 'ballPlaced', 'ballReturned',
+  'kelpLifted', 'kelpPlanted', 'kelpReturned',
 ]);
 /** The rows that the shop can show. */
 const SHOP_ROWS: readonly ShopEntry[] = content.upgrades.list.flatMap(({ id, name, shop }) =>
@@ -68,6 +69,7 @@ export class Game {
   private readonly hand: Hand;
   private readonly seeds: Hand;
   private readonly ball: Hand;
+  private readonly kelp: Hand;
   private readonly hud: Hud;
   private readonly arrows: ViewArrows;
   private readonly signs: Signs;
@@ -102,7 +104,7 @@ export class Game {
   private readonly commands: Command[] = [];
 
   constructor(app: HTMLElement, options: StartOptions & { readonly saves?: boolean }) {
-    const { seed, resonance, metres = 0, buildings = 0, wall = false, abrasives = false, paused, saves = false } = options;
+    const { seed, resonance, metres = 0, buildings = 0, wall = false, abrasives = false, kelp: patches = 0, paused, saves = false } = options;
     this.paused = paused;
     this.store = saves ? new SaveStore(browserStorage(), SAVES) : null;
     const saved = this.store?.load().save ?? null;
@@ -124,6 +126,7 @@ export class Game {
       }
       // All hamlets have fallen by then.
       if (wall) this.state.keepsakes.fill(1, 0, content.keepsakes.size);
+      if (patches > 0) this.state.upgrades['kelp.patch'] = Math.min(content.kelp.most, patches);
       this.state.resonance.level = resonance || (beginning?.resonance ?? 0);
       placeRows(this.state, content.buildings, buildings);
       this.granted = spentOn(this.state, content.upgrades, 'sand');
@@ -150,8 +153,8 @@ export class Game {
     // Under everything else on the page, as they are things in the bay.
     this.signs = new Signs(app, content.hamlets.most);
     this.hud = new Hud(app, screen);
-    const { boulders: words, reefs, ball } = screen.text;
-    const wordsFor = { boulder: words, seed: reefs, ball };
+    const { boulders: words, reefs, ball, kelp } = screen.text;
+    const wordsFor = { boulder: words, seed: reefs, ball, kelp };
     this.carry = new Carry(this.state, this.camera, () => canvas, screen.controls.boulder, {
       ask: (command) => this.commands.push(command),
       numbers: () => this.sim.numbers,
@@ -173,6 +176,10 @@ export class Game {
     this.ball = new Hand(app, 'ball', ball.hand, {
       press: (event) => this.controls.takeFromHand(event, 'ball'),
       put: () => this.carry.putUnderMoon('ball'),
+    });
+    this.kelp = new Hand(app, 'kelp', kelp.hand, {
+      press: (event) => this.controls.takeFromHand(event, 'kelp'),
+      put: () => this.carry.putUnderMoon('kelp'),
     });
     this.arrows = new ViewArrows(app, screen.text.views, (side) => this.turn(side));
     this.arrows.show((side) => this.camera.canTurn(side));
@@ -364,6 +371,7 @@ export class Game {
     this.hand.show(Math.max(0, carry.inHand('boulder') - (carry.what === 'boulder' ? 1 : 0)));
     this.seeds.show(Math.max(0, carry.inHand('seed') - (carry.what === 'seed' ? 1 : 0)));
     this.ball.show(Math.max(0, carry.inHand('ball') - (carry.what === 'ball' ? 1 : 0)));
+    this.kelp.show(Math.max(0, carry.inHand('kelp') - (carry.what === 'kelp' ? 1 : 0)));
   }
 
   /** What the player has bought or moved is saved at once. */
@@ -449,6 +457,8 @@ export class Game {
       if (type === 'washed') this.tell(screen.text.reefs.washed);
       if (type === 'ballRefused') this.tell(screen.text.ball.noRoom);
       if (type === 'ballReturned') this.tell(screen.text.ball.returned);
+      if (type === 'kelpRefused') this.tell(screen.text.kelp.noRoom);
+      if (type === 'kelpReturned') this.tell(screen.text.kelp.returned);
       if (type === 'opens') this.effects.enter(view.seas[state.sea]!);
     }
     let found = false;

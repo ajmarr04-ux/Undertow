@@ -14,6 +14,7 @@
     "reef": "Plant your reef seed in calm water, where sand settles.",
     "memory": "Swing the moon, then let go. It repeats what you did.",
     "flick": "Let go while the moon moves fast. It glides on.",
+    "kelp": "Drag your kelp into cloudy water. It clears around it.",
     "travel": "The coast goes on. Move the moon along it."
   },
   "boulders": {
@@ -30,6 +31,12 @@
     "noRoom": "No room there. Drag the seed from your hand instead.",
     "kept": "The reef seed is in your hand. Drag it from there.",
     "washed": "The deep took a reef. Its seed is in your hand."
+  },
+  "kelp": {
+    "hand": "Kelp in your hand: {}. Drag it onto the bed.",
+    "noRoom": "No room there. Drag the kelp from your hand instead.",
+    "kept": "The kelp is in your hand. Drag it from there.",
+    "returned": "Some kelp lost its place. Drag it from your hand."
   },
   "ball": {
     "hand": "The iron ball is in your hand: {}. Drag it out.",

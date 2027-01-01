@@ -10,6 +10,7 @@ import { saveWithoutCrabs } from './crabs';
 import { canStandAlone, isSoundCrossing, takeCrossing } from './crossing';
 import { isSoundHamlets, takeHamlets } from './hamlets';
 import { allOf, isSoundKeepsakes } from './keepsakes';
+import { isSoundKelp, takeKelp } from './kelp';
 import { isSoundMemory, takeMemory, type SavedMemory } from './memory';
 import { isSoundPlaced, takePlaced } from './placed';
 import { isSoundReefs, takeReefs } from './reefs';
@@ -21,12 +22,12 @@ import type { Packed } from './words';
 //   { app, version, view, progress, check, away, awayCheck, coast: { check, data },
 //     placed, placedCheck, reefs, reefsCheck, buildings: { check, data },
 //     hamlets, hamletsCheck, memory, memoryCheck, learned, learnedCheck, keepsakes, keepsakesCheck,
-//     crossing, crossingCheck, abrasives: { check, data } }
-// Progress, keepsakes, coast, the crossing, stones with the ball, placed boulders, reefs, buildings, hamlets, the Tide memory, what is kept for the time away and what has been learned are checked apart,
+//     crossing, crossingCheck, abrasives: { check, data }, kelp, kelpCheck }
+// Progress, keepsakes, coast, the crossing, stones with the ball, placed boulders, reefs, kelp, buildings, hamlets, the Tide memory, what is kept for the time away and what has been learned are checked apart,
 // so that damage to one of the others leaves the progress whole. Every version to come keeps `app` and `version`, so that an
 // older game knows to leave it alone.
 
-export const VERSION = 14;
+export const VERSION = 15;
 /** The first version with a wall at the end of the sea. */
 const WALLED = 12;
 const APP = 'undertow';
@@ -94,6 +95,8 @@ const MIGRATIONS: readonly ((old: Envelope, context: SaveContext) => Envelope)[]
   (old) => ({ ...old, version: 13 }),
   // Version 14 has no crabs, and pays back what they cost. See crabs.ts.
   (old, { seas }) => ({ ...old, version: 14, ...saveWithoutCrabs(old, seas[0]!.boulders.most) }),
+  // Version 15 added `kelp`. Nobody could buy any before.
+  (old) => ({ ...old, version: 15 }),
 ];
 
 export function migrate(old: Envelope, context: SaveContext): Envelope {
@@ -161,6 +164,12 @@ function readEnvelope(envelope: Envelope, context: SaveContext): Read {
     reefs !== undefined &&
     crcOfText(JSON.stringify(reefs)) === reefsCheck &&
     isSoundReefs(reefs, content.reef);
+  const { kelp, kelpCheck } = migrated;
+  const swaying =
+    land !== null &&
+    kelp !== undefined &&
+    crcOfText(JSON.stringify(kelp)) === kelpCheck &&
+    isSoundKelp(kelp, content.kelp);
   const built = land && readBuildings(buildings, content.buildings);
   const settled =
     hamlets === null ||
@@ -183,7 +192,7 @@ function readEnvelope(envelope: Envelope, context: SaveContext): Read {
         knownFrom(progress, before?.touched ?? progress.sand > 0, context.limits),
       view: typeof view === 'string' ? view : null,
       coast: land && {
-        ...land, ...(lying && { placed }), ...(growing && { reefs }),
+        ...land, ...(lying && { placed }), ...(growing && { reefs }), ...(swaying && { kelp }),
         ...(built && { buildings: built }), ...(settled && { hamlets }),
         ...(thrown && { abrasives: thrown }),
       },
@@ -267,6 +276,8 @@ export function writeSave(
   const placed = isSoundPlaced(lying, content.boulders) ? lying : undefined;
   const growing = takeReefs(state.reefs);
   const reefs = isSoundReefs(growing, content.reef) ? growing : undefined;
+  const swaying = takeKelp(state.kelp);
+  const kelp = isSoundKelp(swaying, content.kelp) ? swaying : undefined;
   const built = takeBuildings(state);
   const buildings = isSoundBuildings(built, content.buildings) ? built : undefined;
   const homes = takeHamlets(state);
@@ -303,5 +314,7 @@ export function writeSave(
     keepsakes: found,
     keepsakesCheck: found && crcOfText(JSON.stringify(found)),
     abrasives: encodeAbrasives(state, content),
+    kelp,
+    kelpCheck: kelp && crcOfText(JSON.stringify(kelp)),
   });
 }
