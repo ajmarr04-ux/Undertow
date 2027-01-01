@@ -45,6 +45,7 @@
   {
     "id": "harbour-sea",
     "bed": { "deep": -4, "base": 2, "rise": 7, "mound": { "height": 6, "row": 26, "width": 11 } },
+    "swell": { "period": 2.9, "length": 40, "push": 25, "rows": { "all": 14, "none": 26 } },
     "ore": { "front": 0.6, "back": 1.4 },
     "cloud": [0.62, 0.5, 0.36],
     "layers": [
@@ -52,6 +53,8 @@
         "id": "sandstone",
         "metres": 100,
         "hardness": 13,
+        "sand": 2,
+        "mud": { "worn": 5, "falls": 0.05 },
         "colour": [0.76, 0.6, 0.46],
         "band": [0.6, 0.42, 0.33],
         "light": [0.5, 0.52, 0.8]
@@ -68,6 +71,7 @@
         "id": "basalt",
         "metres": 130,
         "hardness": 47,
+        "hurtFrom": 2.5,
         "colour": [0.2, 0.2, 0.25],
         "band": [0.32, 0.31, 0.37],
         "light": [0.44, 0.48, 0.88]
@@ -76,6 +80,7 @@
         "id": "coral-stone",
         "metres": 100,
         "hardness": 90,
+        "regrow": { "everyTicks": 30, "calm": 9, "rows": 6, "heals": 0.001, "rise": 0.15, "sound": 0.5, "sand": 0.6 },
         "colour": [0.86, 0.52, 0.5],
         "band": [0.94, 0.74, 0.66],
         "light": [0.56, 0.5, 0.82]

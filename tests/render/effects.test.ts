@@ -39,3 +39,34 @@ describe('the light of the sky', () => {
     look.layers[1]!.light.forEach((part, k) => expect(effects.light[k]).toBeCloseTo(part, 2));
   });
 });
+
+describe('the seams in rock that only a streak can hurt', () => {
+  /** The layers of the second sea, and the one of them that has such seams. */
+  const harbour = view.seas[1]!;
+  const basalt = harbour.layers.findIndex((layer) => layer.hurtFrom !== undefined);
+
+  it('glow a little while the streak grows, and fully from where it can', () => {
+    const state = createState(content, 1);
+    const effects = new Effects(view.effects, harbour, 0);
+    const glowAt = (multiplier: number): number => {
+      state.multiplier = multiplier;
+      for (let t = 0; t < 300; t++) effects.step(state, [], 0, NX);
+      return effects.seams[basalt]!;
+    };
+    const from = harbour.layers[basalt]!.hurtFrom!;
+    expect(glowAt(1)).toBeCloseTo(0, 3);
+    const [low, near, open] = [glowAt(from - 1), glowAt(from - 0.25), glowAt(from)];
+    expect(low).toBeGreaterThan(0.05);
+    expect(near).toBeGreaterThan(low);
+    expect(open).toBeGreaterThan(2 * near);
+    expect(glowAt(1)).toBeCloseTo(0, 3);
+  });
+
+  it('are in no other rock', () => {
+    expect(basalt).toBe(2);
+    const effects = new Effects(view.effects, harbour, 0);
+    expect([...effects.seams].map((seam) => seam >= 0)).toEqual([false, false, true, false]);
+    effects.enter(look);
+    expect([...effects.seams].every((seam) => seam < 0)).toBe(true);
+  });
+});

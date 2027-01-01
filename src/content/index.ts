@@ -1,5 +1,5 @@
 import type { BuildingsLook, KeepsakesLook, SeaLook, ViewContent } from '../render/content';
-import type { BuildingsContent, Content, RockLayer, SeaBed, UpgradesContent } from '../sim/content';
+import type { BuildingsContent, Content, RockLayer, SeaBed, SwellContent, UpgradesContent } from '../sim/content';
 import type { IdleContent } from '../sim/idle';
 import type { ScreenContent } from '../ui/content';
 import abrasives from './abrasives.json';
@@ -37,6 +37,7 @@ import water from './water.json';
 interface Sea extends SeaLook {
   readonly id: string;
   readonly bed: SeaBed;
+  readonly swell?: SwellContent;
   readonly ore: Content['layers']['ore'];
   readonly layers: readonly (RockLayer & SeaLook['layers'][number])[];
 }
@@ -63,6 +64,7 @@ const seaOf = (sea: Sea, k: number, next: Content | null): Content => ({
   way: k === 1 ? wall : null,
   next,
   seaBed: sea.bed,
+  swell: sea.swell ?? null,
   layers: { ...layers, ore: sea.ore, list: sea.layers },
   // Those of the other seas are towns, which are not in the game yet.
   hamlets: k === 0 ? hamlets : { ...hamlets, rows: [], layouts: [] },

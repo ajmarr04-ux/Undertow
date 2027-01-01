@@ -56,7 +56,7 @@ const SPRAY_COLOURS: Readonly<Record<number, readonly [number, number, number]>>
 const COLUMN_UNIFORMS = [
   'view', 'moon', 'time', 'glow', 'flash', 'offset', 'wide', 'rows', 'pass', 'A', 'B', 'C',
   'rockColour', 'bandColour', 'boulderColour', 'placedColour', 'reefColour', 'ruinColour', 'postColour', 'mud', 'sky', 'pointRock', 'pointSand',
-  'pointBoulder', 'pointReef', 'wall', 'wallLight', 'wallStone', 'wallSeam', 'bright', 'nodules', 'nodule',
+  'pointBoulder', 'pointReef', 'wall', 'wallLight', 'wallStone', 'wallSeam', 'bright', 'seams', 'nodules', 'nodule',
 ] as const;
 const CUBE_UNIFORMS = ['view', 'at', 'swell', 'tint', 'pale'] as const;
 const BOX_UNIFORMS = ['view', 'moon', 'sky', 'bright'] as const;
@@ -495,6 +495,7 @@ export class Renderer {
     gl.uniform3fv(column.wallSeam, this.wall.look.seam);
     const bright = 1 + effects.moon * this.moonLook.light;
     gl.uniform1f(column.bright, bright);
+    gl.uniform1fv(column.seams, effects.seams);
     gl.uniform3fv(column.boulderColour, this.boulderColour);
     gl.uniform3fv(column.placedColour, this.placedColour);
     gl.uniform3fv(column.reefColour, this.reef.colour);

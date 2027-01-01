@@ -25,6 +25,18 @@ export interface SeaBed {
   readonly mound: { readonly height: number; readonly row: number; readonly width: number };
 }
 
+/**
+ * A swell that comes in from the left all the time. See swell.ts. Its crests are `length` columns apart, and one follows
+ * the other after `period` seconds. The open sea pushes with `push`, in speed per second: in full up to row `all`, then
+ * less and less, and from row `none` on not at all.
+ */
+export interface SwellContent {
+  readonly period: number;
+  readonly length: number;
+  readonly push: number;
+  readonly rows: { readonly all: number; readonly none: number };
+}
+
 export interface LandContent {
   readonly floor: { readonly bumps: NoiseLayer };
   /** How far the starting cliff line wanders in rows, half of it to each side of `Z0`. */
@@ -61,6 +73,33 @@ export interface RockLayer {
    * each throws the water in `splashRows` rows in front of it, where others throw two.
    */
   readonly slab?: { readonly hang: number; readonly radius: number; readonly splashRows: number };
+  /** It leaves so many times as much sand. */
+  readonly sand?: number;
+  /**
+   * The mud it makes in the water beside it: so much while the waves wear a column through, and so much with each voxel
+   * that falls.
+   */
+  readonly mud?: { readonly worn: number; readonly falls: number };
+  /** Nothing hurts it while the streak multiplies by less than this. */
+  readonly hurtFrom?: number;
+  readonly regrow?: RegrowContent;
+}
+
+/**
+ * Rock that is alive. Where the water before it has been slower than `calm`, over `rows` rows and with no foam left,
+ * it heals by `heals` of its health a second. Where a column of it is gone, and there is whole rock of the same kind
+ * behind, with at least `sound` of its health, it grows up from the bed again by `rise` voxels a second. What it comes
+ * up to and carries again has `sound` of its health. It looks every `everyTicks` steps. Nothing grows through more than
+ * `sand` of sand. See regrowth.ts.
+ */
+export interface RegrowContent {
+  readonly everyTicks: number;
+  readonly calm: number;
+  readonly rows: number;
+  readonly heals: number;
+  readonly rise: number;
+  readonly sound: number;
+  readonly sand: number;
 }
 
 /**
@@ -833,6 +872,10 @@ export interface StoneKind {
   readonly dulls: number;
   /** The sand that a whole voxel of it turns into. */
   readonly sand: number;
+  /** How thick it is, as a share of how wide it is. */
+  readonly flat: number;
+  /** The share of the speed it comes down on the water with at which it skips off again. 0 for one that goes in. */
+  readonly skims: number;
 }
 
 /** The stones that come out of a layer of rock. */
@@ -845,6 +888,17 @@ export interface StonyRock {
   readonly crowd: number;
   /** How far veins decide how rich it is: 0 is the same everywhere, 1 is all in veins. */
   readonly vein: number;
+  /** So many stones come out of one column, and share what it holds. One, when it is left out. */
+  readonly splits?: number;
+  /** How fast they fly out of the fall, toward the deep and up. Left out, it is as `fly` says. */
+  readonly fly?: Flight;
+}
+
+/** How fast stones fly out of a fall: to either side, toward the deep, and up. */
+export interface Flight {
+  readonly aside: number;
+  readonly out: Draw;
+  readonly up: Draw;
 }
 
 /** The iron ball. See ball.ts. */
@@ -969,6 +1023,12 @@ export interface AbrasivesContent {
   readonly richer: number;
   /** At most this share of what a column leaves becomes a stone. The rest is sand. */
   readonly share: number;
+  readonly fly: Flight;
+  /**
+   * A flat stone skips off the water when it is faster than `from` and comes down by less than `steep` of that speed.
+   * Each time it keeps the share `keeps` of its speed, and the water gets the rest.
+   */
+  readonly skim: { readonly from: number; readonly steep: number; readonly keeps: number };
   /** What drifts in from the deep: a few at a time, in one row, not far from each other. */
   readonly drift: {
     readonly kind: string;
@@ -1032,6 +1092,8 @@ export interface Content {
   /** The wall that was the way into this sea. Null in the first one. */
   readonly way: WallContent | null;
   readonly seaBed: SeaBed;
+  /** Null in a sea that has none. */
+  readonly swell: SwellContent | null;
   readonly land: LandContent;
   readonly layers: LayersContent;
   readonly bed: BedContent;

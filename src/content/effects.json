@@ -5,6 +5,7 @@
   "shake": { "minColumns": 8, "fullAt": 70, "base": 2, "size": 5, "keep": 0.9, "least": 0.3 },
   "newLayer": { "ease": 0.012, "lift": 0.35, "keep": 0.985 },
   "wall": { "closed": 0.28, "ready": 0.5, "crests": 5, "opens": 0.08, "closes": 0.02, "shake": 2.5, "fallShake": 7 },
+  "seams": { "below": 0.3, "ease": 0.05 },
   "moon": { "ease": 0.012, "light": 0.3, "pale": 0.75 },
   "pulse": { "seconds": 1.8, "beats": 3, "moonSwell": 0.35 },
   "boulders": { "above": 2, "throughWater": 0.75 },

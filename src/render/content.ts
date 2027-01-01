@@ -72,6 +72,8 @@ export interface LayerLook {
   readonly band: Colour;
   /** The light of the sky while the coast is in this layer. */
   readonly light: Colour;
+  /** Nothing hurts it while the streak multiplies by less than this. Its seams show how near that is. */
+  readonly hurtFrom?: number;
 }
 
 /** What one sea looks like. */
@@ -117,6 +119,11 @@ export interface EffectsContent {
     readonly shake: number;
     readonly fallShake: number;
   };
+  /**
+   * The seams in rock that only a streak can hurt glow as a crest does, up to `below` as the streak comes near to where
+   * it can, and fully from there on. In each step they take the share `ease` of the way there.
+   */
+  readonly seams: { readonly below: number; readonly ease: number };
   /**
    * With each link that has fallen the moon gives that share more light, and is so much paler. She takes that share of
    * the way there in each step.
@@ -285,7 +292,8 @@ export interface WallLook {
 /** Stones and the iron ball. Sizes are in voxels. */
 export interface AbrasivesLook {
   readonly most: number;
-  readonly kinds: readonly { readonly colour: Colour; readonly rind: Colour }[];
+  /** One that is less thick than it is wide is drawn as a plate. */
+  readonly kinds: readonly { readonly colour: Colour; readonly rind: Colour; readonly flat: number }[];
   readonly rocks: Readonly<Record<string, { readonly kind: string; readonly vein: number } | undefined>>;
   readonly ball: { readonly wide: number; readonly colour: Colour; readonly rust: Colour };
   readonly look: {

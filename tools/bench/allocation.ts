@@ -156,3 +156,7 @@ judgeBay('a bay full of stones', stony, () => {
 const { struck } = stony.sim.state.abrasives;
 console.log(`${thrown} stones were thrown in, and took ${struck.toFixed(0)} health`);
 if (struck < 100) throw new Error('no stone struck');
+
+// The second sea, whose swell never rests, in the layer that grows back. Its rock falls in the same code as that of the
+// first, but for the growth, which runs every half second and so is compiled late.
+judgeBay('a bay of the second sea, in coral stone', new Bay(1, true, true, 370, true, false, false, 1), undefined, WARM_UP_BUILDINGS);

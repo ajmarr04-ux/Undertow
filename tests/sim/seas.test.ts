@@ -81,7 +81,8 @@ describe('the three seas', () => {
 
   it.each([1, 2])('sea %i holds still water, and no number breaks in a minute of play', (sea) => {
     const numbers = seas[sea]!;
-    const calm = new Sim({ ...numbers, moon: withPull(0).moon }, createState(numbers, 2));
+    // Without the swell of the second sea, which never lets it lie still. See swell.test.ts.
+    const calm = new Sim({ ...numbers, moon: withPull(0).moon, swell: null }, createState(numbers, 2));
     const before = calm.state.world.water.slice();
     for (let t = 0; t < 300; t++) calm.step(HOLD, []);
     expect(calm.state.world.water).toEqual(before);

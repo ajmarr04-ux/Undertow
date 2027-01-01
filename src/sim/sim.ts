@@ -16,11 +16,13 @@ import { multiplierOf, stepResonance, type Beat } from './resonance';
 import { aimBeams, createBeams, pickUp, putDown, rollPlaced, type Beams } from './placed';
 import { createReefNews, plant, plantedSeeds, stepReefs, uproot, type ReefNews } from './reefs';
 import { layBall, liftBall } from './ball';
+import { stepRegrowth } from './regrowth';
 import { stepSill } from './sill';
 import { stepAbrasives } from './stone-steps';
 import { stepSand } from './sand';
 import { countCalm, createAwake, wakeTiles, type Awake } from './sleep';
 import type { GameState } from './state';
+import { aimSwell, createSwell, type Swell } from './swell';
 import { createTuning, type Tuning } from './tuning';
 import { buy, levelOf } from './upgrades';
 import { FALLS, STANDS } from './wall';
@@ -197,6 +199,7 @@ export class Sim {
   private readonly slabScratch: SlabScratch = createSlabScratch();
   private readonly awake: Awake = createAwake();
   private readonly beams: Beams = createBeams();
+  private readonly swell: Swell = createSwell();
   private readonly basin: Basin = createBasin();
   private readonly events: SimEvent[] = [];
   // At most one of each happens in a step, so one object of each is enough.
@@ -283,7 +286,10 @@ export class Sim {
     const strength = strengthOf(pull, state.multiplier);
     aimBeams(state, content.boulders, this.beams);
     slowWater(state, content.hamlets);
-    stepWater(state.world, state.moon, content.water, pull, strength, this.waterScratch, awake, this.beams, basin);
+    aimSwell(state, content, this.swell);
+    stepWater(
+      state.world, state.moon, content.water, pull, strength, this.waterScratch, awake, this.beams, basin, this.swell,
+    );
     rollPlaced(state, content.boulders);
     stepCloud(state.world, content.cloud, content.water, this.cloudScratch, basin.rows);
     // Of the moon, resonance is told only the column to measure the slosh time at, and whether the streak is held.
@@ -336,6 +342,7 @@ export class Sim {
     breakPosts(state, content);
     stepBuildings(state, content);
     stepWood(state, content);
+    stepRegrowth(state, content);
     stepSill(state, content);
     stepBed(state.world, content.bed, abrasives.raised);
     if (stands && stepCoast(state, content)) {

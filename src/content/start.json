@@ -6,6 +6,12 @@
     "resonance": 5,
     "upgrades": { "moon.mass": 5, "moon.reach": 4, "cliff.salt": 8, "cliff.weight": 2 }
   },
+  "layers": {
+    "sandstone": { "moon.mass": 6, "moon.reach": 4, "moon.grip": 4, "cliff.salt": 9, "cliff.weight": 3 },
+    "slate": { "moon.mass": 7, "moon.reach": 4, "moon.grip": 5, "cliff.salt": 13, "cliff.weight": 4 },
+    "basalt": { "moon.mass": 8, "moon.reach": 5, "moon.grip": 6, "cliff.salt": 16, "cliff.weight": 5 },
+    "coral-stone": { "moon.mass": 9, "moon.reach": 5, "moon.grip": 7, "cliff.salt": 20, "cliff.weight": 5 }
+  },
   "abrasives": {
     "rows": 220,
     "stones": 40,

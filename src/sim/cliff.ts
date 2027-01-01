@@ -49,7 +49,7 @@ export function createSlabScratch(): SlabScratch {
 
 const draw = (rng: Int32Array, { min, span }: Draw): number => min + nextRandom(rng) * span;
 
-/** Voxels that just sank, and the mud they make. */
+/** Voxels that just sank or fell, or health that was just worn off, and the mud they make. */
 const sunk = new Float64Array(1);
 
 /**
@@ -58,18 +58,18 @@ const sunk = new Float64Array(1);
  */
 function sink(
   world: World,
-  { cliff, water }: Content,
+  { cliff, water, layers }: Content,
   slump: NonNullable<RockLayer['slump']>,
   i: number,
 ): void {
-  const { rock, health, ore } = world;
+  const { rock, rockType, health, ore } = world;
   const top = rock[i]!;
   const lowest = LEVEL + slump.to;
   if (top <= lowest) return;
   const left = (top - lowest) * (Math.max(0, health[i]!) / sunk[0]!);
   rock[i] = lowest + left;
   sunk[0] = top - lowest - left;
-  load[0] = sunk[0]! * cliff.slab.yield;
+  load[0] = sunk[0]! * cliff.slab.yield * (layers.list[rockType[i]!]!.sand ?? 1);
   addSand(world, i, ore, i);
   sunk[0]! *= slump.cloud;
   addCloud(world, i, sunk, water.dry);
@@ -77,9 +77,12 @@ function sink(
 
 /** How many times as fast upgrades let the rock of each layer wear, in this step. */
 const faster = new Float64Array(256);
+/** And from which multiplier on anything wears it, and how many times as much sand it leaves. */
+const hurtFrom = new Float64Array(256);
+const leaves = new Float64Array(256);
 
 /**
- * Works out `faster`. A coast that falls faster than the sea can fill it leaves the bay with too little
+ * Works out `faster` and the two after it. A coast that falls faster than the sea can fill it leaves the bay with too little
  * water or too much, so there is a limit to how fast upgrades and the streak, which wears rock `rhythm`
  * times as fast, can bring soft rock down. The streak alone is never held back.
  */
@@ -92,6 +95,8 @@ function measureDamage(
     // How fast this layer wears by the streak alone, next to rock of hardness 1.
     const alone = rhythm / layers[k]!.hardness;
     faster[k] = damage === 1 ? 1 : Math.max(1, limited(damage * alone, safe) / alone);
+    hurtFrom[k] = layers[k]!.hurtFrom ?? 0;
+    leaves[k] = layers[k]!.sand ?? 1;
   }
 }
 
@@ -116,19 +121,20 @@ let wornTo = 0;
  */
 function breakThrough(state: GameState, content: Content, mixed: number, i: number, slumps: boolean): void {
   const { world, offset } = state;
-  const { floor, rock, capBottom, capTop, ore } = world;
+  const { floor, rock, rockType, capBottom, capTop, ore } = world;
   const { capAbove, notchBelow, yield: left } = content.cliff.undercut;
   const x = i % WIDTH;
   const landZ = Math.floor(i / WIDTH) + offset;
-  if (!slumps) {
-    const top = rock[i]!;
-    const hangs = LEVEL + capAbove.base + Math.round(capAbove.vary * latticeHash(mixed, x, landZ));
+  const top = rock[i]!;
+  const hangs = LEVEL + capAbove.base + Math.round(capAbove.vary * latticeHash(mixed, x, landZ));
+  // Rock that has only just grown again can be too low to hang.
+  if (!slumps && top > hangs + 1) {
     capTop[i] = top;
     capBottom[i] = blow[HIGH]! > hangs ? Math.max(hangs, Math.min(top - 2, blow[HIGH]!)) : hangs;
   }
   const notch = LEVEL - notchBelow.base - Math.round(notchBelow.vary * latticeHash(mixed, landZ, x));
   rock[i] = Math.max(floor[i]!, Math.min(notch, Math.floor(blow[LOW]!)));
-  load[0] = left;
+  load[0] = left * (content.layers.list[rockType[i]!]!.sand ?? 1);
   // Rock that slumps does not fall, so this is when its stones come free.
   if (slumps) leaveStone(state, content, i, 1);
   addSand(world, i, ore, i);
@@ -143,13 +149,16 @@ function strike(state: GameState, content: Content, i: number): void {
   const z = Math.floor(i / WIDTH);
   if (state.crossing.stage === FALLS || z <= DEEP || z >= wornTo) return;
   if (isLivedOn(state, content, content.abrasives.hit.clear, i % WIDTH, z)) return;
+  const layer = content.layers.list[rockType[i]!]!;
+  // Nor do stones hurt what no crest can hurt.
+  if (state.multiplier < (layer.hurtFrom ?? 0)) return;
   const top = rock[i]!;
   if (capTop[i] === 0 && top > CLIFF) {
     const mixed = mixSeed(seed);
     sampleNoiseInto(sampled, mixed, grain.noise, i % WIDTH, z + offset);
     const had = health[i]!;
     const taken = Math.min(had, force / (grain.base + grain.noise.amount * sampled[0]!));
-    const { slump } = content.layers.list[rockType[i]!]!;
+    const { slump } = layer;
     sunk[0] = had;
     health[i] = had - taken;
     if (slump) sink(world, content, slump, i);
@@ -165,7 +174,7 @@ function strike(state: GameState, content: Content, i: number): void {
   ) {
     const cut = Math.min(top - floor[i]! - ruin[i]!, force * content.abrasives.hit.plane);
     rock[i] = top - cut;
-    load[0] = cut * shelf.yield;
+    load[0] = cut * shelf.yield * (layer.sand ?? 1);
     addSand(world, i, ore, i);
     state.abrasives.planed += cut;
   }
@@ -200,14 +209,14 @@ const CRATER_Z = [0, 0, 0, 1, 1, 1, 0, 0, 2, 1, 1, 2, 2, 3];
 /** Wears rock at the tide line, and planes the drowned shelf. */
 export function stepErosion(state: GameState, content: Content, awake: Awake = ALL_AWAKE): void {
   const { count, from, to, perRow } = awake.runs;
-  const { world, rng, offset } = state;
+  const { world, rng, offset, multiplier } = state;
   const { floor, rock, sand, capTop, health, rockType, ore, boulder, coral, ruin, post, bed, water, energy } = world;
   const { grain, undercut, shelf } = content.cliff;
   const { minDepth, minEnergy, energyUnit, runUp } = undercut;
   const lowest = LEVEL - undercut.lowest;
   const layers = content.layers.list;
   const mixed = mixSeed(state.seed);
-  const rhythm = Math.sqrt(state.multiplier);
+  const rhythm = Math.sqrt(multiplier);
   measureDamage(undercut, layers, rhythm);
   const strength = undercut.rate * DT * rhythm;
   const reach = Math.floor(averageFace(world) + undercut.behind) + 1;
@@ -220,6 +229,7 @@ export function stepErosion(state: GameState, content: Content, awake: Awake = A
     for (let r = tz * perRow; r < tz * perRow + count[tz]!; r++) {
       for (let x = from[r]!; x < to[r]!; x++) {
         const i = z * WIDTH + x;
+        if (multiplier < hurtFrom[rockType[i]!]!) continue;
         const top = rock[i]!;
         if (capTop[i] === 0 && top > CLIFF) {
           // How hard the water beside it hits.
@@ -236,12 +246,16 @@ export function stepErosion(state: GameState, content: Content, awake: Awake = A
           if (hit === 0) continue;
           const landZ = z + offset;
           sampleNoiseInto(sampled, mixed, grain.noise, x, landZ);
-          const { hardness: hard, slump } = layers[rockType[i]!]!;
+          const { hardness: hard, slump, mud } = layers[rockType[i]!]!;
           const hardness = (grain.base + grain.noise.amount * sampled[0]!) * hard;
           const force = strength * Math.min(hit, undercut.maxHit) * faster[rockType[i]!]!;
-          if (slump) sunk[0] = health[i]!;
+          if (slump || mud) sunk[0] = health[i]!;
           health[i]! -= (force * draw(rng, undercut.luck)) / hardness;
           if (slump) sink(world, content, slump, i);
+          else if (mud) {
+            sunk[0] = (sunk[0]! - Math.max(0, health[i]!)) * mud.worn;
+            addCloud(world, i, sunk, content.water.dry);
+          }
           if (health[i]! > 0) continue;
           breakThrough(state, content, mixed, i, slump !== undefined);
         } else if (
@@ -255,7 +269,7 @@ export function stepErosion(state: GameState, content: Content, awake: Awake = A
         ) {
           const cut = Math.min(top - floor[i]! - ruin[i]!, shelf.rate * DT * energy[i]!);
           rock[i] = top - cut;
-          load[0] = cut * shelf.yield;
+          load[0] = cut * shelf.yield * leaves[rockType[i]!]!;
           addSand(world, i, ore, i);
         }
       }
@@ -429,10 +443,14 @@ function fallCaps(state: GameState, content: Content): void {
     capBottom[i] = 0;
     capSpeed[i] = 0;
     health[i] = 0;
-    load[0] = height * slab.yield;
+    load[0] = height * slab.yield * (layer.sand ?? 1);
     leaveStone(state, content, i, state.abrasives.crowd);
     addSand(world, i, ore, i);
     if (i >= 2 * WIDTH) throwWater(world, slab.splash, layer.slab?.splashRows ?? 2, maxSpeed, i);
+    if (layer.mud !== undefined) {
+      sunk[0] = height * layer.mud.falls;
+      addCloud(world, i, sunk, content.water.dry);
+    }
     foam[i] = 1;
     if (i >= WIDTH) foam[i - WIDTH] = 1;
     if (layer.boulders && holdsBoulder(state, layer.boulders, i)) {

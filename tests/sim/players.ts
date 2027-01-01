@@ -1,6 +1,6 @@
 import { content } from '../../src/content';
 import { averageFace, faceRow } from '../../src/sim/coast';
-import { NX, SEA } from '../../src/sim/constants';
+import { NX, SEA, TICKS_PER_SECOND } from '../../src/sim/constants';
 import type { Content } from '../../src/sim/content';
 import { Sim } from '../../src/sim/sim';
 import { createState, type GameState, type World } from '../../src/sim/state';
@@ -106,31 +106,35 @@ export interface TempoResult {
   readonly sand: number;
   /** Averaged over the time played. */
   readonly multiplier: number;
+  /** The slosh time `T` in seconds that the game found, averaged in the same way. */
+  readonly slosh: number;
 }
 
 /**
  * The player of the tempo table in spec 4.1: Resonance 2 on a new coast, the moon swung smoothly in
  * front of the middle, each half swing taking `half` seconds, whatever the water does. `ear` is the
- * level of `res.ear`, which widens the window of the rhythm.
+ * level of `res.ear`, which widens the window of the rhythm, and `numbers` the sea.
  *
  * The spec does not say between which rows. Rows 10 to 50 are what the prototype's own code, 62
  * columns wide, gives the table back with, measured there and not on our coast. See
  * docs/decisions.md, 1.5.
  */
-export function playTempo(seed: number, half: number, ear = 0, seconds = 40): TempoResult {
-  const sim = new Sim(content, createState(content, seed));
+export function playTempo(seed: number, half: number, ear = 0, seconds = 40, numbers: Content = content): TempoResult {
+  const sim = new Sim(numbers, createState(numbers, seed));
   const { state } = sim;
   const { moon } = state;
   state.resonance.level = 2;
   state.upgrades['res.ear'] = ear;
   const ticks = seconds * 60;
   let multiplier = 0;
+  let slosh = 0;
   for (let t = 0; t < ticks; t++) {
     const z = 30 + 20 * Math.sin((Math.PI * t) / 60 / half);
     sim.step({ held: true, moveX: NX / 2 - moon.targetX, moveZ: z - moon.targetZ }, []);
     multiplier += state.multiplier / ticks;
+    slosh += state.resonance.slosh / TICKS_PER_SECOND / ticks;
   }
-  return { sand: state.sand, multiplier };
+  return { sand: state.sand, multiplier, slosh };
 }
 
 const percent = (share: number): string => `${(share * 100).toFixed(1)}%`;

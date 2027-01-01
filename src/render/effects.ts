@@ -2,6 +2,7 @@ import type { SimEvent } from '../sim/sim';
 import type { GameState } from '../sim/state';
 import { STANDS } from '../sim/wall';
 import type { EffectsContent, SeaLook } from './content';
+import { LAYERS } from './shaders';
 
 /** Glow, flash, shake and the light of the sky. They follow what happens in the game and are not part of its state. */
 export class Effects {
@@ -13,6 +14,8 @@ export class Effects {
   repeat = 0;
   /** How brightly it shines through the cracks of the wall, from 0 to 1. */
   wall = 0;
+  /** For each layer of the sea how brightly its seams glow, from 0 to 1. Below 0 in rock that has none. */
+  readonly seams = new Float32Array(LAYERS).fill(-1);
   /** How much of the light that the links gave back the moon has: 1 for each. */
   moon: number;
   /** Pixels. */
@@ -33,16 +36,22 @@ export class Effects {
     this.look = look;
     this.sky.set(look.layers[layer]!.light);
     this.light.set(this.sky);
+    this.markSeams();
   }
 
   /** The coast is in another sea now. The light goes over to that. */
   enter(look: SeaLook): void {
     this.look = look;
+    this.markSeams();
+  }
+
+  private markSeams(): void {
+    for (let k = 0; k < LAYERS; k++) this.seams[k] = this.look.layers[k]?.hurtFrom === undefined ? -1 : 0;
   }
 
   /** Follows one step of the game. Only slabs between columns `from` and `to` shake the picture. */
   step(state: GameState, events: readonly SimEvent[], from: number, to: number): void {
-    const { glow, flash, repeat, shake, newLayer, wall, moon } = this.content;
+    const { glow, flash, repeat, shake, newLayer, wall, moon, seams } = this.content;
     this.flash *= flash.keep;
     for (const event of events) {
       if (event.type === 'layer') this.lift = 1;
@@ -65,6 +74,12 @@ export class Effects {
     const strong = ready === 1 ? wall.ready + (1 - wall.ready) * (crests / wall.crests) : wall.closed;
     const open = stage === STANDS ? strong : 0;
     this.wall += (open - this.wall) * (open > this.wall ? wall.opens : wall.closes);
+    for (let k = 0; k < LAYERS; k++) {
+      const from = this.look.layers[k]?.hurtFrom;
+      if (from === undefined) continue;
+      const near = state.multiplier >= from ? 1 : (seams.below * (state.multiplier - 1)) / (from - 1);
+      this.seams[k]! += (near - this.seams[k]!) * seams.ease;
+    }
     this.moon += (state.sea - this.moon) * moon.ease;
     // The lift comes and goes softly: it is 0 both at the start and at the end.
     this.lift *= newLayer.keep;

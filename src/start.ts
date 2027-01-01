@@ -1,10 +1,12 @@
 import { screen } from './content';
+import { ROWS_PER_METRE } from './sim/constants';
+import type { Content } from './sim/content';
 
 /** What the address of the page asks for. For testers, not for players. See docs/decisions.md. */
 export interface StartOptions {
   readonly seed: number;
   readonly resonance: number;
-  /** How far the coast has already been carved. Left out for a new coast. */
+  /** How far the coast has already been carved, counted from the first coastline of the first sea. Left out for a new coast. */
   readonly metres?: number;
   /** How many buildings stand on the coast. Left out for none. */
   readonly buildings?: number;
@@ -49,4 +51,16 @@ export function usesSave(search: string): boolean {
   const params = new URLSearchParams(search);
   if (params.has('abrasives')) return false;
   return params.has('save') || !['seed', 'resonance', 'metres', 'buildings', 'wall', 'debug'].some((k) => params.has(k));
+}
+
+/** The sea that is so many metres from the first coastline of `first`, and the rows its coast has been carved there. */
+export function placeAt(first: Content, metres: number): { readonly sea: Content; readonly rows: number } {
+  let left = metres;
+  let sea = first;
+  for (;;) {
+    const long = sea.layers.list.reduce((sum, layer) => sum + layer.metres, 0);
+    if (left < long || sea.next === null) return { sea, rows: left * ROWS_PER_METRE };
+    left -= long;
+    sea = sea.next;
+  }
 }

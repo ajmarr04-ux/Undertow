@@ -54,6 +54,8 @@ uniform float pointRock,pointSand,pointBoulder,pointReef;
 uniform vec3 wall,wallLight,wallStone,wallSeam;
 // How much light the moon gives.
 uniform float bright;
+// How brightly the seams of each layer glow, and less than 0 where it has none.
+uniform float seams[${LAYERS}];
 // The richest rock shows stones in this share of it, in this colour.
 uniform float nodules;uniform vec3 nodule;
 in vec3 pos;flat in vec3 nor;flat in ivec2 cel;flat in vec4 a,bb,cc;flat in vec4 near4;flat in float hi;out vec4 o;
@@ -98,7 +100,7 @@ void main(){
     if(cc.w>${BOULDER - 1}.5){cover*=cc.w>${RUIN - 1}.5?.5:.78;if(cc.w<${RUIN - 1}.5)lit=mix(lit,vec3(.62,1.,.90),(cc.w>${REEF - 1}.5?pointReef:pointBoulder)*.75);}
     o=vec4(lit,cover);return;
   }
-  vec3 col;float solidTop=pass==1?bb.y:a.x;
+  vec3 col;float solidTop=pass==1?bb.y:a.x,lit=0.;
   bool loose=pass==0&&pos.y>a.x+.01&&a.y>.05;
   if(loose){col=vec3(.91,.76,.53)*(.92+.14*r);if(h3(vec3(float(cel.x)*3.1,y*1.7,zw*2.3))<bb.z*1.6)col=vec3(1.,.77,.22);}
   else if(pass==0&&y<cc.x){col=mix(vec3(.17,.17,.32),vec3(.22,.21,.38),r);if(mod(y+floor(2.*sin(float(cel.x)*.13)),4.)<1.)col*=.82;}
@@ -106,6 +108,17 @@ void main(){
     bool boulder=cc.w>${BOULDER - 1}.5,post=cc.w>${POST - 1}.5,ruin=cc.w>${RUIN - 1}.5,reef=cc.w>${REEF - 1}.5&&!ruin,own=cc.w>${PLACED - 1}.5;int layer=int(cc.w+.5)-(post?${POST}:ruin?${RUIN}:reef?${REEF}:own?${PLACED}:boulder?${BOULDER}:0);
     float v=y+3.*sin(float(cel.x)/11.)+2.*sin(zw/9.);
     col=rockColour[layer]*(.93+.12*r);if(mod(v,7.)<1.7)col=bandColour[layer]*(.92+.16*r);
+    if(seams[layer]>=0.){
+      // It stands in pillars, four voxels wide and uneven in height, with a seam between each two.
+      float row=floor(zw/4.),across=float(cel.x)+2.*mod(row,2.),pillar=floor(across/4.),shift=floor(h3(vec3(pillar,row,8.))*9.);
+      bool seam=mod(across,4.)<1.||mod(zw,4.)<1.&&nor.y>.5||mod(y+shift,11.)<1.;
+      col=rockColour[layer]*(.8+.35*h3(vec3(pillar,row,3.))+.1*r);
+      if(seam){
+        col=bandColour[layer]*(.55+.1*r);
+        // They shine from the foot up, where the water strikes.
+        lit=seams[layer]*(.5+.5*h3(vec3(pillar,floor((y+shift)/11.),row)))*mix(1.,.3,clamp((y-16.)/16.,0.,1.));
+      }
+    }
     vec3 q=floor(vec3(float(cel.x),y,zw)*.5);if(h3(q+vec3(9.,3.,5.))<cc.y)col=vec3(1.,.74,.24)*(.9+.2*r);
     if(hidden>0.&&h3(q+vec3(2.,7.,1.))<hidden*hidden*nodules)col=nodule*(.8+.6*r);
     bool walled=before<=0.&&behind<=0.;
@@ -114,6 +127,7 @@ void main(){
       float course=floor(y/5.),stone=mod(float(cel.x)+course*4.,9.);
       col=mix(wallStone,wallSeam,(mod(y,5.)<1.||stone<1.)?1.:0.)*(.88+.2*r);
     }
+    if(boulder&&y>=cc.x||solidTop>24.&&solidTop-y<2.4)lit=0.;
     if(boulder&&y>=cc.x)col=(post?postColour*(mod(y,3.)<1.?.86:1.):ruin?ruinColour:reef?reefColour:own?placedColour:boulderColour)*(.85+.4*r);
     if(!walled&&solidTop>24.&&solidTop-y<2.4&&a.y<.05)col=mix(vec3(.30,.45,.40),vec3(.38,.55,.44),r);
     if(!walled&&pass==0&&y<23.&&y>11.&&a.x>21.)col*=mix(.55,1.,clamp(cc.z,0.,1.))*(y<19.?.86:1.);
@@ -123,6 +137,7 @@ void main(){
   if(nor.y>.5){vec4 t=clamp((near4-hi)/5.,0.,1.)*.42;ao*=1.-t.x*(1.-f.x)*.9;ao*=1.-t.y*f.x*.9;ao*=1.-t.z*f.y*.9;ao*=1.-t.w*(1.-f.y)*.9;ao*=1.-.16*(t.x+t.y+t.w);if(pass==0&&bb.y>0.)ao*=.45;}
   else{float n=nor.z>.5?near4.z:nor.x>.5?near4.y:near4.x;ao*=mix(.8,1.,smoothstep(0.,5.,pos.y-n));if(pass==0&&a.y>.05&&pos.y>a.x)sideLift=.16;}
   vec3 done=col*(light+sideLift)*ao*1.06;
+  if(lit>0.)done=mix(done,vec3(.45,1.,.88)*(.8+.4*flash),lit*.85);
   // Sand is what lies loose. The cliff is the rock that stands clear of the bed.
   if(loose)done=mix(done,vec3(1.,.84,.36),pointSand*.75);
   else if(cc.w>${BOULDER - 1}.5&&cc.w<${RUIN - 1}.5&&y>=cc.x)done=mix(done,vec3(.62,1.,.90),(cc.w>${REEF - 1}.5?pointReef:pointBoulder)*.75);

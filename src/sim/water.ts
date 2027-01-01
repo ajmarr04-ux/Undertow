@@ -4,6 +4,7 @@ import type { Moon } from './moon';
 import { ALL_AWAKE, type Awake } from './sleep';
 import type { Beams } from './placed';
 import type { World } from './state';
+import type { Swell } from './swell';
 
 // Shallow water on a staggered grid, ported from the prototype. Depth sits in the middle of a
 // column, speed on the edges between two. The sums keep the prototype's order, because a test
@@ -28,6 +29,7 @@ export const BAY: Readonly<Basin> = createBasin();
 const WIDTH = NX;
 const GRAVITY = G;
 const TILE_ROWS = TILE_Z;
+const WATER_ROWS = WATER_END;
 
 /**
  * Room to work in. Nothing in it outlives a step, so it is not part of the state.
@@ -76,6 +78,14 @@ function pushEdges(
       pushX[i] = (lift * ((x - 0.5 - moon.x) / radius)) / radius;
       pushZ[i] = (lift * pastZ) / radius;
     }
+  }
+}
+
+/** Adds what a swell pushes, in the rows where it does. */
+function pushAlong({ along, share }: Swell, { pushX }: WaterScratch): void {
+  for (let z = 0; z < WATER_ROWS && share[z]! > 0; z++) {
+    // The push here is against the speed.
+    for (let x = 1; x < WIDTH; x++) pushX[z * WIDTH + x]! -= along[x]! * share[z]!;
   }
 }
 
@@ -252,7 +262,7 @@ function settleFlow(world: World, content: WaterContent, { runs }: Awake, rows: 
 
 /**
  * Moves the water by one step under a moon that pulls with `pull`, times `strength`, and with the beams
- * behind the gaps between boulders, if there are any. `basin` says where there is water to move.
+ * behind the gaps between boulders and the swell, if there are any. `basin` says where there is water to move.
  */
 export function stepWater(
   world: World,
@@ -264,6 +274,7 @@ export function stepWater(
   awake: Awake = ALL_AWAKE,
   beams: Beams | null = null,
   basin: Readonly<Basin> = BAY,
+  swell: Swell | null = null,
 ): void {
   const { rows } = basin;
   // Nothing crosses the edges of a tile that sleeps.
@@ -280,6 +291,7 @@ export function stepWater(
     const wet = rows * WIDTH;
     for (let i = 0; i < wet; i++) pushX[i]! += push[i]!;
   }
+  if (swell !== null && swell.any) pushAlong(swell, scratch);
   const h = DT / content.substeps;
   for (let k = 0; k < content.substeps; k++) {
     crossEdges(world, content, scratch, awake, true, h, rows);

@@ -24,6 +24,8 @@ export interface ScreenContent {
     readonly maxResonance: number;
     /** What a tester's game shortly before the wall begins with. */
     readonly wall: Beginning;
+    /** The levels of one that begins in a layer behind the first sea, by its ID. Hard rock does not fall without them. */
+    readonly layers: Readonly<Record<string, Beginning['upgrades'] | undefined>>;
     /** The same for a tester's game in flint chalk, with so many stones, and the ball in that row. */
     readonly abrasives: Beginning & { readonly stones: number; readonly ball: number };
   };

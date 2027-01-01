@@ -290,8 +290,8 @@ export function addStone(state: GameState, kind: number): void {
 
 /**
  * Rock that comes down in column `i` would leave `load` of sand. In some columns, and in more of them where the rock is
- * rich, a part of that stays whole as a stone, and `load` is less by as much. `crowd` is how many columns come down with
- * it. What is thrown out of a fall goes toward the deep with the water.
+ * rich, a part of that stays whole as a stone, or as a few, and `load` is less by as much. `crowd` is how many columns
+ * come down with it. What is thrown out of a fall goes toward the deep with the water.
  */
 export function leaveStone(state: GameState, content: Content, i: number, crowd: number): void {
   const { abrasives, world } = state;
@@ -302,24 +302,29 @@ export function leaveStone(state: GameState, content: Content, i: number, crowd:
   if (nextRandom(rng) >= rock.chance * numbers.richer * veins[i]!) return;
   const kind = kindOf(numbers, rock.kind);
   const whole = numbers.kinds[kind]!.sand;
-  const wide = rock.size.min + rock.size.span * nextRandom(rng) * Math.min(1, crowd / rock.crowd);
-  const sand = Math.min(load[0]! * numbers.share, wide * wide * wide * whole);
-  const size = Math.cbrt(sand / whole);
-  if (size <= numbers.least) return;
-  load[0]! -= sand;
-  next.x = (i % WIDTH) + 0.5;
-  next.z = Math.floor(i / WIDTH) + 0.5;
-  next.y = world.rock[i]! + world.sand[i]!;
-  next.alongX = (nextRandom(rng) - 0.5) * 8;
-  next.alongZ = -8 * nextRandom(rng);
-  next.up = 6 * nextRandom(rng);
-  next.size = size;
-  next.sand = sand;
-  next.gold = world.ore[i]!;
-  // Another may have to make room for it, and what falls to sand then goes through `load` as well.
-  const left = load[0]!;
-  addStone(state, kind);
-  load[0] = left;
+  const { aside, out, up } = rock.fly ?? numbers.fly;
+  const pieces = rock.splits ?? 1;
+  const most = (load[0]! * numbers.share) / pieces;
+  for (let n = 0; n < pieces; n++) {
+    const wide = rock.size.min + rock.size.span * nextRandom(rng) * Math.min(1, crowd / rock.crowd);
+    const sand = Math.min(most, wide * wide * wide * whole);
+    const size = Math.cbrt(sand / whole);
+    if (size <= numbers.least) return;
+    load[0]! -= sand;
+    next.x = (i % WIDTH) + 0.5;
+    next.z = Math.floor(i / WIDTH) + 0.5;
+    next.y = world.rock[i]! + world.sand[i]!;
+    next.alongX = (nextRandom(rng) - 0.5) * aside;
+    next.alongZ = -(out.min + out.span * nextRandom(rng));
+    next.up = up.min + up.span * nextRandom(rng);
+    next.size = size;
+    next.sand = sand;
+    next.gold = world.ore[i]!;
+    // Another may have to make room for it, and what falls to sand then goes through `load` as well.
+    const left = load[0]!;
+    addStone(state, kind);
+    load[0] = left;
+  }
 }
 
 /**

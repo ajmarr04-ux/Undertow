@@ -1,4 +1,4 @@
-import { content } from '../../src/content';
+import { content, seas } from '../../src/content';
 import { layBall } from '../../src/sim/ball';
 import { placeRows } from '../../src/sim/building-rows';
 import { clearBuildings } from '../../src/sim/buildings';
@@ -31,7 +31,7 @@ const BALL = { levels: { 'ball.iron': 1 }, row: 44 } as const;
 /** A streak of up to 16 steps, which is a multiplier of up to ×5. */
 const RESONANCE = 4;
 
-const { cliff, hamlets, layers, moon, sleep } = content;
+const { cliff, hamlets, moon, sleep } = content;
 
 /**
  * A bay to time. A busy one belongs to a player with several upgrades, on the beat in front of the
@@ -55,14 +55,16 @@ export class Bay {
    * `metres` is how far the coast has been carved. The rock there wears as fast as the first chalk
    * does, as it will for a player with the upgrades of that time, so that it falls and slumps. A busy
    * bay has every boulder and every reef there can be in front of the moon, but for `structures` as false. Hamlets come with the land, but for `settled` as false.
+   * The metres are counted in `sea`, which is the first one but for the runs that say so.
    * With `stony` the iron ball lies there too, and it is up to `strew` to keep as many stones there as there can be.
    */
-  constructor(coast: number, busy: boolean, sleeping: boolean, metres = 0, structures = busy, settled = true, stony = false) {
+  constructor(coast: number, busy: boolean, sleeping: boolean, metres = 0, structures = busy, settled = true, stony = false, sea = 0) {
+    const { layers } = seas[sea]!;
     const rows = metres * ROWS_PER_METRE;
     const { undercut } = cliff;
     const { hardness } = layers.list[layerAtDepth(layers, rows)]!;
     const numbers: Content = {
-      ...content,
+      ...seas[sea]!,
       cliff: { ...cliff, undercut: { ...undercut, rate: undercut.rate * hardness } },
       sleep: { ...sleep, enabled: sleeping },
       hamlets: {

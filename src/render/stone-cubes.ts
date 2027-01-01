@@ -27,9 +27,12 @@ function shellOf(wide: number): readonly (readonly [number, number, number])[] {
 }
 
 const CORNERS = [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const;
-/** Two of a stone, and the ball on the bed, in the hand and where it will land with its marks. */
+/** A flat stone is a plate of so many cubes along its two sides. */
+const PLATE = [3, 2] as const;
+const PER_STONE = PLATE[0] * PLATE[1];
+/** Those of a stone, and the ball on the bed, in the hand and where it will land with its marks. */
 export const stoneCubeCount = ({ most, ball }: AbrasivesLook): number =>
-  most * 2 + 3 * shellOf(ball.wide).length + CORNERS.length * 3;
+  most * PER_STONE + 3 * shellOf(ball.wide).length + CORNERS.length * 3;
 
 export class StoneCubes {
   private readonly look: AbrasivesLook;
@@ -54,6 +57,18 @@ export class StoneCubes {
     out[at + 6] = colour[2]! * light;
   }
 
+  /** Half of them lie along the coast. The edge toward the viewer is light, as broken rock is. */
+  private plate(x: number, bottom: number, row: number, wide: number, turned: boolean, colour: Colour, rind: Colour): void {
+    const size = wide / PLATE[0];
+    for (let n = 0; n < PLATE[0]; n++) {
+      for (let m = 0; m < PLATE[1]; m++) {
+        const [a, b] = [(n - (PLATE[0] - 1) / 2) * size, (m - (PLATE[1] - 1) / 2) * size];
+        const [dx, dz] = turned ? [a, b] : [b, a];
+        this.add(x + dx, bottom + size / 2, row + dz, size, (turned ? m : n) === 0 ? rind : colour, 1);
+      }
+    }
+  }
+
   private ball({ turnX, turnZ }: Ball, x: number, bottom: number, row: number, light: number): void {
     const { colour, rust, wide } = this.look.ball;
     const [cosX, sinX, cosZ, sinZ] = [Math.cos(turnX), Math.sin(turnX), Math.cos(turnZ), Math.sin(turnZ)];
@@ -76,8 +91,12 @@ export class StoneCubes {
     const { stones, ball } = state.abrasives!;
     const { kinds, look: { grows } } = this.look;
     for (let k = 0; k < stones.count; k++) {
-      const { colour, rind } = kinds[stones.kind[k]!]!;
+      const { colour, rind, flat } = kinds[stones.kind[k]!]!;
       const wide = stones.size[k]! * grows;
+      if (flat < 1) {
+        this.plate(stones.x[k]!, stones.y[k]!, stones.z[k]!, wide, k % 2 === 0, colour, rind);
+        continue;
+      }
       const [x, y, z] = [stones.x[k]!, stones.y[k]! + wide / 2, stones.z[k]!];
       this.add(x, y, z, wide, colour, 1);
       // On another corner of each, on the side toward the viewer.

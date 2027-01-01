@@ -14,7 +14,7 @@ import { newProgress, restoreGame, takeProgress, type Progress } from './save/pr
 import { browserStorage, SaveStore } from './save/store';
 import { loadView, saveView } from './save/view';
 import { placeRows } from './sim/building-rows';
-import { ROWS_PER_METRE, TICKS_PER_SECOND } from './sim/constants';
+import { TICKS_PER_SECOND } from './sim/constants';
 import { awayEarnings, IdleMeter, withHours } from './sim/idle';
 import { fullSets } from './sim/keepsakes';
 import { earnedOf, offersOf, spentOn } from './sim/shop';
@@ -25,7 +25,7 @@ import { layBall } from './sim/ball';
 import { layFirst } from './sim/stones';
 import { setLevels, statOf } from './sim/upgrades';
 import { STANDS } from './sim/wall';
-import type { StartOptions } from './start';
+import { placeAt, type StartOptions } from './start';
 import { Announcer, type Earned } from './ui/announcer';
 import { AwayScreen } from './ui/away-screen';
 import { Carry } from './ui/carry';
@@ -107,8 +107,8 @@ export class Game {
     this.store = saves ? new SaveStore(browserStorage(), SAVES) : null;
     const saved = this.store?.load().save ?? null;
     const beginning = wall ? screen.start.wall : abrasives ? screen.start.abrasives : null;
-    const rows = !wall && metres > 0 ? metres * ROWS_PER_METRE : (beginning?.rows ?? 0);
-    this.state = createState(content, seed, rows);
+    const place = !wall && metres > 0 ? placeAt(content, metres) : { sea: content, rows: beginning?.rows ?? 0 };
+    this.state = createState(place.sea, seed, place.rows);
     if (saved) {
       restoreGame(
         this.state, seas, saved.progress, saved.coast, screen.start.maxResonance, saved.memory,
@@ -116,6 +116,7 @@ export class Game {
       );
     } else {
       if (beginning) setLevels(this.state, beginning.upgrades);
+      else setLevels(this.state, screen.start.layers[place.sea.layers.list[this.state.layer]!.id] ?? {});
       if (abrasives) {
         const { stones, ball } = screen.start.abrasives;
         layFirst(this.state, content, stones);

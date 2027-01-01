@@ -13,9 +13,9 @@ The sand bar bed, the steady swell from the left, and the four layers: sandstone
 
 **Done when**
 
-- [ ] Each layer has a behaviour test
-- [ ] The three rhythms check in section 12 passes for this sea
-- [ ] Basalt takes no damage below ×2.5
+- [x] Each layer has a behaviour test
+- [x] The three rhythms check in section 12 passes for this sea
+- [x] Basalt takes no damage below ×2.5
 
 ## 5.2 Kelp
 

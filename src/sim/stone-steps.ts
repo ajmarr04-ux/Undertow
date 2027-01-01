@@ -95,14 +95,15 @@ function hit(state: GameState, content: Content, k: number, i: number, j: number
   const size = stones.size[k]!;
   const fast = speed - breaks;
   if (fast > 0 && world.rock[j]! > world.floor[j]!) {
-    blow[FORCE] = rate * size * size * size * kind.density * fast * fast * stones.sharp[k]! * bites;
+    const thick = size * kind.flat;
+    blow[FORCE] = rate * size * size * thick * kind.density * fast * fast * stones.sharp[k]! * bites;
     blow[LOW] = stones.y[k]!;
-    blow[HIGH] = stones.y[k]! + size;
+    blow[HIGH] = stones.y[k]! + thick;
     const low = blow[LOW]!;
     strikeRock(state, content, j);
     if (blow[FORCE]! > 0) stones.hits[k]!++;
     if (blow[FORCE]! >= chip) {
-      blow[LOW] = blow[HIGH] = low + size / 2;
+      blow[LOW] = blow[HIGH] = low + thick / 2;
       tellBlow(abrasives, stones.x[k]!, stones.z[k]!);
       byWater();
     }
@@ -130,7 +131,7 @@ function stepStones(state: GameState, content: Content): void {
   const { abrasives } = state;
   const { stones, raised } = abrasives;
   const numbers = content.abrasives;
-  const { kinds, gravity, lift, surge, bed: ground, pile, least, grind, hit: { bounce }, sill } = numbers;
+  const { kinds, gravity, lift, surge, bed: ground, pile, least, grind, hit: { bounce }, sill, skim } = numbers;
   // The water that runs out along the bed meets the sill.
   const undertow = numbers.undertow * (1 - (sill.turns * abrasives.sill) / sill.most);
   const { maxSpeed } = content.water;
@@ -153,7 +154,8 @@ function stepStones(state: GameState, content: Content): void {
     const kind = kinds[stones.kind[k]!]!;
     const wide = size[k]!;
     const density = Math.min(kind.soaked, kind.density + (kind.soaks * age[k]!) / 3600);
-    const heft = density * wide;
+    const thick = wide * kind.flat;
+    const heft = density * thick;
     const bottom = rock[i]! + sand[i]! + rising[i]!;
     const deep = water[i]!;
     const fastX = flowX[i]!;
@@ -171,7 +173,7 @@ function stepStones(state: GameState, content: Content): void {
         wasX[k] = fastX;
         wasZ[k] = fastZ;
         y[k] = bottom;
-        rising[i]! += pile.pack * Math.min(wide, wide * wide * wide);
+        rising[i]! += pile.pack * Math.min(thick, wide * wide * thick);
         if (deep > 1) {
           // Many together are a beach, on which a wave runs out.
           const keeps = 1 - Math.min(0.5, (pile.slows * STEP * wide * wide) / deep);
@@ -189,7 +191,7 @@ function stepStones(state: GameState, content: Content): void {
     const waterX = fastX * (1 - right) + (column < WIDTH - 1 ? flowX[i + 1]! * right : 0);
     let waterZ = fastZ * (1 - back) + (row < ROWS - 1 ? flowZ[i + WIDTH]! * back : 0);
     const surface = bed[i]! + deep;
-    const under = wet ? Math.max(0, Math.min(1, (surface - y[k]!) / wide)) : 0;
+    const under = wet ? Math.max(0, Math.min(1, (surface - y[k]!) / thick)) : 0;
     const speed2 = waterX * waterX + waterZ * waterZ;
     const high = Math.max(0, Math.min(1, (y[k]! + wide / 2 - bottom) / Math.max(1, deep)));
     const tilt = undertow * (2 * high - 1);
@@ -225,6 +227,20 @@ function stepStones(state: GameState, content: Content): void {
       speedZ += quickZ * share;
       speedY = Math.min(Math.max(speedY, surge.highest), speedY + surge.up * quick * share);
     }
+    // A flat one that comes down on the water fast and low skips off it, and what it loses goes along with the water.
+    let gaveX = 0;
+    let gaveZ = 0;
+    if (kind.skims > 0 && speedY < 0 && under > 0 && under < 1) {
+      const along = Math.sqrt(speedX * speedX + speedZ * speedZ);
+      if (along > skim.from && -speedY < skim.steep * along) {
+        speedY *= -kind.skims;
+        const gives = Math.min(0.4, ((1 - skim.keeps) * wide * wide * heft) / Math.max(1, deep));
+        gaveX = speedX * gives;
+        gaveZ = speedZ * gives;
+        speedX *= skim.keeps;
+        speedZ *= skim.keeps;
+      }
+    }
     const againstX = waterX - speedX;
     const againstZ = waterZ - speedZ;
     // What lies on the bed is in slack water. Only a stone that has been lifted has all of the flow around it.
@@ -245,8 +261,8 @@ function stepStones(state: GameState, content: Content): void {
     if (deep > 1) {
       const share = Math.min(0.4, (held * wide * wide * heft) / deep);
       // One that surges have thrown can be faster than water ever is.
-      if (column > 0) flowX[i] = Math.max(-maxSpeed, Math.min(maxSpeed, fastX - againstX * share));
-      if (row > 0) flowZ[i] = Math.max(-maxSpeed, Math.min(maxSpeed, fastZ - againstZ * share));
+      if (column > 0) flowX[i] = Math.max(-maxSpeed, Math.min(maxSpeed, fastX - (againstX * share - gaveX)));
+      if (row > 0) flowZ[i] = Math.max(-maxSpeed, Math.min(maxSpeed, fastZ - (againstZ * share - gaveZ)));
     }
 
     const raises = ((lift.rate * seen * speed2) / heft) * Math.exp(-over / lift.reach);
@@ -279,7 +295,7 @@ function stepStones(state: GameState, content: Content): void {
 
     if (rests[k] === 0) {
       // Along one axis and then along the other, so that it always strikes one side of a column.
-      bodies[1] = wide;
+      bodies[1] = thick;
       bodies[2] = ground.climb * wide;
       bodies[0] = y[k]!;
       const farX = Math.max(-FARTHEST, Math.min(FARTHEST, speedX * STEP));
@@ -323,7 +339,7 @@ function stepStones(state: GameState, content: Content): void {
       up[k] = speedY;
     } else {
       alongX[k] = alongZ[k] = up[k] = 0;
-      rising[i]! += pile.pack * Math.min(wide, wide * wide * wide);
+      rising[i]! += pile.pack * Math.min(thick, wide * wide * thick);
       if (deep > 1) {
         const keeps = 1 - Math.min(0.5, (pile.slows * STEP * wide * wide) / deep);
         if (column > 0) flowX[i]! *= keeps;
