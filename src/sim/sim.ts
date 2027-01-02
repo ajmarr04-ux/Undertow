@@ -20,6 +20,7 @@ import { aimBeams, createBeams, pickUp, putDown, rollPlaced, type Beams } from '
 import { createReefNews, plant, plantedSeeds, stepReefs, uproot, type ReefNews } from './reefs';
 import { layBall, liftBall } from './ball';
 import { stepRegrowth } from './regrowth';
+import { aimPulls, createPulls, liftOf, noteCrest, setOrbit, stepSecond, type Pulls } from './second';
 import { stepSill } from './sill';
 import { stepAbrasives } from './stone-steps';
 import { stepSand } from './sand';
@@ -80,8 +81,16 @@ export interface KelpCommand {
   readonly z: number;
 }
 
+/** Gives the second moon a circle around column `x`, row `z`, or as near to that as there can be. See second.ts. */
+export interface OrbitCommand {
+  readonly type: 'orbit';
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+}
+
 export type Command =
-  | BuyCommand | LiftCommand | PlaceCommand | PlantCommand | UprootCommand | BallCommand | KelpCommand;
+  | BuyCommand | LiftCommand | PlaceCommand | PlantCommand | UprootCommand | BallCommand | KelpCommand | OrbitCommand;
 
 /** One level of the upgrade `id` has been bought, and it now has `level`. */
 export interface BuyEvent {
@@ -150,6 +159,19 @@ export interface GlowEvent {
   readonly z: number;
 }
 
+/** The player has given the second moon another circle. */
+export interface OrbitEvent {
+  readonly type: 'orbited';
+}
+
+/**
+ * The strong crest that has just reached the coast was thrown by both moons. It comes before or without a `RhythmEvent`
+ * of the same crest. What such water strikes can ask `isSpringTide` in second.ts in every step.
+ */
+export interface SpringEvent {
+  readonly type: 'spring';
+}
+
 /** Reefs have made `pearls` in this step. A hard surge has chipped `chips` of them. */
 export interface PearlEvent {
   readonly type: 'pearl';
@@ -197,7 +219,7 @@ export interface SeaEvent {
 /** Something that happened, for the UI, audio and hints. */
 export type SimEvent =
   | BuyEvent | SlabEvent | LayerEvent | RhythmEvent | BoulderEvent | SeedEvent | PearlEvent | HamletEvent
-  | KeepsakeEvent | WallEvent | SeaEvent | BallEvent | KelpEvent | GlowEvent;
+  | KeepsakeEvent | WallEvent | SeaEvent | BallEvent | KelpEvent | GlowEvent | OrbitEvent | SpringEvent;
 
 const LIFTED: BoulderEvent = { type: 'lifted' };
 const PLACED: BoulderEvent = { type: 'placed' };
@@ -219,6 +241,9 @@ const KELP_REFUSED: KelpEvent = { type: 'kelpRefused' };
 const KELP_RETURNED: KelpEvent = { type: 'kelpReturned' };
 const KELP_TORN: KelpEvent = { type: 'kelpTorn' };
 
+const ORBITED: OrbitEvent = { type: 'orbited' };
+const SPRING: SpringEvent = { type: 'spring' };
+
 type Writable<T> = { -readonly [K in keyof T]: T[K] };
 
 export class Sim {
@@ -233,6 +258,11 @@ export class Sim {
   private readonly awake: Awake = createAwake();
   private readonly beams: Beams = createBeams();
   private readonly swell: Swell = createSwell();
+  private readonly pulls: Pulls = createPulls();
+  /** What the second moon raises is not the player's doing. */
+  private readonly hers = (x: number, from: number, to: number, out: Float64Array): void => {
+    out[0] = liftOf(this.pulls, x, (from + to) / 2);
+  };
   private readonly basin: Basin = createBasin();
   private readonly events: SimEvent[] = [];
   // At most one of each happens in a step, so one object of each is enough.
@@ -320,12 +350,17 @@ export class Sim {
     if (memory.unlocked) recordSwing(state, memory);
     const { pull } = content.moon;
     const strength = strengthOf(pull, state.multiplier);
+    const { second } = content;
+    stepSecond(state, second);
+    const { pulls } = this;
+    aimPulls(state, second, pull, strength, pulls);
     aimBeams(state, content.boulders, this.beams);
     slowWater(state, content.hamlets);
     slowInKelp(state, content.kelp);
     aimSwell(state, content, this.swell);
     stepWater(
       state.world, state.moon, content.water, pull, strength, this.waterScratch, awake, this.beams, basin, this.swell,
+      pulls,
     );
     rollPlaced(state, content.boulders);
     stepCloud(state.world, content.cloud, content.water, this.cloudScratch, basin.rows);
@@ -334,7 +369,11 @@ export class Sim {
     const column = Math.max(0, Math.min(NX - 1, Math.round(state.moon.x)));
     holdStreak(state, memory, content.resonance.streak.stepsPerLevel);
     // Until there is a coast again no crest can reach one, and the streak waits.
-    const beat = stands ? stepResonance(resonance, state.world, column, state.tick, content.resonance, repeats) : null;
+    const echoes = state.second.echo > 0;
+    const beat = stands
+      ? stepResonance(resonance, state.world, column, state.tick, content.resonance, repeats, echoes, pulls.any ? this.hers : null)
+      : null;
+    if (resonance.lastCrest === state.tick && noteCrest(state, second)) events.push(SPRING);
     state.multiplier = multiplierOf(resonance, content.resonance);
     if (beat !== null) {
       rhythmEvent.type = beat;
@@ -433,7 +472,7 @@ export class Sim {
     events.push(seaEvent);
   }
 
-  private carry(command: Command, { boulders, reef, abrasives, kelp }: Content): void {
+  private carry(command: Command, { boulders, reef, abrasives, kelp, second }: Content): void {
     const { state, events } = this;
     if (command.type === 'lift') {
       if (pickUp(state, boulders, command.x, command.z)) events.push(LIFTED);
@@ -451,6 +490,8 @@ export class Sim {
       if (liftKelp(state, command.x, command.z)) events.push(KELP_LIFTED);
     } else if (command.type === 'plantKelp') {
       events.push(plantKelp(state, kelp, command.x, command.z) ? KELP_PLANTED : KELP_REFUSED);
+    } else if (command.type === 'orbit') {
+      if (setOrbit(state, second, command.x, command.z, command.radius)) events.push(ORBITED);
     }
   }
 

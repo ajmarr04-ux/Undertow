@@ -1,14 +1,20 @@
 import { DT, G, N, NX, NZ, SEA, TILE_Z, TILES, WATER_END } from './constants';
 import type { MoonContent, WaterContent } from './content';
-import type { Moon } from './moon';
 import { ALL_AWAKE, type Awake } from './sleep';
 import type { Beams } from './placed';
+import type { Pulls } from './second';
 import type { World } from './state';
 import type { Swell } from './swell';
 
 // Shallow water on a staggered grid, ported from the prototype. Depth sits in the middle of a
 // column, speed on the edges between two. The sums keep the prototype's order, because a test
 // compares the two bit by bit.
+
+/** Where a moon is. */
+interface Place {
+  readonly x: number;
+  readonly z: number;
+}
 
 /** Where the water is worked out in a step, and at what height all of it is held. See setBasin in crossing.ts. */
 export interface Basin {
@@ -58,16 +64,14 @@ export function createWaterScratch(): WaterScratch {
   };
 }
 
-/** Works out the moon's push on every edge, once for the whole step. */
+/** Works out the push on every edge of a moon that pulls with `height`, once for the whole step. */
 function pushEdges(
-  moon: Moon,
-  pull: MoonContent['pull'],
-  strength: number,
+  moon: Place,
+  { radius }: MoonContent['pull'],
+  height: number,
   { pushX, pushZ, pullX, pullZ }: WaterScratch,
   rows: number,
 ): void {
-  const { radius } = pull;
-  const height = pull.height * strength;
   for (let x = 0; x < WIDTH; x++) pullX[x] = Math.exp(-(((x - 0.5 - moon.x) / radius) ** 2));
   for (let z = 0; z < rows; z++) pullZ[z] = Math.exp(-(((z - 0.5 - moon.z) / radius) ** 2));
   for (let z = 0; z < rows; z++) {
@@ -77,6 +81,27 @@ function pushEdges(
       const lift = GRAVITY * (height * pullX[x]! * pullZ[z]!) * 2;
       pushX[i] = (lift * ((x - 0.5 - moon.x) / radius)) / radius;
       pushZ[i] = (lift * pastZ) / radius;
+    }
+  }
+}
+
+/** Farther from a moon than so many times its radius there is nothing left of its pull. */
+const REACH = 4;
+
+/** Adds the push of the second moon, as far as she reaches. All of it is as in `pushEdges`. */
+function addEdges(moon: Pulls, { pushX, pushZ, pullX, pullZ }: WaterScratch, rows: number): void {
+  const { radius, second: height } = moon;
+  const from = Math.max(0, Math.floor(moon.x - REACH * radius));
+  const to = Math.min(WIDTH, Math.ceil(moon.x + REACH * radius));
+  for (let x = from; x < to; x++) pullX[x] = Math.exp(-(((x - 0.5 - moon.x) / radius) ** 2));
+  for (let z = 0; z < rows; z++) pullZ[z] = Math.exp(-(((z - 0.5 - moon.z) / radius) ** 2));
+  for (let z = 0; z < rows; z++) {
+    const pastZ = (z - 0.5 - moon.z) / radius;
+    for (let x = from; x < to; x++) {
+      const i = z * WIDTH + x;
+      const lift = GRAVITY * (height * pullX[x]! * pullZ[z]!) * 2;
+      pushX[i]! += (lift * ((x - 0.5 - moon.x) / radius)) / radius;
+      pushZ[i]! += (lift * pastZ) / radius;
     }
   }
 }
@@ -262,11 +287,12 @@ function settleFlow(world: World, content: WaterContent, { runs }: Awake, rows: 
 
 /**
  * Moves the water by one step under a moon that pulls with `pull`, times `strength`, and with the beams
- * behind the gaps between boulders and the swell, if there are any. `basin` says where there is water to move.
+ * behind the gaps between boulders and the swell, if there are any. With a second moon, `pulls` says what both pull with.
+ * `basin` says where there is water to move.
  */
 export function stepWater(
   world: World,
-  moon: Moon,
+  moon: Place,
   content: WaterContent,
   pull: MoonContent['pull'],
   strength: number,
@@ -275,6 +301,7 @@ export function stepWater(
   beams: Beams | null = null,
   basin: Readonly<Basin> = BAY,
   swell: Swell | null = null,
+  pulls: Pulls | null = null,
 ): void {
   const { rows } = basin;
   // Nothing crosses the edges of a tile that sleeps.
@@ -284,7 +311,9 @@ export function stepWater(
   }
   // Nor the end of the basin, which may have been farther back in the last step.
   scratch.outZ.fill(0, rows * WIDTH, (rows + 1) * WIDTH);
-  pushEdges(moon, pull, strength, scratch, rows);
+  const two = pulls !== null && pulls.any;
+  pushEdges(moon, pull, two ? pulls.first : pull.height * strength, scratch, rows);
+  if (two) addEdges(pulls, scratch, rows);
   if (beams !== null && beams.any) {
     const { push } = beams;
     const { pushX } = scratch;

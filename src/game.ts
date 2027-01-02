@@ -34,6 +34,8 @@ import { fill } from './ui/format';
 import { Hand } from './ui/hand';
 import { worldOf } from './ui/hints';
 import { Hud } from './ui/hud';
+import { Orbit } from './ui/orbit';
+import { OrbitButton } from './ui/orbit-button';
 import { SavePanel } from './ui/save-panel';
 import { Shelf } from './ui/shelf';
 import { Shop, type ShopEntry } from './ui/shop';
@@ -46,7 +48,7 @@ const NO_COMMANDS: readonly Command[] = [];
 /** What the player has moved by hand. */
 const MOVED: ReadonlySet<SimEvent['type']> = new Set([
   'placed', 'lifted', 'planted', 'uprooted', 'ballLifted', 'ballPlaced', 'ballReturned',
-  'kelpLifted', 'kelpPlanted', 'kelpReturned',
+  'kelpLifted', 'kelpPlanted', 'kelpReturned', 'orbited',
 ]);
 /** The rows that the shop can show. */
 const SHOP_ROWS: readonly ShopEntry[] = content.upgrades.list.flatMap(({ id, name, shop }) =>
@@ -70,6 +72,8 @@ export class Game {
   private readonly seeds: Hand;
   private readonly ball: Hand;
   private readonly kelp: Hand;
+  private readonly orbit: Orbit;
+  private readonly orbitButton: OrbitButton;
   private readonly hud: Hud;
   private readonly arrows: ViewArrows;
   private readonly signs: Signs;
@@ -104,7 +108,7 @@ export class Game {
   private readonly commands: Command[] = [];
 
   constructor(app: HTMLElement, options: StartOptions & { readonly saves?: boolean }) {
-    const { seed, resonance, metres = 0, buildings = 0, wall = false, abrasives = false, kelp: patches = 0, paused, saves = false } = options;
+    const { seed, resonance, metres = 0, buildings = 0, wall = false, abrasives = false, kelp: patches = 0, second = false, paused, saves = false } = options;
     this.paused = paused;
     this.store = saves ? new SaveStore(browserStorage(), SAVES) : null;
     const saved = this.store?.load().save ?? null;
@@ -127,6 +131,7 @@ export class Game {
       // All hamlets have fallen by then.
       if (wall) this.state.keepsakes.fill(1, 0, content.keepsakes.size);
       if (patches > 0) this.state.upgrades['kelp.patch'] = Math.min(content.kelp.most, patches);
+      if (second) this.state.upgrades['second.moon'] = 1;
       this.state.resonance.level = resonance || (beginning?.resonance ?? 0);
       placeRows(this.state, content.buildings, buildings);
       this.granted = spentOn(this.state, content.upgrades, 'sand');
@@ -164,7 +169,14 @@ export class Game {
       noRoom: (kind) => this.tell(wordsFor[kind].noRoom),
       kept: (kind) => this.tell(wordsFor[kind].kept),
     });
-    this.controls = new Controls(canvas, this.camera, screen.controls, this.carry);
+    this.orbit = new Orbit(this.state, this.camera, content.second.orbit, view.second.above, screen.controls.orbit, {
+      ask: (command) => this.commands.push(command),
+      editing: (on) => {
+        this.orbitButton.press(on);
+        if (on) this.tell(screen.text.orbit.edit);
+      },
+    });
+    this.controls = new Controls(canvas, this.camera, screen.controls, this.carry, this.orbit);
     this.hand = new Hand(app, 'boulder', words.hand, {
       press: (event) => this.controls.takeFromHand(event),
       put: () => this.carry.putUnderMoon('boulder'),
@@ -181,6 +193,7 @@ export class Game {
       press: (event) => this.controls.takeFromHand(event, 'kelp'),
       put: () => this.carry.putUnderMoon('kelp'),
     });
+    this.orbitButton = new OrbitButton(app, screen.text.orbit.button, () => this.orbit.toggle());
     this.arrows = new ViewArrows(app, screen.text.views, (side) => this.turn(side));
     this.arrows.show((side) => this.camera.canTurn(side));
     // Before the save button, so that Tab goes from the system buttons on into the shop.
@@ -372,6 +385,7 @@ export class Game {
     this.seeds.show(Math.max(0, carry.inHand('seed') - (carry.what === 'seed' ? 1 : 0)));
     this.ball.show(Math.max(0, carry.inHand('ball') - (carry.what === 'ball' ? 1 : 0)));
     this.kelp.show(Math.max(0, carry.inHand('kelp') - (carry.what === 'kelp' ? 1 : 0)));
+    this.orbitButton.show(this.state.second.out === 1);
   }
 
   /** What the player has bought or moved is saved at once. */
@@ -406,6 +420,7 @@ export class Game {
     this.away?.clear();
     this.effects = this.newEffects();
     this.spray = new Spray(view.spray, content.sand.value, this.state);
+    this.orbit.toggle(false);
     this.controls.release();
     this.camera.follow(this.state.moon.x);
     this.commands.length = 0;
@@ -505,7 +520,8 @@ export class Game {
     const { effects, state } = this;
     const still = this.calm.matches;
     this.shake(still ? 0 : effects.shake);
-    this.renderer?.draw(state, this.camera, effects, this.spray, this.pulse, still, this.carry.held(), this.finds);
+    this.renderer?.draw(state, this.camera, effects, this.spray, this.pulse, still, this.carry.held(), this.finds,
+      this.orbit.editing ? this.orbit.shown : null);
     this.signs.draw(state, seas[state.sea]!, this.camera);
     this.hud.draw(state, still ? 0 : effects.flash * view.effects.flash.grow);
   }

@@ -4,7 +4,8 @@ import type { World } from './state';
 
 // Ported from the prototype. Resonance reads the water, never the moon or the player's hand, so
 // nothing here may take a moon or an input. All it is told is the column to measure the slosh time at, and
-// whether the Tide memory holds the streak. A test compares the port with the prototype bit by bit.
+// whether the Tide memory holds the streak, and how much of the water is not the player's doing, see `Foreign`. A test
+// compares the port with the prototype bit by bit.
 
 export interface Resonance {
   /** How many levels of the upgrade the player has. At 0 there is no streak. */
@@ -20,6 +21,14 @@ export interface Resonance {
   /** A strong crest is at the coast and has not dropped yet. */
   cresting: boolean;
 }
+
+/**
+ * Puts into `out[0]` how high water stands at column `x`, halfway between the rows `from` and `to`, that the player has
+ * not raised. It is not listened to. All in whole numbers and with no result, so that a step allocates none.
+ */
+export type Foreign = (x: number, from: number, to: number, out: Float64Array) => void;
+
+const left = new Float64Array(1);
 
 /** What the streak did in one step. */
 export type Beat = 'hit' | 'miss' | 'fade';
@@ -62,8 +71,13 @@ function measureSlosh(
   resonance.slosh += (ticks - resonance.slosh) * slosh.ease;
 }
 
-/** How high the water stands above `SEA` in front of the shore, at the highest place on the coast. */
-function waterAtCoast({ rock, bed, water, boulder, coral, post }: World, crest: ResonanceContent['crest']): number {
+/**
+ * How high the water stands above `SEA` in front of the shore, at the highest place on the coast. What is
+ * `foreign` of it is left out.
+ */
+function waterAtCoast(
+  { rock, bed, water, boulder, coral, post }: World, crest: ResonanceContent['crest'], foreign: Foreign | null,
+): number {
   const shore = SEA - crest.shoreBelow;
   let highest = 0;
   for (let x = crest.everyColumns; x < NX - crest.everyColumns; x += crest.everyColumns) {
@@ -78,6 +92,10 @@ function waterAtCoast({ rock, bed, water, boulder, coral, post }: World, crest: 
       const i = (z - k) * NX + x;
       mean += (bed[i]! + water[i]! - SEA) / crest.rows;
     }
+    if (foreign !== null && mean > highest) {
+      foreign(x, z - crest.rows, z - 1, left);
+      mean -= left[0]!;
+    }
     highest = Math.max(highest, mean);
   }
   return highest;
@@ -88,8 +106,9 @@ function crestEnds(
   resonance: Resonance,
   world: World,
   crest: ResonanceContent['crest'],
+  foreign: Foreign | null,
 ): boolean {
-  const height = waterAtCoast(world, crest);
+  const height = waterAtCoast(world, crest, foreign);
   if (height > crest.height && height > resonance.peak) {
     resonance.peak = height;
     resonance.cresting = true;
@@ -110,6 +129,8 @@ function crestEnds(
  *
  * With `held` the streak stays as it is: crests neither add to it nor take from it, and it does not fade. One in
  * time is still returned, as it can be seen.
+ *
+ * While the bay `echoes` from a spring tide, a crest that comes too early is a part of that, and counts for nothing.
  */
 export function stepResonance(
   resonance: Resonance,
@@ -118,12 +139,14 @@ export function stepResonance(
   tick: number,
   { slosh, crest, beat, streak }: ResonanceContent,
   held = false,
+  echoes = false,
+  foreign: Foreign | null = null,
 ): Beat | null {
   if (tick % slosh.everyTicks === 1) measureSlosh(resonance, world, column, slosh);
   const hasStreak = resonance.level > 0;
-  if (crestEnds(resonance, world, crest)) {
+  if (crestEnds(resonance, world, crest, foreign)) {
     const gap = (tick - resonance.lastCrest) / resonance.slosh;
-    if (gap > beat.ignoreUnder) {
+    if (gap > (echoes ? beat.from : beat.ignoreUnder)) {
       const inTime = gap > beat.from && gap < beat.to;
       // The next crest is then still measured from the last one on the beat.
       if (hasStreak && beat.halfTime && !inTime && gap < beat.to / 2) return null;

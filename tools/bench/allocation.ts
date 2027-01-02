@@ -159,13 +159,15 @@ if (struck < 100) throw new Error('no stone struck');
 
 // The second sea, whose swell never rests, in the layer that grows back. Its rock falls in the same code as that of the
 // first, but for the growth, which runs every half second and so is compiled late.
-// Its kelp is filled up again before each stretch, so that crests release its light.
+// Its kelp is filled up again before each stretch, so that crests release its light. Both moons are there.
 const coral = new Bay(1, true, true, 370, true, false, false, 1);
+coral.sim.state.upgrades['second.moon'] = 1;
 const kelp = { stood: 0, shone: 0 };
-judgeBay('a bay of the second sea, in coral stone, with all kelp', coral, () => {
+judgeBay('a bay of the second sea, in coral stone, with all kelp and the second moon', coral, () => {
   const { charge, count } = coral.sim.state.kelp;
   for (let k = 0; k < count; k++) if (charge[k]! < coral.sim.numbers.kelp.charge.most) kelp.shone++;
   kelp.stood += coral.sow();
 }, WARM_UP_BUILDINGS);
 console.log(`${kelp.stood} patches stood as the stretches began, and ${kelp.shone} had lost light in the one before`);
+if (coral.sim.state.second.out === 0) throw new Error('there was no second moon');
 if (kelp.stood === 0 || kelp.shone === 0) throw new Error('there was no kelp, or none released its light');

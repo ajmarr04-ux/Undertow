@@ -200,6 +200,24 @@ for (const [name, busy] of [['busy bay', true], ['quiet bay, moon held still', f
   );
 }
 
+console.log('what the second moon costs in the second sea');
+for (const [name, busy] of [['busy bay', true], ['quiet bay, moon held still', false]] as const) {
+  const one = new Bay(1, busy, true, 20, false, false, false, 1);
+  const two = new Bay(1, busy, true, 20, false, false, false, 1);
+  two.sim.state.upgrades['second.moon'] = 1;
+  const spent = [0, 0];
+  for (let s = 0; s < 60; s++) {
+    for (const k of s % 2 ? [0, 1] : [1, 0]) {
+      for (let t = 0; t < 60; t++) {
+        const took = (k === 0 ? one : two).step();
+        if (s >= 10) spent[k]! += took;
+      }
+    }
+  }
+  const [without, more] = spent.map((ms) => ms / 3000) as [number, number];
+  console.log(`  ${name}: ${without.toFixed(2)} ms without, ${more.toFixed(2)} ms with, ${(more - without).toFixed(3)} ms more`);
+}
+
 if (late.length > 0 || !withinBudget(total)) {
   console.error('step is over its budget');
   process.exitCode = 1;

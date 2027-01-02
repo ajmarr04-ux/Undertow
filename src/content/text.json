@@ -15,6 +15,7 @@
     "memory": "Swing the moon, then let go. It repeats what you did.",
     "flick": "Let go while the moon moves fast. It glides on.",
     "kelp": "Drag your kelp into cloudy water. It clears around it.",
+    "orbit": "Your small moon runs in a circle. Its button moves that.",
     "travel": "The coast goes on. Move the moon along it."
   },
   "boulders": {
@@ -37,6 +38,10 @@
     "noRoom": "No room there. Drag the kelp from your hand instead.",
     "kept": "The kelp is in your hand. Drag it from there.",
     "returned": "Some kelp lost its place. Drag it from your hand."
+  },
+  "orbit": {
+    "button": "Circle of the small moon. Arrows move it, plus and minus size it.",
+    "edit": "Drag the circle to move it. Drag its edge to size it."
   },
   "ball": {
     "hand": "The iron ball is in your hand: {}. Drag it out.",

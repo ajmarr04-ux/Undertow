@@ -43,6 +43,8 @@ export interface HintWorld {
   readonly seeds: boolean;
   /** Whether there is kelp in the hand. */
   readonly kelp: boolean;
+  /** Whether the second moon is there. */
+  readonly second: boolean;
   /** The moon can repeat a swing, and whether it does now. */
   readonly remembers: boolean;
   readonly repeats: boolean;
@@ -63,6 +65,7 @@ export function worldOf(state: GameState, offers: readonly Offer[], played: numb
     boulders: boulders.count + placed.count,
     seeds: (upgrades['reef.seed'] ?? 0) > plantedSeeds(state),
     kelp: (upgrades['kelp.patch'] ?? 0) > state.kelp.count,
+    second: state.second.out === 1,
     remembers: (upgrades['memory.unlock'] ?? 0) > 0,
     repeats: memory.playing,
     // Once there is a coast again.
@@ -74,7 +77,7 @@ export function worldOf(state: GameState, offers: readonly Offer[], played: numb
 
 /** The order in which they are offered. */
 export const ORDER: readonly Lesson[] = [
-  'drag', 'back', 'shop', 'rhythm', 'boulder', 'reef', 'memory', 'flick', 'kelp', 'travel',
+  'drag', 'back', 'shop', 'rhythm', 'boulder', 'reef', 'memory', 'flick', 'kelp', 'orbit', 'travel',
 ];
 
 export class Hints {
@@ -150,6 +153,8 @@ export class Hints {
         this.learn('reef');
       } else if (event.type === 'kelpPlanted') {
         this.learn('kelp');
+      } else if (event.type === 'orbited') {
+        this.learn('orbit');
       }
     }
     if (!visible || this.now === null) return;
@@ -221,6 +226,8 @@ export class Hints {
         return world.seeds;
       case 'kelp':
         return world.kelp;
+      case 'orbit':
+        return world.second;
       case 'memory':
         return world.remembers;
       case 'flick':

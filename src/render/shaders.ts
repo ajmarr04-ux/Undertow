@@ -58,6 +58,8 @@ uniform float pointRock,pointSand,pointBoulder,pointReef;
 uniform vec3 wall,wallLight,wallStone,wallSeam;
 // How much light the moon gives.
 uniform float bright;
+// The second moon: where she is, and how much light she gives, which is 0 without her.
+uniform vec4 second;uniform vec3 secondLight;
 // How brightly the seams of each layer glow, and less than 0 where it has none.
 uniform float seams[${LAYERS}];
 // The richest rock shows stones in this share of it, in this colour.
@@ -84,6 +86,7 @@ void main(){
   vec3 L=moon-pos;float dl=length(L.xz),fall=1./(1.+dl*dl/420.);
   float sh=nor.y>.5?1.:nor.z>.5?.74:.55;
   vec3 light=sky*sh+vec3(1.05,.88,.62)*bright*fall*(.25+.9*max(0.,dot(nor,normalize(L))));
+  if(second.w>0.){vec3 S=second.xyz-pos;light+=secondLight*second.w/(1.+dot(S.xz,S.xz)/260.)*(.25+.9*max(0.,dot(nor,normalize(S))));}
   // What shines out of the wall falls on the sea before it and behind it.
   float before=wall.x-float(cel.y),behind=float(cel.y)-wall.x-wall.y+1.;
   if(before>0.||behind>0.)light+=wallLight*wall.z*wall.z*.75*exp(-max(before,behind)/5.);

@@ -38,8 +38,8 @@ Orbit editing, pull, spring tides.
 
 **Done when**
 
-- [ ] A spring tide raises crests 30% to 50%
-- [ ] The orbit can be edited in all three views
+- [x] A spring tide raises crests 30% to 50%
+- [x] The orbit can be edited in all three views
 
 ## 5.4 Harbour towns
 

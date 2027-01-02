@@ -8,13 +8,14 @@ import type { SavedHamlets } from './hamlets';
 import type { SavedKelp } from './kelp';
 import type { SavedPlaced } from './placed';
 import type { SavedReefs } from './reefs';
+import type { SavedSecond } from './second';
 import { pack, unpack, type Packed } from './words';
 
 // The coast as it is at one moment: every field of the state that progress does not hold, to the last
 // bit, so that a game carries on as if it had never stopped. All of it is laid out as one long run of
 // 32-bit words. Equal words that follow each other are written once, which shrinks it a lot.
-// It does not say which of the boulders are placed ones, nor what reefs are made of. Nor is kelp in it.
-// See placed.ts, reefs.ts and kelp.ts.
+// It does not say which of the boulders are placed ones, nor what reefs are made of. Nor is kelp in it,
+// or the second moon. See placed.ts, reefs.ts, kelp.ts and second.ts.
 // Buildings are not in it, but what has sunk of them is. See buildings.ts. Of hamlets only the posts of jetties are. See
 // hamlets.ts. Nor is how far the wall at the end of the sea is, but its rock is. See crossing.ts.
 // Of stones and the ball there is nothing in it, but of the sill there is all. See abrasives.ts.
@@ -99,6 +100,8 @@ export interface Coast {
   readonly reefs?: SavedReefs;
   /** The same for the kelp. */
   readonly kelp?: SavedKelp;
+  /** The same for the second moon, and null when she was not there. */
+  readonly second?: SavedSecond;
   /** The same for the buildings and their wood. Without them there are none. */
   readonly buildings?: ReadBuildings;
   /** The same for the hamlets, and null when the save is from before there were any. */

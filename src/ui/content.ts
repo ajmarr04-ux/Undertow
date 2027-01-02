@@ -62,6 +62,16 @@ export interface ScreenContent {
       /** A boulder lands so many CSS pixels above a finger that has carried it, so as to be seen. */
       readonly lift: number;
     };
+    /** The circle of the second moon. Lengths are in columns. */
+    readonly orbit: {
+      /** A press within this share of the circle moves it. One farther out sizes it, up to `reach` past its edge. */
+      readonly inside: number;
+      readonly reach: number;
+      /** Columns per second with the keys. */
+      readonly keySpeed: number;
+      /** A circle farther than this from the middle of the view is offered there when the player wants to edit it. */
+      readonly inView: number;
+    };
   };
   readonly hud: {
     readonly everyTicks: number;
@@ -105,6 +115,8 @@ export interface ScreenContent {
       readonly kept: string;
       readonly returned: string;
     };
+    /** The button for the circle of the second moon, and what is said while it is edited. */
+    readonly orbit: { readonly button: string; readonly edit: string };
     /** The same about the iron ball. */
     readonly ball: {
       readonly hand: string;

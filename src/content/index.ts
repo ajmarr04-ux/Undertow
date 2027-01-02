@@ -1,4 +1,5 @@
 import type { BuildingsLook, KeepsakesLook, SeaLook, ViewContent } from '../render/content';
+import type { SecondLook } from '../render/second-cubes';
 import type { BuildingsContent, Content, RockLayer, SeaBed, SwellContent, UpgradesContent } from '../sim/content';
 import type { IdleContent } from '../sim/idle';
 import type { ScreenContent } from '../ui/content';
@@ -26,6 +27,7 @@ import resonance from './resonance.json';
 import sand from './sand.json';
 import saving from './save.json';
 import seaList from './seas.json';
+import secondMoon from './second.json';
 import sleep from './sleep.json';
 import spray from './spray.json';
 import start from './start.json';
@@ -56,6 +58,9 @@ export const keepsakes: KeepsakesLook = keepsakeList as unknown as KeepsakesLook
 const SET = keepsakeList.sets[0]!.length;
 
 const { look: wallLook, ...wall } = wallList;
+const { look: secondColours, ...second } = secondMoon;
+// Each colour in it is a list of three numbers. tests/render/second-cubes.test.ts checks them.
+const secondLook = secondColours as unknown as SecondLook;
 
 /** The numbers of sea number `k`. Most are the same in all of them. */
 const seaOf = (sea: Sea, k: number, next: Content | null): Content => ({
@@ -69,7 +74,7 @@ const seaOf = (sea: Sea, k: number, next: Content | null): Content => ({
   layers: { ...layers, ore: sea.ore, list: sea.layers },
   // Those of the other seas are towns, which are not in the game yet.
   hamlets: k === 0 ? hamlets : { ...hamlets, rows: [], layouts: [] },
-  land, bed, boulders, buildings, reef, kelp, cloud, moon, water, cliff, sand, resonance, sleep, abrasives, upgrades,
+  land, bed, boulders, buildings, reef, kelp, cloud, moon, second, water, cliff, sand, resonance, sleep, abrasives, upgrades,
   memory: { ...memory, unlocked: false },
   keepsakes: {
     first: k * SET, size: SET, total: seaList.length * SET, bonus: keepsakeList.bonus, ...keepsakeList.leaves,
@@ -89,7 +94,7 @@ export const idle: IdleContent = idleList;
 
 /** Numbers that only change what is drawn. */
 export const view: ViewContent = {
-  camera, effects, spray, boulder: boulders.colour, placedBoulder: boulders.placedColour, reef, kelp, buildings,
+  camera, effects, spray, boulder: boulders.colour, placedBoulder: boulders.placedColour, reef, kelp, buildings, second: secondLook,
   hamlets: { look: hamletLook, seas }, wall: { ...wall, look: wallLook }, keepsakes, abrasives, seas: list,
 };
 

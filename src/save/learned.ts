@@ -9,7 +9,7 @@ import type { Progress } from './progress';
  * What can be taught, one hint each. See ui/hints.ts. A line that comes to say something else needs a
  * new name, or nobody who knew the old one sees it. `crabs` and `push` are taken: they were about crabs.
  */
-export type Lesson = 'drag' | 'back' | 'shop' | 'rhythm' | 'boulder' | 'reef' | 'memory' | 'flick' | 'kelp' | 'travel';
+export type Lesson = 'drag' | 'back' | 'shop' | 'rhythm' | 'boulder' | 'reef' | 'memory' | 'flick' | 'kelp' | 'orbit' | 'travel';
 
 /**
  * What a game with this progress has surely learned. The free moon earns sand but buys nothing, so

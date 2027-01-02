@@ -12,7 +12,7 @@ import { isOpen } from '../../src/sim/shop';
 import { Sim } from '../../src/sim/sim';
 import { createState, type GameState } from '../../src/sim/state';
 import { wrongNumber } from '../sim/wall-coast';
-import { hashBeforeKelp } from './before-stones';
+import { hashBeforeKelp, hashBeforeSecond } from './before-stones';
 import { context, play } from './games';
 
 const MOST = screen.start.maxResonance;
@@ -46,7 +46,7 @@ describe('a save of version 14, from the second sea before there was kelp', () =
   const SAVED = 3816910152;
 
   it('is the same game to the last bit', () => {
-    expect([JSON.parse(old).version, JSON.parse(old).kelp, VERSION]).toEqual([14, undefined, 15]);
+    expect([JSON.parse(old).version, JSON.parse(old).kelp, VERSION]).toEqual([14, undefined, 16]);
     const read = ok(old);
     const state = restored(read);
     expect([state.sea, state.placed.count, state.reefs.count, state.abrasives.ball.out]).toEqual([1, 1, 1, 1]);
@@ -86,7 +86,7 @@ describe('a save of version 15', () => {
     const state = restored(ok(old));
     expect([state.kelp.count, state.kelp.light[1]]).toEqual([3, 1]);
     expect(Array.from(state.kelp.charge.subarray(0, 3), (v) => v.toFixed(2))).toEqual(['1.42', '0.42', '0.72']);
-    expect(hashState(state)).toBe(SAVED);
+    expect(hashBeforeSecond(state)).toBe(SAVED);
     const code = readCode(file('version-15.code.txt'), context);
     if (code.kind !== 'ok') throw new Error(code.kind);
     expect(code.progress.upgrades).toMatchObject({ 'kelp.patch': 3, 'kelp.glow': 1 });

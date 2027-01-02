@@ -1,6 +1,7 @@
 import type { BuildingsContent, Content, Draw, KelpContent, ReefContent, WallContent } from '../sim/content';
 import type { KelpLook } from './kelp-cubes';
 import type { ReefLook } from './reef-cubes';
+import type { SecondLook } from './second-cubes';
 
 /** How the coast is framed in one view, in a window of a certain shape. */
 export interface Framing {
@@ -333,6 +334,7 @@ export interface ViewContent {
   readonly placedBoulder: Colour;
   readonly reef: ReefContent & ReefLook;
   readonly kelp: KelpContent & KelpLook;
+  readonly second: SecondLook;
   readonly buildings: BuildingsContent & BuildingsLook;
   /** `sea` is all that the simulation knows of the sea they are in, as their layout follows from that. */
   readonly hamlets: HamletsLook & { readonly seas: readonly Content[] };

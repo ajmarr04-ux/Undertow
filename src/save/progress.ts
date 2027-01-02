@@ -15,6 +15,7 @@ import { applyKelp } from './kelp';
 import { applyMemory, type SavedMemory } from './memory';
 import { applyPlaced } from './placed';
 import { applyReefs } from './reefs';
+import { applySecond } from './second';
 
 /** What a player has earned and bought. None of it is ever lost to a damaged coast. */
 export interface Progress {
@@ -128,7 +129,7 @@ export function takeProgress(state: GameState, kept: Progress): Progress {
 /**
  * Puts a saved game into `state`. Without a coast, one is built again from seed, sea and distance.
  * The moon and the rhythm then start afresh, and all the player's boulders, reef seeds and
- * kelp are in the hand. `memory` holds the swings she remembers. A save code has none. `before` is for a save
+ * kelp are in the hand. A second moon comes up again in the next step. `memory` holds the swings she remembers. A save code has none. `before` is for a save
  * from before there were keepsakes: the hamlets that are down then leave theirs now.
  */
 export function restoreGame(
@@ -162,6 +163,7 @@ export function restoreGame(
   // Last, because the levels say how many seeds and patches there are.
   applyReefs(state, coast?.reefs ?? [], content);
   applyKelp(state, coast?.kelp, content);
+  applySecond(state, coast?.second, content);
   applyMemory(state, memory, coast !== null);
   if (coast) applyAbrasives(state, coast.abrasives, content);
   state.keepsakes.fill(0);

@@ -257,6 +257,53 @@ export interface SandContent {
   };
 }
 
+/** The second moon. See second.ts. Times are in slosh times, unless it says otherwise. */
+export interface SecondContent {
+  /** How many of her the player has: none, or 1. */
+  readonly count: number;
+  /** The first sea in which she is there, counted from 0. */
+  readonly sea: number;
+  /** Her pull, as a share of that of the first moon. */
+  readonly share: number;
+  /** As `pull.safe` of the first moon, for the pull of both in line. They are that only for a part of a swing. */
+  readonly safe: Limit;
+  /** How long she takes for a round. */
+  readonly beats: number;
+  /** How many seconds it takes until all of her pull is there, when she has just come up. */
+  readonly rises: number;
+  /**
+   * The moons are in line within so many `columns` of each other, along the coast and across it. All of her pull goes
+   * with the first moon after they have been so for `joins`, and none any more when they have been apart for `parts`. The
+   * water feels that as a mean over about `lags`, and from the share `spring` on it is a spring tide.
+   */
+  readonly line: {
+    readonly columns: number;
+    readonly joins: number;
+    readonly parts: number;
+    readonly lags: number;
+    readonly spring: number;
+  };
+  /**
+   * What resonance makes of her. It hears the water at the coast without `without` times the height that her pull can
+   * hold, as water on the move swings past that height. So she earns no streak and breaks none. The bay swings on for
+   * `echoes` after a spring tide, and a crest that is too early then counts for nothing.
+   */
+  readonly heard: { readonly echoes: number; readonly without: number };
+  /**
+   * The circle she runs on. She comes up on one with its middle in row `start.z`, in front of the first moon. It is at
+   * least `least` and at most `most` from the middle, and stays `edge` columns from the sides and the deep, and before
+   * row `cliff`. A new one is reached at `speed` columns a second.
+   */
+  readonly orbit: {
+    readonly start: { readonly z: number; readonly radius: number };
+    readonly least: number;
+    readonly most: number;
+    readonly edge: number;
+    readonly cliff: number;
+    readonly speed: number;
+  };
+}
+
 /** Where the moon goes by itself: `middle`, swaying by `sway` at `rate` radians per second. */
 export interface MoonDrift {
   readonly middle: number;
@@ -1150,6 +1197,7 @@ export interface Content {
   readonly hamlets: HamletsContent;
   readonly cloud: CloudContent;
   readonly moon: MoonContent;
+  readonly second: SecondContent;
   readonly water: WaterContent;
   readonly cliff: CliffContent;
   readonly sand: SandContent;

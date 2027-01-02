@@ -113,6 +113,11 @@ function needing(lesson: Lesson): Rig {
   if (lesson === 'memory') state.upgrades['memory.unlock'] = 1;
   if (lesson === 'flick') buildWorld(state, seas[1]!, 0);
   if (lesson === 'kelp') state.upgrades['kelp.patch'] = 1;
+  if (lesson === 'orbit') {
+    buildWorld(state, seas[1]!, 0);
+    state.upgrades['second.moon'] = 1;
+    rig.sim.step(STILL, []);
+  }
   if (lesson === 'travel') rig.played = NUMBERS.travelAfterSeconds * TICKS_PER_SECOND;
   return rig;
 }
@@ -152,13 +157,17 @@ const DO: Record<Lesson, (rig: Rig) => void> = {
     const [planted] = rig.sim.step(STILL, [{ type: 'plantKelp', x: 120, z: 42 }]);
     rig.hints.step(STILL, 0, 0, [planted!], true);
   },
+  orbit: (rig) => {
+    const [moved] = rig.sim.step(STILL, [{ type: 'orbit', x: 100, z: 30, radius: 12 }]);
+    rig.hints.step(STILL, 0, 0, [moved!], true);
+  },
   travel: (rig) => rig.dragTo(NX / 2 + NUMBERS.travelColumns + 5, rig.state.moon.targetZ, 120),
 };
 
 describe('the words of the hints', () => {
   it('are one line of at most 12 words, one for every lesson', () => {
     expect(Object.keys(screen.text.hints).sort()).toEqual([...ORDER].sort());
-    expect(ORDER.length).toBe(10);
+    expect(ORDER.length).toBe(11);
     for (const line of Object.values(screen.text.hints)) {
       expect(line.trim().length).toBeGreaterThan(0);
       expect(line).not.toContain('\n');

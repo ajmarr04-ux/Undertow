@@ -13,6 +13,7 @@ import { resetMoon, type Moon } from './moon';
 import { createRandom, seedRandom } from './random';
 import { clearReefs, createReefs, type Reefs } from './reefs';
 import { createResonance, resetResonance, type Resonance } from './resonance';
+import { clearSecond, createSecond, type SecondMoon } from './second';
 import { createLevels, setLevels } from './upgrades';
 import { createCrossing, resetCrossing, wallFor, type Crossing } from './wall';
 import { clearAbrasives, createAbrasives, type Abrasives } from './stones';
@@ -93,6 +94,8 @@ export interface GameState {
   readonly rng: Int32Array;
   readonly moon: Moon;
   readonly flick: Flick;
+  /** The second moon, and the circle she runs on. */
+  readonly second: SecondMoon;
   readonly resonance: Resonance;
   readonly boulders: Boulders;
   readonly placed: Placed;
@@ -130,6 +133,7 @@ export function createState(content: Content, seed: number, offset = 0): GameSta
     rng: createRandom(),
     moon: { x: 0, z: 0, speedX: 0, speedZ: 0, targetX: 0, targetZ: 0, idle: 0 },
     flick: createFlick(),
+    second: createSecond(),
     resonance: createResonance(),
     boulders: createBoulders(content.boulders),
     placed: createPlaced(content.boulders),
@@ -187,6 +191,7 @@ export function buildWorld(state: GameState, content: Content, seed: number, off
   seedRandom(state.rng, state.seed);
   resetMoon(state.moon, content.moon);
   clearFlick(state.flick);
+  clearSecond(state.second);
   resetResonance(state.resonance, content.resonance);
   clearBoulders(state.boulders);
   clearPlaced(state.placed);

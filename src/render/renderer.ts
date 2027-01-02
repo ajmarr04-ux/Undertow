@@ -10,6 +10,7 @@ import type { Effects } from './effects';
 import { findBoxCount, type Finds } from './finds';
 import { kelpCubeCount, kelpCubes, kelpLights } from './kelp-cubes';
 import { CUBE_NUMBERS, moonCubes } from './moon-cubes';
+import { pathCubeCount, pathCubes, secondCubes, type SecondLook } from './second-cubes';
 import type { Pulse } from './pulse';
 import { reefCubeCount, reefCubes } from './reef-cubes';
 import {
@@ -59,6 +60,7 @@ const COLUMN_UNIFORMS = [
   'view', 'moon', 'time', 'glow', 'flash', 'offset', 'wide', 'rows', 'pass', 'A', 'B', 'C',
   'rockColour', 'bandColour', 'boulderColour', 'placedColour', 'reefColour', 'ruinColour', 'postColour', 'mud', 'sky', 'pointRock', 'pointSand',
   'pointBoulder', 'pointReef', 'wall', 'wallLight', 'wallStone', 'wallSeam', 'bright', 'seams', 'nodules', 'nodule', 'lamps', 'lampColour', 'lampCount',
+  'second', 'secondLight',
 ] as const;
 const CUBE_UNIFORMS = ['view', 'at', 'swell', 'tint', 'pale'] as const;
 const BOX_UNIFORMS = ['view', 'moon', 'sky', 'bright'] as const;
@@ -73,6 +75,9 @@ interface Resources {
   readonly cubeUniforms: Uniforms<(typeof CUBE_UNIFORMS)[number]>;
   readonly columnBox: WebGLVertexArrayObject;
   readonly moonBoxes: WebGLVertexArrayObject;
+  readonly secondBoxes: WebGLVertexArrayObject;
+  readonly pathBoxes: WebGLVertexArrayObject;
+  readonly pathBuffer: WebGLBuffer;
   readonly sprayBoxes: WebGLVertexArrayObject;
   readonly sprayBuffer: WebGLBuffer;
   readonly boulderBoxes: WebGLVertexArrayObject;
@@ -174,6 +179,9 @@ export class Renderer {
   /** 1 for each column where one of the player's boulders lies. */
   private readonly own = new Uint8Array(N);
   private readonly moonNumbers = moonCubes();
+  private readonly second: SecondLook;
+  private readonly secondNumbers: Float32Array;
+  private readonly pathNumbers: Float32Array;
 
   /** `placed` is the most boulders a player can place. Returns null where there is no WebGL 2. */
   static create(canvas: HTMLCanvasElement, view: ViewContent, placed: number): Renderer | null {
@@ -205,6 +213,9 @@ export class Renderer {
     this.reefLook = view.effects.reefs;
     this.kelp = view.kelp;
     this.kelpLook = view.effects.kelp;
+    this.second = view.second;
+    this.secondNumbers = secondCubes(view.second);
+    this.pathNumbers = new Float32Array(pathCubeCount(view.second) * CUBE_NUMBERS);
     this.ruinColour = view.buildings.look.ruin;
     this.postColour = view.hamlets.look.post;
     this.buildings = new BuildingBoxes(view.buildings, view.buildings, view.hamlets, view.wall);
@@ -248,6 +259,12 @@ export class Renderer {
     const moonBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, moonBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, this.moonNumbers, gl.STATIC_DRAW);
+    const secondBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, secondBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, this.secondNumbers, gl.STATIC_DRAW);
+    const pathBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, pathBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, this.pathNumbers.byteLength, gl.DYNAMIC_DRAW);
     const sprayBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, sprayBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, this.sprayNumbers.byteLength, gl.DYNAMIC_DRAW);
@@ -276,6 +293,9 @@ export class Renderer {
       cubeUniforms: findUniforms(gl, cubes, CUBE_UNIFORMS),
       columnBox: this.createBox(box, null),
       moonBoxes: this.createBox(box, moonBuffer),
+      secondBoxes: this.createBox(box, secondBuffer),
+      pathBoxes: this.createBox(box, pathBuffer),
+      pathBuffer,
       sprayBoxes: this.createBox(box, sprayBuffer),
       sprayBuffer,
       boulderBoxes: this.createBox(box, boulderBuffer),
@@ -465,11 +485,12 @@ export class Renderer {
 
   /**
    * Draws the state as it is now. It never changes it. With `still`, light on water stands still. `held` is
-   * the boulder or the reef seed that is carried.
+   * the boulder or the reef seed that is carried. `circle` is that of the second moon while the player edits it: column,
+   * row and how wide.
    */
   draw(
     state: GameState, camera: Camera, effects: Effects, spray: Spray, pulse: Pulse, still: boolean,
-    held: Held | null, finds?: Finds,
+    held: Held | null, finds?: Finds, circle: Float64Array | null = null,
   ): void {
     const { gl, canvas, resources } = this;
     if (!resources || gl.isContextLost()) return;
@@ -492,6 +513,9 @@ export class Renderer {
     gl.bindVertexArray(resources.columnBox);
     gl.uniformMatrix4fv(column.view, false, camera.matrix);
     gl.uniform3f(column.moon, moon.x, MOON_Y, -moon.z);
+    const { second } = state;
+    gl.uniform4f(column.second, second.x, MOON_Y + this.second.above, -second.z, this.second.light * second.rise * second.out);
+    gl.uniform3fv(column.secondLight, this.second.lightColour);
     gl.uniform1f(column.time, still ? 0 : (state.tick / TICKS_PER_SECOND) % 1000);
     // Resonance is pointed out as the glow of the sea.
     gl.uniform1f(column.glow, Math.max(effects.glow, pulse.of('resonance', still)));
@@ -543,10 +567,29 @@ export class Renderer {
     gl.uniform1f(cube.pale, Math.min(1, effects.moon * this.moonLook.pale));
     const moonSize = this.moonNumbers.length / CUBE_NUMBERS;
     gl.drawArraysInstanced(gl.TRIANGLES, 0, BOX_VERTICES, moonSize);
+    gl.uniform1f(cube.pale, 0);
+    if (second.out === 1) {
+      gl.bindVertexArray(resources.secondBoxes);
+      gl.uniform3f(cube.at, second.x, MOON_Y + this.second.above, -second.z);
+      // She grows to her size as she comes up.
+      gl.uniform1f(cube.swell, second.rise - 1 + (still ? 0 : point * this.moonSwell));
+      gl.uniform1f(cube.tint, point);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, BOX_VERTICES, this.secondNumbers.length / CUBE_NUMBERS);
+    }
     // From here on each cube says itself where it is.
     gl.uniform3f(cube.at, 0, 0, 0);
     gl.uniform1f(cube.swell, 0);
-    gl.uniform1f(cube.pale, 0);
+    if (second.out === 1) {
+      const [x, z, radius] = circle ?? [second.orbitX, second.orbitZ, second.radius];
+      const count = pathCubes(
+        this.second, x!, MOON_Y + this.second.above, z!, radius!, circle !== null, this.pathNumbers,
+      );
+      gl.bindVertexArray(resources.pathBoxes);
+      gl.bindBuffer(gl.ARRAY_BUFFER, resources.pathBuffer);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.pathNumbers, 0, count * CUBE_NUMBERS);
+      gl.uniform1f(cube.tint, 0);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, BOX_VERTICES, count);
+    }
     const boulderHeld = held && !held.seed && !held.ball && !held.kelp ? held : null;
     let onBed = 0;
     const litBoulders = pulse.of('boulders', still);

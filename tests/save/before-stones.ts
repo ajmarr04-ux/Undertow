@@ -28,8 +28,9 @@ const CRAB_IDS = ['crab.count', 'crab.carry', 'crab.grip', 'crab.surf', 'ph.crab
 export function hashBeforeStones(
   state: Partial<GameState>, levels: Readonly<Record<string, number>> = {}, crabs: readonly (readonly number[])[] = [],
 ): number {
-  const { abrasives, upgrades, kelp, ...rest } = state as GameState;
+  const { abrasives, upgrades, kelp, second, ...rest } = state as GameState;
   if (kelp.count > 0) throw new Error('it has kelp');
+  if (second.out === 1) throw new Error('it has a second moon');
   if (abrasives.stones.count > 0 || abrasives.sill > 1e-3) throw new Error('it has stones or a sill');
   const old = Object.fromEntries(CRAB.map(([name, Numbers], n) => {
     const list = new Numbers(ROOM);
@@ -57,6 +58,13 @@ export function hashBeforePits(state: GameState): number {
 export function hashBeforeKelp(state: GameState): number {
   const { kelp, ...rest } = state;
   if (kelp.count > 0) throw new Error('it has kelp');
+  return hashBeforeSecond(rest as GameState);
+}
+
+/** The hash that the code from before session 5.3 gives for this state: without the second moon. */
+export function hashBeforeSecond(state: GameState): number {
+  const { second, ...rest } = state;
+  if (second.out === 1) throw new Error('it has a second moon');
   return hashState(rest as GameState);
 }
 

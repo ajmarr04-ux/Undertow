@@ -368,11 +368,11 @@ export class Camera {
     out[1] = (to.y - from.y) / length;
   }
 
-  /** The column and row that a place in the window shows, at the height of the moon. */
-  private pick(px: number, py: number, out: Float64Array): void {
+  /** The column and row that a place in the window shows, at the height of the moon or at another one. */
+  pick(px: number, py: number, out: Float64Array, height = MOON_Y): void {
     this.look(px, py);
     const { eye, ray } = this;
-    const far = (MOON_Y - eye[1]!) / ray[1]!;
+    const far = (height - eye[1]!) / ray[1]!;
     out[0] = eye[0]! + ray[0]! * far;
     out[1] = -(eye[2]! + ray[2]! * far);
   }

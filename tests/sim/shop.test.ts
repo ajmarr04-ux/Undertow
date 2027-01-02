@@ -61,6 +61,23 @@ describe('the shop', () => {
     expect(kelp(state)).toEqual(['kelp.patch', 'kelp.glow']);
   });
 
+  it('offers the second moon from the second sea on, and her weight once she is there', () => {
+    const second = (state: GameState): string[] => open(state).filter((id) => id.startsWith('second.'));
+    const state = rich();
+    expect(second(state)).toEqual([]);
+    state.sea = 1;
+    expect(second(state)).toEqual(['second.moon']);
+    expect(offersOf(state, upgrades).find(({ id }) => id === 'second.moon')).toMatchObject({
+      system: 'moon', price: 250, currency: 'pearls', now: 1, next: 2, max: 1,
+    });
+    buy(state, upgrades, 'second.moon');
+    expect(second(state)).toEqual(['second.moon', 'second.mass']);
+    expect(offersOf(state, upgrades).find(({ id }) => id === 'second.moon')).toMatchObject({ now: 2, next: null, price: null });
+    expect(offersOf(state, upgrades).find(({ id }) => id === 'second.mass')).toMatchObject({
+      system: 'moon', price: 60, currency: 'pearls', now: 0, next: 9, max: 5,
+    });
+  });
+
   it('opens rows one by one as sand and gold are earned', () => {
     const state = createState(content, 0);
     state.sand = 29.9;

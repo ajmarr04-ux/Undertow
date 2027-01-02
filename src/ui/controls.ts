@@ -32,6 +32,26 @@ export interface Boulders {
   putUnderMoon(): void;
 }
 
+/** The circle of the second moon, for a press or a key that is on it. See orbit.ts. */
+export interface Ring {
+  /** The player edits it now. The arrow keys then move it and not the moon, and plus and minus size it. */
+  readonly editing: boolean;
+  toggle(on?: boolean): void;
+  /** Takes hold of it at a place in the window. Returns whether it is there. */
+  press(x: number, y: number): boolean;
+  move(x: number, y: number): void;
+  /** One more step with a press on it. */
+  follow(): void;
+  /** Lets it go where it is, or puts it back. */
+  put(): void;
+  drop(): void;
+  /** One step of the keys, each -1, 0 or 1. */
+  nudge(along: number, across: number, wider: number): void;
+}
+
+/** What the keys that size the circle are called by the browser. */
+const SIZERS: Readonly<Record<string, 'wider' | 'closer'>> = { '+': 'wider', '=': 'wider', '-': 'closer', _: 'closer' };
+
 /**
  * Turns fingers, mouse and arrow keys into `MoonInput`. As in the prototype, the moon does not jump
  * to the finger: it moves as the finger moves, so a drag can start anywhere.
@@ -41,11 +61,13 @@ export interface Boulders {
  *
  * A press that rests on a boulder for a moment picks it up. From then until it ends the press carries the
  * boulder, and the moon knows nothing of it. A press that has moved before that is the moon's until it ends.
+ *
+ * While the player edits the circle of the second moon, a press on that is the circle's until it ends.
  */
 export class Controls {
   private readonly content: ScreenContent['controls'];
   private readonly input = { held: false, moveX: 0, moveZ: 0 };
-  private readonly keys = { ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false };
+  private readonly keys = { ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false, wider: false, closer: false };
   /** The finger that holds the moon. Others are ignored. */
   private pointer: number | null = null;
   private lastX = 0;
@@ -59,6 +81,9 @@ export class Controls {
   /** Columns per second that a finger at the edge carries the moon. Only the finger sets it. */
   private carry = 0;
   private readonly boulders: Boulders | null;
+  private readonly ring: Ring | null;
+  /** The press has the circle of the second moon. */
+  private onRing = false;
   /** The press carries a boulder and not the moon. */
   private lifted = false;
   /** Steps for which the press has rested where it began, or null once it has moved. */
@@ -77,15 +102,18 @@ export class Controls {
     sight: Sight,
     content: ScreenContent['controls'],
     boulders: Boulders | null = null,
+    ring: Ring | null = null,
   ) {
     this.content = content;
     this.boulders = boulders;
+    this.ring = ring;
     this.canvas = canvas;
     this.sight = sight;
     canvas.addEventListener('pointerdown', (event) => {
       if (this.pointer !== null || event.button !== 0) return;
       this.press(event);
-      this.rested = 0;
+      this.onRing = ring?.press(event.clientX, event.clientY) ?? false;
+      this.rested = this.onRing ? null : 0;
     });
     canvas.addEventListener('pointermove', (event) => {
       if (event.pointerId !== this.pointer) return;
@@ -95,6 +123,7 @@ export class Controls {
         this.tapping = false;
       }
       if (this.lifted) this.boulders!.move(clientX, clientY);
+      else if (this.onRing) ring!.move(clientX, clientY);
       else {
         sight.drag(this.lastX, this.lastY, clientX, clientY, this.moved);
         this.moveX += this.moved[0]! * content.dragGain;
@@ -102,6 +131,7 @@ export class Controls {
       }
       this.lastX = clientX;
       this.lastY = clientY;
+      if (this.onRing) return;
       this.tow();
       this.carry = this.findCarry();
     });
@@ -114,6 +144,10 @@ export class Controls {
           else if (this.tapping) this.boulders!.putUnderMoon();
           else this.boulders!.put();
         }
+        if (this.onRing) {
+          if (type === 'pointerup') ring!.put();
+          else ring!.drop();
+        }
         this.end();
       });
     }
@@ -124,6 +158,7 @@ export class Controls {
     window.addEventListener('keydown', (event) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.target instanceof HTMLTextAreaElement) return;
+      if (event.key === 'Escape') this.ring?.toggle(false);
       if (!this.setKey(event.key, true)) return;
       event.preventDefault();
     });
@@ -151,7 +186,7 @@ export class Controls {
 
   private end(): void {
     this.pointer = null;
-    this.lifted = this.tapping = false;
+    this.lifted = this.tapping = this.onRing = false;
     this.rested = null;
     this.stopCarrying();
   }
@@ -159,6 +194,7 @@ export class Controls {
   /** Lets go of everything, for example when the page is hidden. */
   release(): void {
     if (this.lifted) this.boulders!.drop();
+    if (this.onRing) this.ring!.drop();
     this.end();
     this.moveX = 0;
     this.moveZ = 0;
@@ -181,10 +217,15 @@ export class Controls {
     const step = content.keySpeed * DT;
     this.rest();
     if (this.lifted) this.boulders!.wander(this.carry * DT);
-    input.held = this.pointer !== null && !this.lifted;
+    const along = Number(keys.ArrowRight) - Number(keys.ArrowLeft);
+    const across = Number(keys.ArrowUp) - Number(keys.ArrowDown);
+    const editing = this.ring?.editing ?? false;
+    if (this.onRing) this.ring!.follow();
+    else if (editing) this.ring!.nudge(along, across, Number(keys.wider) - Number(keys.closer));
+    input.held = this.pointer !== null && !this.lifted && !this.onRing;
     input.moveX =
-      this.moveX + (this.lifted ? 0 : this.carry * DT) + (Number(keys.ArrowRight) - Number(keys.ArrowLeft)) * step;
-    input.moveZ = this.moveZ + (Number(keys.ArrowUp) - Number(keys.ArrowDown)) * step;
+      this.moveX + (this.lifted ? 0 : this.carry * DT) + (editing ? 0 : along * step);
+    input.moveZ = this.moveZ + (editing ? 0 : across * step);
     this.moveX = 0;
     this.moveZ = 0;
     return input;
@@ -243,13 +284,16 @@ export class Controls {
     return side * share * Math.min(fastest, (slide * shorter) / this.sight.slide(side));
   }
 
-  private setKey(key: string, down: boolean): boolean {
+  private setKey(pressed: string, down: boolean): boolean {
+    const key = SIZERS[pressed] ?? pressed;
+    // Only the circle has a use for these. One that is down when that ends must still come up.
+    if ((key === 'wider' || key === 'closer') && down && !this.ring?.editing) return false;
     if (!Object.hasOwn(this.keys, key)) return false;
     this.keys[key as keyof typeof this.keys] = down;
     return true;
   }
 
   private releaseKeys(): void {
-    for (const key of Object.keys(this.keys)) this.setKey(key, false);
+    for (const key of Object.keys(this.keys)) this.keys[key as keyof typeof this.keys] = false;
   }
 }

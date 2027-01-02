@@ -354,10 +354,31 @@ header b {
   color: #ff9aa2;
 }
 
+/* Over the ball. Pressed while the circle is under the player's hand. */
+#orbit {
+  right: calc(var(--side) + max(8px, env(safe-area-inset-right)));
+  margin-bottom: 112px;
+  color: #b8ccff;
+  cursor: pointer;
+}
+
+#orbit[aria-pressed='true'] {
+  background: #b8ccff;
+  color: #181b42;
+}
+
 /* In a low window the sand stands over the seeds, so there the kelp is beside them. */
 @media (max-height: 600px) {
   #kelp {
     left: calc(max(8px, env(safe-area-inset-left)) + 56px);
+    margin-bottom: 0;
+  }
+}
+
+/* There is less room over the ball, so beside the boulders. */
+@media (max-height: 720px) {
+  #orbit {
+    right: calc(var(--side) + max(8px, env(safe-area-inset-right)) + 56px);
     margin-bottom: 0;
   }
 }

@@ -270,13 +270,14 @@ for (const [width, height] of [
   test(`the shop meets nothing and leaves the coast at ${width} by ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await withGame(page, SECOND_SEA, async () => {
-      // With a boulder, a seed and kelp in the hand, and pearls.
+      // With a boulder, a seed and kelp in the hand, the second moon, and pearls.
       await page.evaluate(() => {
         const { placed } = window.undertow!.state;
         placed.seen = true;
         placed.hand = 1;
         window.undertow!.state.upgrades['reef.seed'] = 1;
         window.undertow!.state.upgrades['kelp.patch'] = 1;
+        window.undertow!.state.upgrades['second.moon'] = 1;
         window.undertow!.state.pearls = 1234;
         // One step makes the numbers of the game know.
         window.undertow!.step({ held: true, moveX: 0, moveZ: 0 });
@@ -291,7 +292,7 @@ for (const [width, height] of [
       await expect(system(page, 'kelp')).toBeVisible();
       const buttons = [
         ...['moon', 'resonance', 'cliff', 'sand', 'boulders', 'reef', 'kelp'].map((s) => `#systems [data-system="${s}"]`),
-        '#save', '.turn.left', '.turn.right', '#hand', '#seeds', '#kelp',
+        '#save', '.turn.left', '.turn.right', '#hand', '#seeds', '#kelp', '#orbit',
       ];
       const words = ['header #sand', 'header #gold', 'header #distance', 'header #pearls'];
       const check = async (selectors: string[], within: { width: number; height: number }) => {

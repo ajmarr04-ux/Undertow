@@ -1,0 +1,28 @@
+{
+  "count": 0,
+  "sea": 1,
+  "share": 0.55,
+  "safe": { "from": 14, "to": 20 },
+  "beats": 1.8,
+  "rises": 3,
+  "line": { "columns": 12, "joins": 0.3, "parts": 0.8, "lags": 0.25, "spring": 0.5 },
+  "heard": { "echoes": 2, "without": 3 },
+  "orbit": {
+    "start": { "z": 28, "radius": 17 },
+    "least": 8,
+    "most": 18,
+    "edge": 3,
+    "cliff": 50,
+    "speed": 24
+  },
+  "look": {
+    "above": 8,
+    "size": 3,
+    "colour": [0.72, 0.8, 1],
+    "darkColour": [0.5, 0.58, 0.86],
+    "light": 0.45,
+    "lightColour": [0.62, 0.74, 1.05],
+    "path": { "dots": 28, "size": 0.6, "colour": [0.55, 0.6, 0.88] },
+    "edited": { "dots": 56, "size": 0.9, "colour": [0.8, 0.88, 1] }
+  }
+}
